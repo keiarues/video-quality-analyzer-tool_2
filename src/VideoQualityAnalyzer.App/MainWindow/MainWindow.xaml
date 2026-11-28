@@ -222,8 +222,10 @@
                         <TextBlock Text="音量" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <Slider Name="VolumeSlider" Width="90" Minimum="0" Maximum="1" Value="0.7" PreviewMouseWheel="VolumeSlider_PreviewMouseWheel"
                                 VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged" />
-                        <CheckBox Name="MuteCheck" Content="ミュート" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="4,0,0,0"
-                                  Checked="MuteCheck_Changed" Unchecked="MuteCheck_Changed" />
+                        <CheckBox Name="MuteCheck" VerticalAlignment="Center" VerticalContentAlignment="Center" MinWidth="0" Padding="0" Margin="4,0,0,0"
+                                  AutomationProperties.Name="ミュート" Checked="MuteCheck_Changed" Unchecked="MuteCheck_Changed">
+                            <TextBlock Text="ミュート" Margin="0,3,0,0" />
+                        </CheckBox>
                     </StackPanel>
                     <Slider Name="SeekSlider" Minimum="0" Maximum="1" IsMoveToPointEnabled="True" ValueChanged="SeekSlider_ValueChanged" PreviewMouseWheel="SeekSlider_PreviewMouseWheel"
                             PreviewMouseLeftButtonDown="SeekSlider_MouseDown"

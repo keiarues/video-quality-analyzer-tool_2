@@ -93,6 +93,9 @@ public partial class MainWindow
                 WindowStatusBar.ActualHeight != 26 || WindowStatusBar.Margin.Top != 2 ||
                 DockPanel.GetDock(VolumeControls) != Dock.Right ||
                 VolumeControls.Parent != SeekRow || SeekSlider.Parent != SeekRow ||
+                MuteCheck.VerticalContentAlignment != VerticalAlignment.Center ||
+                MuteCheck.Content is not TextBlock { Text: "ミュート" } muteLabel ||
+                muteLabel.Margin.Top != 3 ||
                 TimeText.ActualWidth > 120 ||
                 SeekSlider.TranslatePoint(new Point(), SeekRow).X > 130 ||
                 VolumeControls.ActualWidth > 210 ||
