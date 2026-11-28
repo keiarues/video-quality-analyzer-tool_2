@@ -14,24 +14,20 @@ internal sealed class EncodingTestWindow : Window
 {
     private readonly bool automatic;
     private readonly bool fieldMode;
-    private readonly bool saveMode;
     private readonly bool yadifMode;
     private readonly bool noDeinterlaceMode;
     private readonly bool cbrMode;
     private readonly bool qualityMode;
     private readonly string? initialEncoder;
     private readonly EncodingTestService? service;
-    private readonly string temporaryDirectory = Path.Combine(Path.GetTempPath(),
-        "VideoQualityAnalyzer-encoding-" + Guid.NewGuid().ToString("N"));
     private readonly TextBox input = new();
     private readonly TextBox output = new();
-    private readonly TextBox inputInfo = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBox inputInfoLeft = new() { IsReadOnly = true, Height = 112, AcceptsReturn = true };
-    private readonly TextBox inputInfoRight = new() { IsReadOnly = true, Height = 112, AcceptsReturn = true };
+    private readonly TextBox inputInfo = new() { IsReadOnly = true,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBox command = new() { IsReadOnly = true, Height = 115, AcceptsReturn = true,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    private readonly TextBox bitrate = new() { Text = "4000", Width = 105 };
-    private readonly TextBox quality = new() { Text = "23", Width = 105 };
+    private readonly TextBox bitrate = new() { Text = "4000", Width = 105, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBox quality = new() { Text = "23", Width = 105, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox videoStream = new();
     private readonly ComboBox encoder = new();
     private readonly ComboBox deinterlace = new();
@@ -40,11 +36,9 @@ internal sealed class EncodingTestWindow : Window
     private readonly ComboBox fps = new();
     private readonly ComboBox rateControl = new();
     private readonly TextBlock qualityHint = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock temporaryHint = new() { Text = "一時ファイルは画面を閉じると削除します。コマンドの再利用時は出力先を変更してください。",
-        TextWrapping = TextWrapping.Wrap };
-    private readonly CheckBox temporary = new() { Content = "今回だけ使用（一時ファイル）", IsChecked = true };
+    private readonly CheckBox useAsReference = new() { Content = "エンコードしたファイルを基準動画にする" };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly Button start = new() { Content = "比較用基準と比較動画を生成" };
+    private readonly Button start = new() { Content = "エンコード開始" };
     private readonly Button cancel = new() { Content = "中断", IsEnabled = false };
     private readonly Button chooseInput = new() { Content = "入力を選択" };
     private readonly Button chooseOutput = new() { Content = "保存先を選択" };
@@ -66,12 +60,11 @@ internal sealed class EncodingTestWindow : Window
         new("60 fps — ゲーム録画やWeb動画で使われる整数fps。", "60")
     ];
 
-    internal EncodingTestWindow(bool automatic, string? initialInput, bool fieldMode, bool saveMode, string? initialEncoder,
+    internal EncodingTestWindow(bool automatic, string? initialInput, bool fieldMode, string? initialEncoder,
         bool yadifMode = false, bool noDeinterlaceMode = false, bool cbrMode = false, bool qualityMode = false)
     {
         this.automatic = automatic;
         this.fieldMode = fieldMode;
-        this.saveMode = saveMode;
         this.yadifMode = yadifMode;
         this.noDeinterlaceMode = noDeinterlaceMode;
         this.cbrMode = cbrMode;
@@ -85,29 +78,15 @@ internal sealed class EncodingTestWindow : Window
 
         var root = new StackPanel { Margin = new Thickness(UiTheme.Space16) };
         Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        root.Children.Add(new TextBlock { Text = "インタレースTSから比較用動画を生成", Style = (Style)FindResource("UiTitleStyle") });
-        root.Children.Add(new TextBlock { Text = "同じ解除済み基準から選択コーデックの動画を作ります。現在は映像のみ、Matroska出力の試験です。",
+        root.Children.Add(new TextBlock { Text = "動画をエンコード", Style = (Style)FindResource("UiTitleStyle") });
+        root.Children.Add(new TextBlock { Text = "選択した動画を画面の設定でエンコードします。現在は映像のみ、Matroska出力の試験です。",
             TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("UiSmallTextStyle") });
         AddLabel(root, "入力動画（TSなど）");
         root.Children.Add(Row(input, chooseInput));
         AddLabel(root, "映像ストリーム");
         root.Children.Add(videoStream);
         AddLabel(root, "読み込んだ動画の情報");
-        var information = new Grid();
-        information.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        information.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        information.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        information.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetColumnSpan(inputInfo, 2);
-        Grid.SetRow(inputInfoLeft, 1);
-        Grid.SetRow(inputInfoRight, 1);
-        Grid.SetColumn(inputInfoRight, 1);
-        inputInfoLeft.Margin = new Thickness(0, 4, 4, 0);
-        inputInfoRight.Margin = new Thickness(4, 4, 0, 0);
-        information.Children.Add(inputInfo);
-        information.Children.Add(inputInfoLeft);
-        information.Children.Add(inputInfoRight);
-        root.Children.Add(information);
+        root.Children.Add(inputInfo);
         AddLabel(root, "インタレース解除方式・コマ数・フィールド順");
         deinterlace.ItemsSource = new[] { "解除しない", "YADIF", "BWDIF" };
         deinterlace.SelectedIndex = 2;
@@ -136,19 +115,20 @@ internal sealed class EncodingTestWindow : Window
         AddLabel(root, "品質値（整数）");
         root.Children.Add(quality);
         root.Children.Add(qualityHint);
-        root.Children.Add(temporary);
-        AddLabel(root, "比較動画の保存先（保存モード）");
+        root.Children.Add(useAsReference);
+        root.Children.Add(new TextBlock { Text = "基準動画への設定は、メイン画面への接続後に有効になります。",
+            TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("UiSmallTextStyle") });
+        AddLabel(root, "エンコード動画の保存先");
         root.Children.Add(Row(output, chooseOutput));
         AddLabel(root, "FFmpegコマンド（選択してコピー可能）");
         root.Children.Add(command);
-        root.Children.Add(temporaryHint);
         root.Children.Add(Row(start, cancel));
         root.Children.Add(status);
 
-        foreach (var control in new Control[] { input, output, inputInfo, inputInfoLeft, inputInfoRight,
+        foreach (var control in new Control[] { input, output, inputInfo,
                      command, bitrate, quality,
                      videoStream, encoder, deinterlace, cadence, parity, fps, rateControl,
-                     temporary, start, cancel, chooseInput, chooseOutput }) UiTheme.ApplyStandardSizing(control);
+                     useAsReference, start, cancel, chooseInput, chooseOutput }) UiTheme.ApplyStandardSizing(control);
         bitrate.Width = quality.Width = 105;
         input.Text = initialInput ?? "";
         chooseInput.Click += async (_, _) =>
@@ -163,8 +143,9 @@ internal sealed class EncodingTestWindow : Window
         chooseOutput.Click += (_, _) =>
         {
             var dialog = new SaveFileDialog { Filter = "Matroska動画|*.mkv", DefaultExt = ".mkv",
-                FileName = Path.GetFileNameWithoutExtension(input.Text) + "_比較.mkv" };
-            if (dialog.ShowDialog(this) == true) { output.Text = dialog.FileName; temporary.IsChecked = false; }
+                FileName = Path.GetFileName(output.Text),
+                InitialDirectory = File.Exists(input.Text) ? Path.GetDirectoryName(Path.GetFullPath(input.Text)) : null };
+            if (dialog.ShowDialog(this) == true) output.Text = dialog.FileName;
         };
         videoStream.SelectionChanged += (_, _) => { ShowInputInfo(); UpdateCommand(); };
         deinterlace.SelectionChanged += (_, _) =>
@@ -179,8 +160,6 @@ internal sealed class EncodingTestWindow : Window
         input.TextChanged += (_, _) =>
         { inspectVersion++; inspectedPath = null; ShowInputInfoState("未解析"); videoStream.ItemsSource = null; UpdateFpsDescription(); UpdateCommand(); };
         output.TextChanged += (_, _) => UpdateCommand();
-        temporary.Checked += (_, _) => UpdateOutputState();
-        temporary.Unchecked += (_, _) => UpdateOutputState();
         cancel.Click += (_, _) => operation?.Cancel();
         start.Click += async (_, _) =>
         {
@@ -190,7 +169,6 @@ internal sealed class EncodingTestWindow : Window
         Closing += OnClosing;
         Loaded += async (_, _) =>
         {
-            UpdateOutputState();
             await InitializeAsync();
             if (automatic) await EncodeAsync();
         };
@@ -234,11 +212,6 @@ internal sealed class EncodingTestWindow : Window
             status.Text = $"代表的な映像エンコーダー {encoders.Count}種類を検出しました。";
             if (!string.IsNullOrWhiteSpace(input.Text)) await InspectInputAsync();
             if (fieldMode) { cadence.SelectedIndex = 1; fps.SelectedIndex = 7; }
-            if (saveMode && !string.IsNullOrWhiteSpace(input.Text))
-            {
-                output.Text = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(input.Text))!, "保存比較.mkv");
-                temporary.IsChecked = false;
-            }
             UpdateCommand();
         }
         catch (Exception error) { status.Text = "FFmpegの確認に失敗しました: " + error.Message; }
@@ -259,6 +232,8 @@ internal sealed class EncodingTestWindow : Window
             videoStream.ItemsSource = videos;
             videoStream.SelectedIndex = 0;
             inspectedPath = path;
+            output.Text = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
+                Path.GetFileNameWithoutExtension(path) + "_エンコード.mkv");
             ShowInputInfo();
             if (videos[0].FieldOrder == "progressive") deinterlace.SelectedIndex = 0;
             if (videos[0].FieldOrder is "progressive" or "unknown" or "不明")
@@ -272,8 +247,6 @@ internal sealed class EncodingTestWindow : Window
     private void ShowInputInfoState(string message)
     {
         inputInfo.Text = message;
-        inputInfoLeft.Text = "";
-        inputInfoRight.Text = "";
     }
 
     private void ShowInputInfo()
@@ -287,9 +260,22 @@ internal sealed class EncodingTestWindow : Window
         var frameRateText = FormatFrameRate(info.FrameRate);
         var durationText = double.TryParse(info.Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
             ? seconds.ToString("0.##", CultureInfo.InvariantCulture) + " 秒" : "不明";
-        inputInfo.Text = "ファイル名: " + Path.GetFileName(info.Path);
-        inputInfoLeft.Text = $"解像度: {info.Width}×{info.Height}\nコーデック: {info.Codec}\n映像ストリーム: {info.StreamIndex}\n音声: {(info.HasAudio ? "あり" : "なし")}";
-        inputInfoRight.Text = $"平均fps: {frameRateText}\nビットレート: {bitrateText}\n時間: {durationText}";
+        var interlaceText = info.FieldOrder switch
+        {
+            "progressive" => "なし（プログレッシブ）",
+            "unknown" or "不明" => "不明",
+            _ => "あり（" + info.FieldOrder + "）"
+        };
+        inputInfo.Text = string.Join("  |  ",
+            "ファイル名: " + Path.GetFileName(info.Path),
+            $"解像度: {info.Width}×{info.Height}",
+            "平均fps: " + frameRateText,
+            "コーデック: " + info.Codec,
+            "ビットレート: " + bitrateText,
+            "映像ストリーム: " + info.StreamIndex,
+            "時間: " + durationText,
+            "音声: " + (info.HasAudio ? "あり" : "なし"),
+            "インタレース: " + interlaceText);
         UpdateFpsDescription();
     }
 
@@ -342,42 +328,30 @@ internal sealed class EncodingTestWindow : Window
         qualityHint.Text = $"品質値: {name} {minimum}～{maximum}（小さいほど高画質）。ビットレートは目標値です。";
     }
 
-    private void UpdateOutputState()
-    {
-        var save = temporary.IsChecked != true;
-        output.IsEnabled = save;
-        chooseOutput.IsEnabled = save && operation is null;
-        temporaryHint.Visibility = save ? Visibility.Collapsed : Visibility.Visible;
-        UpdateCommand();
-    }
-
     private bool TryCreateRequest(out EncodingRequest? request, out string error)
     {
         request = null; error = "";
         if (service is null || !File.Exists(input.Text) || videoStream.SelectedItem is not EncodingInput video ||
             encoder.SelectedItem is not EncodingChoice selectedEncoder)
         { error = "入力動画、映像ストリーム、FFmpeg、エンコーダーを確認してください。"; return false; }
-        var useTemporary = temporary.IsChecked == true;
-        if (!useTemporary && string.IsNullOrWhiteSpace(output.Text))
-        { error = "比較動画の保存先を選択してください。"; return false; }
+        if (string.IsNullOrWhiteSpace(output.Text))
+        { error = "エンコード動画の保存先を選択してください。"; return false; }
         string encodedPath;
-        try { encodedPath = useTemporary ? Path.Combine(temporaryDirectory, "比較.mkv") : Path.GetFullPath(output.Text); }
+        try { encodedPath = Path.GetFullPath(output.Text); }
         catch (Exception e) when (e is ArgumentException or NotSupportedException)
         { error = "保存先が正しくありません。"; return false; }
-        var referencePath = useTemporary ? Path.Combine(temporaryDirectory, "基準.mkv") :
-            Path.Combine(Path.GetDirectoryName(encodedPath)!, Path.GetFileNameWithoutExtension(encodedPath) + "_基準.mkv");
         var bitrateValid = int.TryParse(bitrate.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var bitrateValue);
         var qualityValid = int.TryParse(quality.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var qualityValue);
         if (!bitrateValid && selectedEncoder.Encoder != "ffv1" && rateControl.SelectedIndex != 2)
         { error = "ビットレートは正の整数で入力してください。"; return false; }
         if (!qualityValid && selectedEncoder.Encoder != "ffv1" && rateControl.SelectedIndex == 2)
         { error = "品質値は整数で入力してください。"; return false; }
-        request = new EncodingRequest(input.Text, referencePath, encodedPath, selectedEncoder.Encoder,
+        request = new EncodingRequest(input.Text, encodedPath, selectedEncoder.Encoder,
             (EncodingDeinterlace)deinterlace.SelectedIndex, (EncodingParity)parity.SelectedIndex,
             (fps.SelectedItem as EncodingFpsChoice)?.Value,
             cadence.SelectedIndex == 1 ? EncodingCadence.Field : EncodingCadence.Frame,
             (EncodingRateControl)rateControl.SelectedIndex, bitrateValue, qualityValue, video.StreamIndex);
-        try { EncodingTestService.BuildCommands(request); }
+        try { EncodingTestService.BuildCommand(request); }
         catch (Exception e) when (e is ArgumentException or PathTooLongException)
         { error = e.Message; request = null; return false; }
         return true;
@@ -387,9 +361,7 @@ internal sealed class EncodingTestWindow : Window
     {
         if (!TryCreateRequest(out var request, out var error) || request is null)
         { command.Text = "設定待ち: " + error; return; }
-        var commands = EncodingTestService.BuildCommands(request);
-        command.Text = RenderCommand(service!.FfmpegPath, commands.Reference) + Environment.NewLine +
-            RenderCommand(service.FfmpegPath, commands.Encoded);
+        command.Text = RenderCommand(service!.FfmpegPath, EncodingTestService.BuildCommand(request));
     }
 
     private static string RenderCommand(string executable, IReadOnlyList<string> arguments)
@@ -410,9 +382,8 @@ internal sealed class EncodingTestWindow : Window
         try
         {
             var result = await service!.EncodeAsync(request, new Progress<string>(message => status.Text = message), operation.Token);
-            status.Text = $"生成完了：基準 {result.ReferenceInfo.FrameRate} fps / 比較 {result.EncodedInfo.FrameRate} fps / " +
-                $"各 {result.FrameCount} フレーム。\n基準: {result.Reference}\n比較: {result.Encoded}";
-            if (automatic) Console.WriteLine($"エンコード専用画面: 2本の復号フレーム数 {result.FrameCount}、解像度・fpsが一致");
+            status.Text = $"生成完了：{result.OutputInfo.FrameRate} fps / {result.FrameCount} フレーム。\n出力: {result.Output}";
+            if (automatic) Console.WriteLine($"エンコード専用画面: 出力 {result.FrameCount} フレーム、保存先 {result.Output}");
         }
         catch (OperationCanceledException)
         { status.Text = "エンコードを中断しました。未完成の出力を削除しました。"; exitCode = 1; }
@@ -423,7 +394,6 @@ internal sealed class EncodingTestWindow : Window
             operation.Dispose(); operation = null;
             start.IsEnabled = true; cancel.IsEnabled = false;
             SetInputsEnabled(true);
-            UpdateOutputState();
             if (closeRequested) Close();
         }
         if (automatic) Application.Current.Shutdown(exitCode);
@@ -432,7 +402,7 @@ internal sealed class EncodingTestWindow : Window
     private void SetInputsEnabled(bool enabled)
     {
         foreach (var control in new Control[] { input, output, videoStream, encoder, deinterlace,
-                     cadence, parity, fps, rateControl, bitrate, quality, temporary, chooseInput, chooseOutput })
+                     cadence, parity, fps, rateControl, bitrate, quality, useAsReference, chooseInput, chooseOutput })
             control.IsEnabled = enabled;
         cadence.IsEnabled = enabled && deinterlace.SelectedIndex != 0;
         parity.IsEnabled = enabled && deinterlace.SelectedIndex != 0;
@@ -443,6 +413,5 @@ internal sealed class EncodingTestWindow : Window
     {
         if (operation is not null)
         { e.Cancel = true; closeRequested = true; operation.Cancel(); return; }
-        if (Directory.Exists(temporaryDirectory)) Directory.Delete(temporaryDirectory, recursive: true);
     }
 }

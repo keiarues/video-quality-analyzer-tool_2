@@ -17,14 +17,12 @@ internal sealed record EncodingInput(string Path, int Width, int Height, string 
     string ColorPrimaries = "不明", string ColorTransfer = "不明", bool HasAudio = false,
     long? VideoBitrateBps = null, long? FileBitrateBps = null);
 
-internal sealed record EncodingRequest(string Input, string ReferenceOutput, string EncodedOutput,
+internal sealed record EncodingRequest(string Input, string EncodedOutput,
     string Encoder, EncodingDeinterlace Deinterlace, EncodingParity Parity, string? FrameRate,
     EncodingCadence Cadence = EncodingCadence.Frame, EncodingRateControl RateControl = EncodingRateControl.Vbr,
     int BitrateKbps = 4000, int Quality = 23, int VideoStreamIndex = 0);
 
-internal sealed record EncodingResult(string Reference, string Encoded, EncodingInput ReferenceInfo,
-    EncodingInput EncodedInfo, long FrameCount);
-internal sealed record EncodingCommands(IReadOnlyList<string> Reference, IReadOnlyList<string> Encoded);
+internal sealed record EncodingResult(string Output, EncodingInput OutputInfo, long FrameCount);
 
 internal sealed record EncodingChoice(string Label, string Encoder, string Description)
 {
@@ -112,56 +110,41 @@ internal sealed class EncodingTestService(string ffmpegPath)
         CancellationToken token)
     {
         if (!File.Exists(request.Input)) throw new FileNotFoundException("入力動画が見つかりません。", request.Input);
-        var commands = BuildCommands(request);
-        if (!string.Equals(Path.GetExtension(request.ReferenceOutput), ".mkv", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(Path.GetExtension(request.EncodedOutput), ".mkv", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("出力はMatroska（.mkv）を指定してください。");
-        var paths = new[] { Path.GetFullPath(request.Input), Path.GetFullPath(request.ReferenceOutput),
-            Path.GetFullPath(request.EncodedOutput) };
-        if (paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length)
-            throw new ArgumentException("入力・基準・比較動画には異なるファイルを指定してください。");
-        if (paths.Skip(1).Any(File.Exists)) throw new IOException("出力先に同名ファイルがあります。");
+        var arguments = BuildCommand(request);
+        var outputPath = Path.GetFullPath(request.EncodedOutput);
+        if (File.Exists(outputPath)) throw new IOException("出力先に同名ファイルがあります。");
         if (!(await EncodersAsync(token)).Contains(request.Encoder, StringComparer.Ordinal))
             throw new ArgumentException("指定された映像エンコーダーをFFmpegで使用できません。");
-        if (!(await ProbeVideosAsync(request.Input, token)).Any(video => video.StreamIndex == request.VideoStreamIndex))
-            throw new ArgumentException("選択した映像ストリームが見つかりません。");
+        var inputInfo = (await ProbeVideosAsync(request.Input, token))
+            .FirstOrDefault(video => video.StreamIndex == request.VideoStreamIndex)
+            ?? throw new ArgumentException("選択した映像ストリームが見つかりません。");
 
-        foreach (var path in paths.Skip(1)) Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
         try
         {
-            progress?.Report("比較用基準を生成中");
-            await RunEncodeAsync(commands.Reference, progress, token);
-            progress?.Report("選択したコーデックでエンコード中");
-            await RunEncodeAsync(commands.Encoded, progress, token);
-            var reference = await ProbeAsync(paths[1], token);
-            var encoded = await ProbeAsync(paths[2], token);
-            if (reference.Width != encoded.Width || reference.Height != encoded.Height ||
-                reference.FrameRate != encoded.FrameRate)
-                throw new InvalidDataException("生成した2本の解像度またはfpsが一致しません。");
-            progress?.Report("生成した2本の全フレームを検査中");
-            var referenceFrames = await CountFramesAsync(paths[1], token);
-            var encodedFrames = await CountFramesAsync(paths[2], token);
-            if (referenceFrames == 0 || referenceFrames != encodedFrames)
-                throw new InvalidDataException("生成した2本の復号フレーム数が一致しません。");
-            return new EncodingResult(paths[1], paths[2], reference with { Path = paths[1] },
-                encoded with { Path = paths[2] }, referenceFrames);
+            progress?.Report("エンコード中");
+            await RunEncodeAsync(arguments, progress, token);
+            var encoded = await ProbeAsync(outputPath, token);
+            if (inputInfo.Width != encoded.Width || inputInfo.Height != encoded.Height)
+                throw new InvalidDataException("生成した動画の解像度が入力と一致しません。");
+            progress?.Report("出力動画のフレームを検査中");
+            var frameCount = await CountFramesAsync(outputPath, token);
+            if (frameCount == 0) throw new InvalidDataException("出力動画にフレームがありません。");
+            return new EncodingResult(outputPath, encoded, frameCount);
         }
         catch
         {
-            if (File.Exists(paths[1])) File.Delete(paths[1]);
-            if (File.Exists(paths[2])) File.Delete(paths[2]);
+            if (File.Exists(outputPath)) File.Delete(outputPath);
             throw;
         }
     }
 
-    internal static EncodingCommands BuildCommands(EncodingRequest request)
+    internal static IReadOnlyList<string> BuildCommand(EncodingRequest request)
     {
-        if (!string.Equals(Path.GetExtension(request.ReferenceOutput), ".mkv", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(Path.GetExtension(request.EncodedOutput), ".mkv", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(Path.GetExtension(request.EncodedOutput), ".mkv", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("出力はMatroska（.mkv）を指定してください。");
-        if (new[] { request.Input, request.ReferenceOutput, request.EncodedOutput }
-            .Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 3)
-            throw new ArgumentException("入力・基準・比較動画には異なるファイルを指定してください。");
+        if (string.Equals(Path.GetFullPath(request.Input), Path.GetFullPath(request.EncodedOutput), StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("入力と出力には異なるファイルを指定してください。");
         if (request.FrameRate is not null && !IsValidRate(request.FrameRate))
             throw new ArgumentException("出力fpsが正しくありません。");
         if (request.VideoStreamIndex < 0) throw new ArgumentException("映像ストリーム番号が正しくありません。");
@@ -180,14 +163,11 @@ internal sealed class EncodingTestService(string ffmpegPath)
                 "=mode=" + (request.Cadence == EncodingCadence.Frame ? "send_frame" : "send_field") +
                 ":parity=" + request.Parity.ToString().ToLowerInvariant() + ":deint=all");
         if (request.FrameRate is not null) filterParts.Add("fps=" + request.FrameRate);
-        var reference = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1",
+        var encoded = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1",
             "-i", Path.GetFullPath(request.Input), "-map", "0:" + request.VideoStreamIndex,
             "-an", "-sn", "-dn" };
-        if (filterParts.Count > 0) reference.AddRange(["-vf", string.Join(',', filterParts)]);
-        reference.AddRange(["-c:v", "ffv1", "-level", "3", "-f", "matroska", Path.GetFullPath(request.ReferenceOutput)]);
-        var encoded = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1",
-            "-i", Path.GetFullPath(request.ReferenceOutput), "-map", "0:v:0", "-an", "-sn", "-dn",
-            "-c:v", request.Encoder };
+        if (filterParts.Count > 0) encoded.AddRange(["-vf", string.Join(',', filterParts)]);
+        encoded.AddRange(["-c:v", request.Encoder]);
         if (request.Encoder == "ffv1") encoded.AddRange(["-level", "3"]);
         else
         {
@@ -225,7 +205,7 @@ internal sealed class EncodingTestService(string ffmpegPath)
             }
         }
         encoded.AddRange(["-f", "matroska", Path.GetFullPath(request.EncodedOutput)]);
-        return new EncodingCommands(reference, encoded);
+        return encoded;
     }
 
     internal static (int Minimum, int Maximum) QualityRange(string encoder) => encoder switch

@@ -6,9 +6,9 @@ $dotnet = Join-Path $root 'tools/dotnet/dotnet.exe'
 $ffmpeg = Join-Path $root 'tools/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe'
 $sampleDirectory = Join-Path $root 'measurement-results/encoding-test'
 $sample = Join-Path $sampleDirectory 'source.ts'
+$encoded = Join-Path $sampleDirectory 'source_エンコード.mkv'
+$ffprobe = Join-Path $root 'tools/ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe'
 $app = Join-Path $root 'src/VideoQualityAnalyzer.App/bin/Release/net10.0-windows/VideoQualityAnalyzer.dll'
-$temporaryBefore = @(Get-ChildItem -Path ([IO.Path]::GetTempPath()) -Directory -Filter 'VideoQualityAnalyzer-encoding-*' |
-    ForEach-Object FullName)
 
 if (-not $NoBuild) {
     & $dotnet build (Join-Path $root 'src/VideoQualityAnalyzer.App/VideoQualityAnalyzer.App.csproj') -c Release --no-restore -m:1 -p:UseSharedCompilation=false
@@ -21,37 +21,31 @@ New-Item -ItemType Directory -Force -Path $sampleDirectory | Out-Null
     -f mpegts -y $sample
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& $dotnet $app --test-encoding --auto $sample
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $dotnet $app --test-encoding --auto --field $sample
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $dotnet $app --test-encoding --auto --yadif --cbr $sample
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $dotnet $app --test-encoding --auto --quality --encoder libx265 $sample
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $dotnet $app --test-encoding --auto --no-deinterlace --encoder ffv1 $sample
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+function Invoke-EncodingCase {
+    param([string[]]$CaseArguments, [int]$ExpectedFrames = 60)
+    Remove-Item -LiteralPath $encoded -ErrorAction SilentlyContinue
+    & $dotnet $app --test-encoding --auto @CaseArguments $sample
+    if ($LASTEXITCODE -ne 0) { throw "エンコード画面の自動試験に失敗しました: $CaseArguments" }
+    if (-not (Test-Path -LiteralPath $encoded)) { throw '入力動画と同じ場所に出力が見つかりません。' }
+    $frameCount = & $ffprobe -v error -select_streams v:0 -count_frames `
+        -show_entries stream=nb_read_frames -of 'default=noprint_wrappers=1:nokey=1' $encoded
+    if ($LASTEXITCODE -ne 0 -or [int]$frameCount -ne $ExpectedFrames) {
+        throw "出力のフレーム数が一致しません: $frameCount / $ExpectedFrames"
+    }
+}
+
+Invoke-EncodingCase
+Invoke-EncodingCase -CaseArguments @('--field') -ExpectedFrames 120
+Invoke-EncodingCase -CaseArguments @('--yadif', '--cbr')
+Invoke-EncodingCase -CaseArguments @('--quality', '--encoder', 'libx265')
+Invoke-EncodingCase -CaseArguments @('--no-deinterlace', '--encoder', 'ffv1')
 foreach ($selectedEncoder in @('libx265', 'libaom-av1', 'mpeg2video')) {
-    & $dotnet $app --test-encoding --auto --cbr --encoder $selectedEncoder $sample
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-EncodingCase -CaseArguments @('--cbr', '--encoder', $selectedEncoder)
 }
 foreach ($selectedEncoder in @('libx264', 'libaom-av1', 'mpeg2video')) {
-    & $dotnet $app --test-encoding --auto --quality --encoder $selectedEncoder $sample
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-EncodingCase -CaseArguments @('--quality', '--encoder', $selectedEncoder)
 }
 foreach ($selectedEncoder in @('ffv1', 'libx265', 'libaom-av1', 'mpeg2video')) {
-    & $dotnet $app --test-encoding --auto --encoder $selectedEncoder $sample
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-EncodingCase -CaseArguments @('--encoder', $selectedEncoder)
 }
-$saved = Join-Path $sampleDirectory '保存比較.mkv'
-$savedReference = Join-Path $sampleDirectory '保存比較_基準.mkv'
-Remove-Item -LiteralPath $saved, $savedReference -ErrorAction SilentlyContinue
-& $dotnet $app --test-encoding --auto --save $sample
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-if (-not (Test-Path -LiteralPath $saved) -or -not (Test-Path -LiteralPath $savedReference)) {
-    throw '保存モードの出力が見つかりません。'
-}
-$temporaryAfter = @(Get-ChildItem -Path ([IO.Path]::GetTempPath()) -Directory -Filter 'VideoQualityAnalyzer-encoding-*' |
-    Where-Object { $temporaryBefore -notcontains $_.FullName })
-if ($temporaryAfter.Count -ne 0) { throw '一時出力が画面終了後も残っています。' }
-exit $LASTEXITCODE
+exit 0
