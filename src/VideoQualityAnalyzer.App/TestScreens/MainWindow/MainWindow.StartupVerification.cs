@@ -93,10 +93,13 @@ public partial class MainWindow
                 WindowStatusBar.ActualHeight != 26 || WindowStatusBar.Margin.Top != 2 ||
                 DockPanel.GetDock(VolumeControls) != Dock.Right ||
                 VolumeControls.Parent != SeekRow || SeekSlider.Parent != SeekRow ||
+                TimeText.ActualWidth > 120 ||
+                SeekSlider.TranslatePoint(new Point(), SeekRow).X > 130 ||
+                VolumeControls.ActualWidth > 210 ||
                 VolumeControls.TranslatePoint(new Point(), SeekRow).X <
                 SeekSlider.TranslatePoint(new Point(SeekSlider.ActualWidth, 0), SeekRow).X)
                 throw new InvalidOperationException("主画面の高密度寸法が一致しません。");
-            Console.WriteLine("主画面: シークバー右の音量、メニュー34・ステータス26の縦幅が合格");
+            Console.WriteLine("主画面: 時刻・音量周りの隙間と上下バーの配置が合格");
             Application.Current.Shutdown(0);
         }
         catch (Exception exception) { Console.Error.WriteLine(exception); Application.Current.Shutdown(1); }
