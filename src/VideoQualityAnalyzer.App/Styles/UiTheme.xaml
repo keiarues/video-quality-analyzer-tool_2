@@ -6,13 +6,13 @@
     <sys:Double x:Key="UiFontLarge">20</sys:Double>
     <sys:Double x:Key="UiFontMedium">12</sys:Double>
     <sys:Double x:Key="UiFontSmall">12</sys:Double>
-    <sys:Double x:Key="UiControlMinHeight">32</sys:Double>
+    <sys:Double x:Key="UiControlMinHeight">26</sys:Double>
     <sys:Double x:Key="UiSpace4">4</sys:Double>
     <sys:Double x:Key="UiSpace8">8</sys:Double>
     <sys:Double x:Key="UiSpace12">12</sys:Double>
     <sys:Double x:Key="UiSpace16">16</sys:Double>
-    <Thickness x:Key="UiButtonPadding">12,4</Thickness>
-    <Thickness x:Key="UiInputPadding">8,4</Thickness>
+    <Thickness x:Key="UiButtonPadding">8,2</Thickness>
+    <Thickness x:Key="UiInputPadding">6,2</Thickness>
     <!-- Fluent Darkで明色になる一覧の選択行だけを補正する。 -->
     <Style TargetType="DataGridRow">
         <Style.Triggers>
@@ -67,9 +67,9 @@
         </Style.Triggers>
     </Style>
     <DataTemplate x:Key="UiPreviewTabHeaderTemplate">
-        <Border x:Name="SelectionFrame" Tag="SelectedTabFrame" Margin="-6,-5,-6,-6" Padding="11,5,11,5" Background="Transparent">
+        <Border x:Name="SelectionFrame" Tag="SelectedTabFrame" Margin="-4,-3,-4,-4" Padding="8,3,8,3" Background="Transparent">
             <Grid>
-                <Border x:Name="TopMarker" Tag="SelectedTabTopMarker" Height="2" Margin="6,-4,6,0" VerticalAlignment="Top" Background="Transparent" />
+                <Border x:Name="TopMarker" Tag="SelectedTabTopMarker" Height="2" Margin="4,-2,4,0" VerticalAlignment="Top" Background="Transparent" />
                 <ContentPresenter Content="{Binding}" />
             </Grid>
         </Border>

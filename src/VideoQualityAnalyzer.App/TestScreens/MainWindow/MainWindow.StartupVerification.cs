@@ -7,6 +7,23 @@ public partial class MainWindow
 {
     private bool TryRunStartupVerification()
     {
+        if (Environment.GetCommandLineArgs().Contains("--verify-main-density"))
+        {
+            try
+            {
+                UpdateLayout();
+                if (UiTheme.ControlMinHeight != 26 || SidebarPanel.Padding.Left != 8 ||
+                    ReferenceList.RowHeight != 26 || ReferenceList.ColumnHeaderHeight != 26 ||
+                    VideoList.RowHeight != 26 || VideoList.ColumnHeaderHeight != 26 ||
+                    PlaybackButtons.Margin.Top != 4 || PreviewLeftSelect.MinHeight != 26 ||
+                    ((TabItem)InitialPreviewTabs.Items[0]).MinHeight != 26)
+                    throw new InvalidOperationException("主画面の高密度寸法が一致しません。");
+                Console.WriteLine("主画面: 高密度の一覧・操作・タブ寸法が合格");
+                Application.Current.Shutdown(0);
+            }
+            catch (Exception exception) { Console.Error.WriteLine(exception); Application.Current.Shutdown(1); }
+            return true;
+        }
         if (Environment.GetCommandLineArgs().Contains("--verify-preview-collapse"))
         {
             try

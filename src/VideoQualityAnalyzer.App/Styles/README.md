@@ -29,7 +29,7 @@
 
 グラフの指標タブもプレビュータブと同じ `UiPreviewTabHeaderStyle` と `UiPreviewTabHeaderTemplate` を使う。選択中の文字は通常色・SemiBold、背景は `UiActiveTabBrush`、輪郭と上端の短い線は `UiActiveTabBorderBrush` で描く。標準の `TabItem` テンプレートは維持する。プレビューの動画詳細・元フレーム位置の表示には左6pxの余白を付ける。
 
-通常のボタン・入力欄・選択欄・タブは `UiControlMinHeight`（32）を最小高さにし、内容に応じて幅・高さが伸びるようにする。ボタンの内側余白は `UiButtonPadding`（横12・縦4）、入力欄は `UiInputPadding`（横8・縦4）とする。横並びのボタン間は8、内容群の間は12、パネル内側は16を基本にし、`UiSpace4`・`UiSpace8`・`UiSpace12`・`UiSpace16` を使う。映像の折りたたみやグラフの小型操作ボタンは用途に応じて小さくできる。
+通常のボタン・入力欄・選択欄・タブは `UiControlMinHeight`（26）を最小高さにし、内容に応じて幅・高さが伸びるようにする。ボタンの内側余白は `UiButtonPadding`（横8・縦2）、入力欄は `UiInputPadding`（横6・縦2）とする。主画面の横並び操作の間隔は4、主要パネルの内側は8を基本にする。広い余白が必要な箇所には `UiSpace8`・`UiSpace12`・`UiSpace16` を使い分ける。映像の折りたたみやグラフの小型操作ボタンは用途に応じて小さくできる。
 
 WPFの `Button`・`ComboBox`・`TextBox` などに独自の共通 `Style` を適用すると `ThemeMode` の部品書式が変わる場合がある。このアプリでは標準テンプレートを保つ寸法指定に、XAMLでは共通リソース、C#では `UiTheme.ApplyStandardSizing` を使う。配色・状態表示は `ThemeMode` と既存パレットに任せる。グラフ画像出力の18px・22pxは独立した仕様を維持する。
 

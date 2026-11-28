@@ -45,7 +45,7 @@
                 <MenuItem Header="バージョン情報" Click="About_Click" />
             </MenuItem>
         </Menu>
-    <Grid Margin="16,4,16,16">
+    <Grid Margin="8,4,8,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -59,15 +59,15 @@
             </Grid.ColumnDefinitions>
 
             <Border Name="SidebarPanel" Grid.Column="0" Background="{StaticResource PanelBrush}"
-                    BorderBrush="{StaticResource UiPanelBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+                    BorderBrush="{StaticResource UiPanelBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top">
-                        <WrapPanel Margin="0,0,0,8">
-                            <Button Name="AddVideoButton" Content="動画ファイルを追加" Click="Add_Click" Margin="0,0,8,0" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
+                        <WrapPanel Margin="0,0,0,4">
+                            <Button Name="AddVideoButton" Content="動画ファイルを追加" Click="Add_Click" Margin="0,0,4,0" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                             <Button Name="RemoveVideoButton" Content="動画を削除" Click="Remove_Click" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                         </WrapPanel>
-                    <TextBlock Text="基準動画" Style="{StaticResource UiSectionStyle}" Margin="0,0,0,6" />
-                    <DataGrid Name="ReferenceList" Height="82" Margin="0,0,0,8" RowHeight="32" ColumnHeaderHeight="32" SelectionMode="Single" SelectionUnit="FullRow"
+                    <TextBlock Text="基準動画" Style="{StaticResource UiSectionStyle}" Margin="0,0,0,4" />
+                    <DataGrid Name="ReferenceList" Height="58" Margin="0,0,0,4" RowHeight="26" ColumnHeaderHeight="26" SelectionMode="Single" SelectionUnit="FullRow"
                               SelectionChanged="ReferenceList_SelectionChanged" CanUserSortColumns="False"
                               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                               CanUserDeleteRows="False" CanUserReorderColumns="True" RowHeaderWidth="0"
@@ -100,19 +100,19 @@
                         <DockPanel Margin="0,0,0,8">
                             <Button Name="SetReferenceButton" DockPanel.Dock="Left" HorizontalAlignment="Left" Content="▲基準動画に設定" Click="SetReference_Click" MinWidth="100" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="グループ設定" Click="SetGroup_Click" Margin="0,0,8,0" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
+                                <Button Content="グループ設定" Click="SetGroup_Click" Margin="0,0,4,0" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                                 <Button Content="グループ解除" Click="ClearGroup_Click" ToolTip="選択した比較動画のグループ設定を解除します。" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>
-                    <StackPanel Name="EvaluationControls" DockPanel.Dock="Bottom" Margin="3,10,3,0">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                            <Button Name="EvaluationClearButton" Content="評価クリア" Click="ClearEvaluation_Click" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" Margin="0,0,8,0" BorderBrush="{StaticResource UiControlBorderBrush}" />
-                            <Button Name="EvaluationRangeButton" Content="評価を開始" Click="Evaluate_Click" MinWidth="220" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
+                    <StackPanel Name="EvaluationControls" DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+                            <Button Name="EvaluationClearButton" Content="評価クリア" Click="ClearEvaluation_Click" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" Margin="0,0,4,0" BorderBrush="{StaticResource UiControlBorderBrush}" />
+                            <Button Name="EvaluationRangeButton" Content="評価を開始" Click="Evaluate_Click" MinWidth="160" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                         </StackPanel>
                     </StackPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="評価対象動画" Style="{StaticResource UiSectionStyle}" Margin="0,0,0,6" />
-                    <DataGrid Name="VideoList" RowHeight="32" ColumnHeaderHeight="32" SelectionMode="Extended" SelectionUnit="FullRow"
+                    <TextBlock DockPanel.Dock="Top" Text="評価対象動画" Style="{StaticResource UiSectionStyle}" Margin="0,0,0,4" />
+                    <DataGrid Name="VideoList" RowHeight="26" ColumnHeaderHeight="26" SelectionMode="Extended" SelectionUnit="FullRow"
                               PreviewMouseLeftButtonDown="VideoList_PreviewMouseLeftButtonDown" SelectionChanged="VideoList_SelectionChanged" Sorting="VideoList_Sorting"
                               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                               CanUserDeleteRows="False" CanUserReorderColumns="True" RowHeaderWidth="0"
@@ -174,7 +174,7 @@
                                           ScrubbingEnabled="True" Stretch="Uniform"
                                           MediaOpened="LeftMedia_Opened" MediaFailed="LeftMedia_Failed" MediaEnded="Media_Ended" />
                             <Image Name="LeftAv1Image" Stretch="Uniform" Visibility="Collapsed" />
-                            <Border VerticalAlignment="Top" Background="{StaticResource UiVideoOverlayBrush}" Padding="10,7">
+                            <Border VerticalAlignment="Top" Background="{StaticResource UiVideoOverlayBrush}" Padding="8,4">
                                 <StackPanel>
                                     <TextBlock Name="LeftName" Text="左: 未選択" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Foreground="{StaticResource UiVideoTextBrush}" />
                                     <ComboBox Name="PreviewLeftSelect" DisplayMemberPath="Descriptor.Name" SelectionChanged="PreviewVideo_SelectionChanged" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
@@ -190,7 +190,7 @@
                                           ScrubbingEnabled="True" Stretch="Uniform" IsMuted="True"
                                           MediaOpened="RightMedia_Opened" MediaFailed="RightMedia_Failed" MediaEnded="Media_Ended" />
                             <Image Name="RightAv1Image" Stretch="Uniform" Visibility="Collapsed" />
-                            <Border VerticalAlignment="Top" Background="{StaticResource UiVideoOverlayBrush}" Padding="10,7">
+                            <Border VerticalAlignment="Top" Background="{StaticResource UiVideoOverlayBrush}" Padding="8,4">
                                 <StackPanel>
                                     <TextBlock Name="RightName" Text="右: 未選択" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Foreground="{StaticResource UiVideoTextBrush}" />
                                     <ComboBox Name="PreviewRightSelect" DisplayMemberPath="Descriptor.Name" SelectionChanged="PreviewVideo_SelectionChanged" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
@@ -213,7 +213,7 @@
                 </TabControl>
                 <ContentControl Grid.Row="0" Name="ComparisonHost" Visibility="Collapsed" Focusable="True" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         <Border Name="PlaybackControls" Grid.Row="2" Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource UiPanelBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,8,0,0">
+                BorderBrush="{StaticResource UiPanelBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,4,0,0">
             <StackPanel>
                 <DockPanel>
                     <TextBlock Name="TimeText" DockPanel.Dock="Left" Text="00:00:00 / 00:00:00" MinWidth="190"
@@ -222,19 +222,19 @@
                             PreviewMouseLeftButtonDown="SeekSlider_MouseDown"
                             PreviewMouseLeftButtonUp="SeekSlider_MouseUp" />
                 </DockPanel>
-                <local:PriorityWrapPanel x:Name="PlaybackButtons" Margin="0,8,0,0">
+                <local:PriorityWrapPanel x:Name="PlaybackButtons" Margin="0,4,0,0">
                     <local:PriorityWrapPanel.Resources>
                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                            <Setter Property="MinWidth" Value="32" />
+                            <Setter Property="MinWidth" Value="26" />
                             <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
-                            <Setter Property="Padding" Value="8,4" />
+                            <Setter Property="Padding" Value="6,2" />
                         </Style>
                     </local:PriorityWrapPanel.Resources>
                     <StackPanel Orientation="Horizontal" local:PriorityWrapPanel.Priority="99">
                     <Button Name="StopButton" Content="■" ToolTip="停止（先頭に戻る）" AutomationProperties.Name="停止" Click="Stop_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     <Button Name="PlayPauseButton" Content="▶" ToolTip="再生" AutomationProperties.Name="再生" Click="PlayPause_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="12,0,0,0" local:PriorityWrapPanel.Priority="2">
+                    <StackPanel Orientation="Horizontal" Margin="4,0,0,0" local:PriorityWrapPanel.Priority="2">
                     <Button Content="−5秒" ToolTip="5秒戻る" Click="BackFive_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     <Button Content="−1秒" ToolTip="1秒戻る" Click="BackOne_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     <Button Name="FrameBackButton" Content="|◀" ToolTip="1コマ戻る" AutomationProperties.Name="1コマ戻る" Click="FrameBack_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
@@ -242,18 +242,18 @@
                     <Button Content="+1秒" ToolTip="1秒進む" Click="ForwardOne_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     <Button Content="+5秒" ToolTip="5秒進む" Click="ForwardFive_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="12,0,0,0" local:PriorityWrapPanel.Priority="1">
+                    <StackPanel Orientation="Horizontal" Margin="4,0,0,0" local:PriorityWrapPanel.Priority="1">
                     <TextBlock Text="音量" VerticalAlignment="Center" Margin="0,0,5,0" />
                     <Slider Name="VolumeSlider" Width="90" Minimum="0" Maximum="1" Value="0.7" PreviewMouseWheel="VolumeSlider_PreviewMouseWheel"
                             VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged" />
-                    <CheckBox Name="MuteCheck" Content="ミュート" VerticalAlignment="Center" Margin="10,0,0,0"
+                    <CheckBox Name="MuteCheck" Content="ミュート" VerticalAlignment="Center" Margin="4,0,0,0"
                               Checked="MuteCheck_Changed" Unchecked="MuteCheck_Changed" />
 
                     </StackPanel>
                     <CheckBox Name="EvaluatedOnlyCheck" Content="評価した部分のみ再生" IsEnabled="False" VerticalAlignment="Center"
-                              Margin="12,0,4,0" Checked="EvaluatedOnlyCheck_Changed" Unchecked="EvaluatedOnlyCheck_Changed" local:PriorityWrapPanel.Priority="3"
+                              Margin="4,0,4,0" Checked="EvaluatedOnlyCheck_Changed" Unchecked="EvaluatedOnlyCheck_Changed" local:PriorityWrapPanel.Priority="3"
                               ToolTip="部分評価を完了し、評価済みの比較動画をプレビューに選択してください。" />
-                    <preview:ZoomControlBar x:Name="PreviewZoomControls" ShowButtons="False" Margin="16,0,0,0" local:PriorityWrapPanel.Priority="3" />
+                    <preview:ZoomControlBar x:Name="PreviewZoomControls" ShowButtons="False" Margin="4,0,0,0" local:PriorityWrapPanel.Priority="3" />
                     <preview:ZoomControlBar x:Name="PreviewZoomButtons" ShowSlider="False" local:PriorityWrapPanel.Priority="0" />
                 </local:PriorityWrapPanel>
             </StackPanel>
@@ -269,7 +269,7 @@
         </Grid>
 
 
-        <StatusBar x:Name="WindowStatusBar" Grid.Row="2" Margin="0,8,0,0"
+        <StatusBar x:Name="WindowStatusBar" Grid.Row="2" Margin="0,4,0,0"
                    Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextBrush}"
                    BorderBrush="{StaticResource UiPanelBorderBrush}" BorderThickness="1"
                    FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource UiFontSmall}"

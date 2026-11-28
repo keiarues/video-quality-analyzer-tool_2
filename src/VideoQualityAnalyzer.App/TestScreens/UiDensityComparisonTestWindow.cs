@@ -36,7 +36,7 @@ internal sealed class UiDensityComparisonTestWindow : Window
         var systemFont = SystemFonts.MessageFontFamily.Source;
         var explanation = new TextBlock
         {
-            Text = $"このPCのWindowsメッセージ用文字: {systemFont} {systemSize:0.#}  |  3列とも同じ内容を表示。右列は試案で、通常画面には未適用。",
+            Text = $"このPCのWindowsメッセージ用文字: {systemFont} {systemSize:0.#}  |  3列とも同じ内容を表示。右列が現在の通常画面の密度。",
             FontSize = 12, Margin = new Thickness(0, 4, 0, 12), TextWrapping = TextWrapping.Wrap
         };
         DockPanel.SetDock(explanation, Dock.Top);
@@ -46,8 +46,8 @@ internal sealed class UiDensityComparisonTestWindow : Window
         for (var i = 0; i < 3; i++) comparison.ColumnDefinitions.Add(new ColumnDefinition());
         root.Children.Add(comparison);
         AddSample(comparison, 0, "変更前：本文14", 14, 32, 12, 8);
-        AddSample(comparison, 1, "現行：本文12", 12, 32, 12, 8);
-        AddSample(comparison, 2, "高密度案：本文12", 12, 26, 8, 4);
+        AddSample(comparison, 1, "前段階：本文12", 12, 32, 12, 8);
+        AddSample(comparison, 2, "現行：高密度", 12, 26, 8, 4);
 
         if (automatic) Loaded += async (_, _) =>
         {

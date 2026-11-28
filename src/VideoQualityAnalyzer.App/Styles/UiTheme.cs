@@ -7,7 +7,7 @@ namespace VideoQualityAnalyzer.App;
 internal static class UiTheme
 {
     public const double EvaluationCardMinimumHeight = 158;
-    public const double ActionButtonHeight = 32;
+    public const double ActionButtonHeight = 26;
     public static double ControlMinHeight => (double)Application.Current.FindResource("UiControlMinHeight");
     public static double Space8 => (double)Application.Current.FindResource("UiSpace8");
     public static double Space12 => (double)Application.Current.FindResource("UiSpace12");

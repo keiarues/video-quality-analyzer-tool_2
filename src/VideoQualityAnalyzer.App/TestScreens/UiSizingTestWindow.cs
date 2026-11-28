@@ -53,8 +53,8 @@ internal sealed class UiSizingTestWindow : Window
                 new Control[] { button, combo, input, check, radio, (TabItem)tabs.Items[0] }
                     .Any(control => control.MinHeight != UiTheme.ControlMinHeight ||
                         control.ActualHeight < UiTheme.ControlMinHeight || control.Template is null) ||
-                button.Padding != new Thickness(12, 4, 12, 4) || combo.Padding != new Thickness(8, 4, 8, 4) ||
-                input.Padding != new Thickness(8, 4, 8, 4))
+                button.Padding != new Thickness(8, 2, 8, 2) || combo.Padding != new Thickness(6, 2, 6, 2) ||
+                input.Padding != new Thickness(6, 2, 6, 2))
                 throw new InvalidOperationException("共通文字サイズ・部品寸法・標準テンプレートが一致しません。");
             var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
                 "../../../../../measurement-results/ui-sizing"));
