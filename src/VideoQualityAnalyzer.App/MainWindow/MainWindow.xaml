@@ -24,7 +24,7 @@
         </Style>
     </Window.Resources>
     <DockPanel Background="{StaticResource BackgroundBrush}">
-        <Menu DockPanel.Dock="Top"
+        <Menu Name="MainMenu" DockPanel.Dock="Top" Margin="0,-6,0,-6"
               FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource UiFontMedium}">
             <MenuItem Header="ファイル">
                 <MenuItem Header="動画を読み込む" Click="Add_Click"
@@ -45,7 +45,7 @@
                 <MenuItem Header="バージョン情報" Click="About_Click" />
             </MenuItem>
         </Menu>
-    <Grid Margin="8,4,8,8">
+    <Grid Margin="8,2,8,2">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -215,9 +215,16 @@
         <Border Name="PlaybackControls" Grid.Row="2" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource UiPanelBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,4,0,0">
             <StackPanel>
-                <DockPanel>
+                <DockPanel Name="SeekRow">
                     <TextBlock Name="TimeText" DockPanel.Dock="Left" Text="00:00:00 / 00:00:00" MinWidth="190"
                                TextAlignment="Left" VerticalAlignment="Center" Margin="2,0,8,0" />
+                    <StackPanel Name="VolumeControls" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                        <TextBlock Text="音量" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <Slider Name="VolumeSlider" Width="90" Minimum="0" Maximum="1" Value="0.7" PreviewMouseWheel="VolumeSlider_PreviewMouseWheel"
+                                VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged" />
+                        <CheckBox Name="MuteCheck" Content="ミュート" VerticalAlignment="Center" Margin="4,0,0,0"
+                                  Checked="MuteCheck_Changed" Unchecked="MuteCheck_Changed" />
+                    </StackPanel>
                     <Slider Name="SeekSlider" Minimum="0" Maximum="1" IsMoveToPointEnabled="True" ValueChanged="SeekSlider_ValueChanged" PreviewMouseWheel="SeekSlider_PreviewMouseWheel"
                             PreviewMouseLeftButtonDown="SeekSlider_MouseDown"
                             PreviewMouseLeftButtonUp="SeekSlider_MouseUp" />
@@ -242,14 +249,6 @@
                     <Button Content="+1秒" ToolTip="1秒進む" Click="ForwardOne_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     <Button Content="+5秒" ToolTip="5秒進む" Click="ForwardFive_Click" BorderBrush="{StaticResource UiControlBorderBrush}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="4,0,0,0" local:PriorityWrapPanel.Priority="1">
-                    <TextBlock Text="音量" VerticalAlignment="Center" Margin="0,0,5,0" />
-                    <Slider Name="VolumeSlider" Width="90" Minimum="0" Maximum="1" Value="0.7" PreviewMouseWheel="VolumeSlider_PreviewMouseWheel"
-                            VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged" />
-                    <CheckBox Name="MuteCheck" Content="ミュート" VerticalAlignment="Center" Margin="4,0,0,0"
-                              Checked="MuteCheck_Changed" Unchecked="MuteCheck_Changed" />
-
-                    </StackPanel>
                     <CheckBox Name="EvaluatedOnlyCheck" Content="評価した部分のみ再生" IsEnabled="False" VerticalAlignment="Center"
                               Margin="4,0,4,0" Checked="EvaluatedOnlyCheck_Changed" Unchecked="EvaluatedOnlyCheck_Changed" local:PriorityWrapPanel.Priority="3"
                               ToolTip="部分評価を完了し、評価済みの比較動画をプレビューに選択してください。" />
@@ -269,7 +268,7 @@
         </Grid>
 
 
-        <StatusBar x:Name="WindowStatusBar" Grid.Row="2" Margin="0,4,0,0"
+        <StatusBar x:Name="WindowStatusBar" Grid.Row="2" Height="26" Padding="2,0" Margin="0,2,0,0"
                    Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextBrush}"
                    BorderBrush="{StaticResource UiPanelBorderBrush}" BorderThickness="1"
                    FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource UiFontSmall}"
@@ -277,7 +276,7 @@
             <StatusBar.ItemsPanel>
                 <ItemsPanelTemplate><Grid /></ItemsPanelTemplate>
             </StatusBar.ItemsPanel>
-            <StatusBarItem HorizontalContentAlignment="Stretch">
+            <StatusBarItem Padding="0" VerticalContentAlignment="Center" HorizontalContentAlignment="Stretch">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

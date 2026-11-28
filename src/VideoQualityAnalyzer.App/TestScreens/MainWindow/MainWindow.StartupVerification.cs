@@ -9,19 +9,7 @@ public partial class MainWindow
     {
         if (Environment.GetCommandLineArgs().Contains("--verify-main-density"))
         {
-            try
-            {
-                UpdateLayout();
-                if (UiTheme.ControlMinHeight != 26 || SidebarPanel.Padding.Left != 8 ||
-                    ReferenceList.RowHeight != 26 || ReferenceList.ColumnHeaderHeight != 26 ||
-                    VideoList.RowHeight != 26 || VideoList.ColumnHeaderHeight != 26 ||
-                    PlaybackButtons.Margin.Top != 4 || PreviewLeftSelect.MinHeight != 26 ||
-                    ((TabItem)InitialPreviewTabs.Items[0]).MinHeight != 26)
-                    throw new InvalidOperationException("主画面の高密度寸法が一致しません。");
-                Console.WriteLine("主画面: 高密度の一覧・操作・タブ寸法が合格");
-                Application.Current.Shutdown(0);
-            }
-            catch (Exception exception) { Console.Error.WriteLine(exception); Application.Current.Shutdown(1); }
+            _ = VerifyMainDensityAsync();
             return true;
         }
         if (Environment.GetCommandLineArgs().Contains("--verify-preview-collapse"))
@@ -88,5 +76,29 @@ public partial class MainWindow
             return true;
         }
         return false;
+    }
+
+    private async Task VerifyMainDensityAsync()
+    {
+        try
+        {
+            await Task.Delay(800);
+            UpdateLayout();
+            if (UiTheme.ControlMinHeight != 26 || SidebarPanel.Padding.Left != 8 ||
+                ReferenceList.RowHeight != 26 || ReferenceList.ColumnHeaderHeight != 26 ||
+                VideoList.RowHeight != 26 || VideoList.ColumnHeaderHeight != 26 ||
+                PlaybackButtons.Margin.Top != 4 || PreviewLeftSelect.MinHeight != 26 ||
+                ((TabItem)InitialPreviewTabs.Items[0]).MinHeight != 26 ||
+                Math.Abs(MainMenu.ActualHeight + MainMenu.Margin.Top + MainMenu.Margin.Bottom - 34) > 1 ||
+                WindowStatusBar.ActualHeight != 26 || WindowStatusBar.Margin.Top != 2 ||
+                DockPanel.GetDock(VolumeControls) != Dock.Right ||
+                VolumeControls.Parent != SeekRow || SeekSlider.Parent != SeekRow ||
+                VolumeControls.TranslatePoint(new Point(), SeekRow).X <
+                SeekSlider.TranslatePoint(new Point(SeekSlider.ActualWidth, 0), SeekRow).X)
+                throw new InvalidOperationException("主画面の高密度寸法が一致しません。");
+            Console.WriteLine("主画面: シークバー右の音量、メニュー34・ステータス26の縦幅が合格");
+            Application.Current.Shutdown(0);
+        }
+        catch (Exception exception) { Console.Error.WriteLine(exception); Application.Current.Shutdown(1); }
     }
 }
