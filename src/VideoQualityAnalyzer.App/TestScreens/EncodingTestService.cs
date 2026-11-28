@@ -14,7 +14,8 @@ internal sealed record EncodingInput(string Path, int Width, int Height, string 
     string FieldOrder, string Codec, string PixelFormat, int StreamIndex = 0,
     string NominalFrameRate = "不明", string StartTime = "不明", string Duration = "不明",
     string BitDepth = "不明", string ColorRange = "不明", string ColorSpace = "不明",
-    string ColorPrimaries = "不明", string ColorTransfer = "不明", bool HasAudio = false);
+    string ColorPrimaries = "不明", string ColorTransfer = "不明", bool HasAudio = false,
+    long? VideoBitrateBps = null, long? FileBitrateBps = null);
 
 internal sealed record EncodingRequest(string Input, string ReferenceOutput, string EncodedOutput,
     string Encoder, EncodingDeinterlace Deinterlace, EncodingParity Parity, string? FrameRate,
@@ -68,13 +69,14 @@ internal sealed class EncodingTestService(string ffmpegPath)
     {
         var output = await CaptureAsync(probePath,
             ["-v", "error", "-show_entries",
-                "stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,start_time,field_order,pix_fmt,bits_per_raw_sample,color_range,color_space,color_primaries,color_transfer:format=duration",
+                "stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,start_time,field_order,pix_fmt,bits_per_raw_sample,color_range,color_space,color_primaries,color_transfer,bit_rate:format=duration,bit_rate",
                 "-of", "json", path], token);
         using var json = JsonDocument.Parse(output);
         var streams = json.RootElement.GetProperty("streams").EnumerateArray().ToArray();
         if (!streams.Any(stream => Read(stream, "codec_type") == "video"))
             throw new InvalidDataException("映像ストリームが見つかりません。");
         var duration = json.RootElement.TryGetProperty("format", out var format) ? Read(format, "duration") : "不明";
+        var fileBitrate = json.RootElement.TryGetProperty("format", out format) ? ReadBitrate(format) : null;
         var hasAudio = streams.Any(stream => Read(stream, "codec_type") == "audio");
         return streams.Where(stream => Read(stream, "codec_type") == "video").Select(stream =>
             new EncodingInput(path, stream.GetProperty("width").GetInt32(),
@@ -83,12 +85,17 @@ internal sealed class EncodingTestService(string ffmpegPath)
                 stream.GetProperty("index").GetInt32(), Read(stream, "r_frame_rate"),
                 Read(stream, "start_time"), duration, Read(stream, "bits_per_raw_sample"),
                 Read(stream, "color_range"), Read(stream, "color_space"),
-                Read(stream, "color_primaries"), Read(stream, "color_transfer"), hasAudio)).ToArray();
+                Read(stream, "color_primaries"), Read(stream, "color_transfer"), hasAudio,
+                ReadBitrate(stream), fileBitrate)).ToArray();
     }
 
     private static string Read(JsonElement item, string name)
         => item.TryGetProperty(name, out var value) && value.ToString() is { Length: > 0 } text && text != "N/A"
             ? text : "不明";
+
+    private static long? ReadBitrate(JsonElement item)
+        => long.TryParse(Read(item, "bit_rate"), NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0
+            ? value : null;
 
     internal async Task<IReadOnlyList<string>> EncodersAsync(CancellationToken token)
     {

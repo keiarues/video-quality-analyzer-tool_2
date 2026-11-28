@@ -25,8 +25,9 @@ internal sealed class EncodingTestWindow : Window
         "VideoQualityAnalyzer-encoding-" + Guid.NewGuid().ToString("N"));
     private readonly TextBox input = new();
     private readonly TextBox output = new();
-    private readonly TextBox inputInfo = new() { IsReadOnly = true, Height = 150, AcceptsReturn = true,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly TextBox inputInfo = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBox inputInfoLeft = new() { IsReadOnly = true, Height = 112, AcceptsReturn = true };
+    private readonly TextBox inputInfoRight = new() { IsReadOnly = true, Height = 112, AcceptsReturn = true };
     private readonly TextBox command = new() { IsReadOnly = true, Height = 115, AcceptsReturn = true,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBox bitrate = new() { Text = "4000", Width = 105 };
@@ -92,7 +93,21 @@ internal sealed class EncodingTestWindow : Window
         AddLabel(root, "映像ストリーム");
         root.Children.Add(videoStream);
         AddLabel(root, "読み込んだ動画の情報");
-        root.Children.Add(inputInfo);
+        var information = new Grid();
+        information.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        information.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        information.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        information.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetColumnSpan(inputInfo, 2);
+        Grid.SetRow(inputInfoLeft, 1);
+        Grid.SetRow(inputInfoRight, 1);
+        Grid.SetColumn(inputInfoRight, 1);
+        inputInfoLeft.Margin = new Thickness(0, 4, 4, 0);
+        inputInfoRight.Margin = new Thickness(4, 4, 0, 0);
+        information.Children.Add(inputInfo);
+        information.Children.Add(inputInfoLeft);
+        information.Children.Add(inputInfoRight);
+        root.Children.Add(information);
         AddLabel(root, "インタレース解除方式・コマ数・フィールド順");
         deinterlace.ItemsSource = new[] { "解除しない", "YADIF", "BWDIF" };
         deinterlace.SelectedIndex = 2;
@@ -130,7 +145,8 @@ internal sealed class EncodingTestWindow : Window
         root.Children.Add(Row(start, cancel));
         root.Children.Add(status);
 
-        foreach (var control in new Control[] { input, output, inputInfo, command, bitrate, quality,
+        foreach (var control in new Control[] { input, output, inputInfo, inputInfoLeft, inputInfoRight,
+                     command, bitrate, quality,
                      videoStream, encoder, deinterlace, cadence, parity, fps, rateControl,
                      temporary, start, cancel, chooseInput, chooseOutput }) UiTheme.ApplyStandardSizing(control);
         bitrate.Width = quality.Width = 105;
@@ -161,7 +177,7 @@ internal sealed class EncodingTestWindow : Window
         bitrate.TextChanged += (_, _) => UpdateCommand();
         quality.TextChanged += (_, _) => UpdateCommand();
         input.TextChanged += (_, _) =>
-        { inspectVersion++; inspectedPath = null; inputInfo.Text = "未解析"; videoStream.ItemsSource = null; UpdateFpsDescription(); UpdateCommand(); };
+        { inspectVersion++; inspectedPath = null; ShowInputInfoState("未解析"); videoStream.ItemsSource = null; UpdateFpsDescription(); UpdateCommand(); };
         output.TextChanged += (_, _) => UpdateCommand();
         temporary.Checked += (_, _) => UpdateOutputState();
         temporary.Unchecked += (_, _) => UpdateOutputState();
@@ -232,8 +248,8 @@ internal sealed class EncodingTestWindow : Window
     {
         var version = ++inspectVersion;
         videoStream.ItemsSource = null;
-        inputInfo.Text = "解析中";
-        if (service is null || !File.Exists(input.Text)) { inputInfo.Text = "入力動画が見つかりません。"; return; }
+        ShowInputInfoState("解析中");
+        if (service is null || !File.Exists(input.Text)) { ShowInputInfoState("入力動画が見つかりません。"); return; }
         var path = input.Text;
         try
         {
@@ -249,19 +265,41 @@ internal sealed class EncodingTestWindow : Window
                 status.Text = "フィールド順を確認してください。自動判定が不確かな素材はTFF/BFFを指定します。";
         }
         catch (Exception error)
-        { if (version == inspectVersion) inputInfo.Text = "入力情報を取得できません: " + error.Message; }
+        { if (version == inspectVersion) ShowInputInfoState("入力情報を取得できません: " + error.Message); }
         UpdateCommand();
+    }
+
+    private void ShowInputInfoState(string message)
+    {
+        inputInfo.Text = message;
+        inputInfoLeft.Text = "";
+        inputInfoRight.Text = "";
     }
 
     private void ShowInputInfo()
     {
         if (videoStream.SelectedItem is not EncodingInput info) return;
-        inputInfo.Text = $"再生時間: {info.Duration} 秒\n映像ストリーム: {info.StreamIndex}\nコーデック: {info.Codec}\n" +
-            $"解像度: {info.Width}×{info.Height}\n平均fps: {info.FrameRate}\n公称fps: {info.NominalFrameRate}\n" +
-            $"開始時刻: {info.StartTime} 秒\nフィールド順: {info.FieldOrder}\n画素形式: {info.PixelFormat}\n" +
-            $"ビット深度: {info.BitDepth}\n色範囲: {info.ColorRange}\n色行列: {info.ColorSpace}\n" +
-            $"色原色: {info.ColorPrimaries}\n伝達特性: {info.ColorTransfer}\n音声: {(info.HasAudio ? "あり" : "なし")}";
+        var bitsPerSecond = info.VideoBitrateBps ?? info.FileBitrateBps;
+        var bitrateText = bitsPerSecond is long value
+            ? $"{Math.Round(value / 1000.0, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.InvariantCulture)} kbps" +
+              (info.VideoBitrateBps is null ? "（ファイル全体）" : "")
+            : "不明";
+        var frameRateText = FormatFrameRate(info.FrameRate);
+        var durationText = double.TryParse(info.Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            ? seconds.ToString("0.##", CultureInfo.InvariantCulture) + " 秒" : "不明";
+        inputInfo.Text = "ファイル名: " + Path.GetFileName(info.Path);
+        inputInfoLeft.Text = $"解像度: {info.Width}×{info.Height}\nコーデック: {info.Codec}\n映像ストリーム: {info.StreamIndex}\n音声: {(info.HasAudio ? "あり" : "なし")}";
+        inputInfoRight.Text = $"平均fps: {frameRateText}\nビットレート: {bitrateText}\n時間: {durationText}";
         UpdateFpsDescription();
+    }
+
+    private static string FormatFrameRate(string rate)
+    {
+        var parts = rate.Split('/');
+        if (parts.Length == 2 && double.TryParse(parts[0], CultureInfo.InvariantCulture, out var numerator) &&
+            double.TryParse(parts[1], CultureInfo.InvariantCulture, out var denominator) && denominator > 0 && numerator > 0)
+            return (numerator / denominator).ToString("0.###", CultureInfo.InvariantCulture) + " fps";
+        return "不明";
     }
 
     private void UpdateFpsDescription()
