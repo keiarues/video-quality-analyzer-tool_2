@@ -12,6 +12,9 @@ public partial class App
 
         if (e.Args.Contains("--test-shortcuts"))
             createWindow = () => new ShortcutTestWindow(automatic);
+        else if (e.Args.Contains("--test-encoding"))
+            createWindow = () => new EncodingTestWindow(automatic, Files().FirstOrDefault(),
+                e.Args.Contains("--field"), e.Args.Contains("--save"));
         else if (e.Args.Contains("--test-evaluation-target-summary"))
             createWindow = () => new EvaluationTargetSummaryTestWindow(automatic);
         else if (e.Args.Contains("--test-fluent-theme"))
