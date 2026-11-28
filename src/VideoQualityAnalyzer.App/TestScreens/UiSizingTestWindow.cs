@@ -48,7 +48,7 @@ internal sealed class UiSizingTestWindow : Window
         try
         {
             UpdateLayout();
-            if (title.FontSize != 20 || body.FontSize != 14 || caption.FontSize != 12 ||
+            if (title.FontSize != 20 || body.FontSize != 12 || caption.FontSize != 12 ||
                 title.FontFamily.Source != "Yu Gothic UI" ||
                 new Control[] { button, combo, input, check, radio, (TabItem)tabs.Items[0] }
                     .Any(control => control.MinHeight != UiTheme.ControlMinHeight ||

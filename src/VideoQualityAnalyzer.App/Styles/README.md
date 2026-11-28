@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | フォント | UiFontFamily | Yu Gothic UI |
 | 大・画面見出し | UiFontLarge | 20 |
-| 中・本文、操作、一覧 | UiFontMedium | 14 |
+| 中・本文、操作、一覧 | UiFontMedium | 12 |
 | 小・補足、状態、目盛り | UiFontSmall | 12 |
 | デフォルト文字 | TextBrush | パレットに応じた標準文字 |
 | 強調・処理中や完了通知 | UiEmphasisBrush | 青 |

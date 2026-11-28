@@ -4,7 +4,7 @@
     <!-- 大: 画面見出し、中: 操作・本文、小: 補足・目盛り。色は用途で選ぶ。 -->
     <FontFamily x:Key="UiFontFamily">Yu Gothic UI</FontFamily>
     <sys:Double x:Key="UiFontLarge">20</sys:Double>
-    <sys:Double x:Key="UiFontMedium">14</sys:Double>
+    <sys:Double x:Key="UiFontMedium">12</sys:Double>
     <sys:Double x:Key="UiFontSmall">12</sys:Double>
     <sys:Double x:Key="UiControlMinHeight">32</sys:Double>
     <sys:Double x:Key="UiSpace4">4</sys:Double>
