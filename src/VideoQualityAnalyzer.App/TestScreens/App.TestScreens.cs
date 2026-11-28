@@ -22,6 +22,8 @@ public partial class App
             createWindow = () => new DisplayStyleTestWindow(automatic);
         else if (e.Args.Contains("--test-ui-sizing"))
             createWindow = () => new UiSizingTestWindow(automatic);
+        else if (e.Args.Contains("--test-ui-density"))
+            createWindow = () => new UiDensityComparisonTestWindow(automatic);
         else if (e.Args.Contains("--test-evaluated-playback"))
             createWindow = () => new EvaluatedPlaybackTestWindow(Files());
         else if (e.Args.Contains("--test-production-partial"))
