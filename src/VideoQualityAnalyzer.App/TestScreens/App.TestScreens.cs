@@ -17,7 +17,9 @@ public partial class App
             var encoderIndex = Array.IndexOf(e.Args, "--encoder");
             var selectedEncoder = encoderIndex >= 0 && encoderIndex + 1 < e.Args.Length ? e.Args[encoderIndex + 1] : null;
             createWindow = () => new EncodingTestWindow(automatic, Files().FirstOrDefault(),
-                e.Args.Contains("--field"), e.Args.Contains("--save"), selectedEncoder);
+                e.Args.Contains("--field"), e.Args.Contains("--save"), selectedEncoder,
+                e.Args.Contains("--yadif"), e.Args.Contains("--no-deinterlace"),
+                e.Args.Contains("--cbr"), e.Args.Contains("--quality"));
         }
         else if (e.Args.Contains("--test-evaluation-target-summary"))
             createWindow = () => new EvaluationTargetSummaryTestWindow(automatic);
