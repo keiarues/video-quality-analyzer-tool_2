@@ -17,6 +17,39 @@ internal sealed record EncodingRequest(string Input, string ReferenceOutput, str
 internal sealed record EncodingResult(string Reference, string Encoded, EncodingInput ReferenceInfo,
     EncodingInput EncodedInfo, long FrameCount);
 
+internal sealed record EncodingChoice(string Label, string Encoder);
+
+internal static class EncodingCatalog
+{
+    private static readonly EncodingChoice[] Candidates =
+    [
+        new("FFV1 / 可逆圧縮", "ffv1"),
+        new("H.264 / ソフトウェア", "libx264"),
+        new("H.264 / Intel QSV", "h264_qsv"),
+        new("H.264 / NVIDIA NVENC", "h264_nvenc"),
+        new("H.265 / ソフトウェア", "libx265"),
+        new("H.265 / Intel QSV", "hevc_qsv"),
+        new("H.265 / NVIDIA NVENC", "hevc_nvenc"),
+        new("VP8 / ソフトウェア", "libvpx"),
+        new("VP9 / ソフトウェア", "libvpx-vp9"),
+        new("VP9 / Intel QSV", "vp9_qsv"),
+        new("AV1 / ソフトウェア（AOM）", "libaom-av1"),
+        new("AV1 / ソフトウェア（SVT）", "libsvtav1"),
+        new("AV1 / Intel QSV", "av1_qsv"),
+        new("AV1 / NVIDIA NVENC", "av1_nvenc"),
+        new("MPEG-2 / ソフトウェア", "mpeg2video"),
+        new("MPEG-2 / Intel QSV", "mpeg2_qsv"),
+        new("MPEG-4 Part 2 / ソフトウェア", "mpeg4"),
+        new("ProRes / ソフトウェア", "prores_ks")
+    ];
+
+    internal static IReadOnlyList<EncodingChoice> Available(IReadOnlyList<string> encoders)
+    {
+        var names = encoders.ToHashSet(StringComparer.Ordinal);
+        return Candidates.Where(choice => names.Contains(choice.Encoder)).ToArray();
+    }
+}
+
 internal sealed class EncodingTestService(string ffmpegPath)
 {
     private readonly string probePath = Path.Combine(Path.GetDirectoryName(ffmpegPath)!, "ffprobe.exe");
@@ -40,7 +73,7 @@ internal sealed class EncodingTestService(string ffmpegPath)
     {
         var output = await CaptureAsync(ffmpegPath, ["-hide_banner", "-encoders"], token);
         return output.Split('\n').Select(line => line.Trim())
-            .Where(line => line.Length > 8 && line[0] == 'V' && line[1] == '.')
+            .Where(line => line.Length > 8 && line[0] == 'V' && char.IsWhiteSpace(line[6]))
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Where(parts => parts.Length >= 2)
             .Select(parts => parts[1]).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal)
@@ -80,9 +113,19 @@ internal sealed class EncodingTestService(string ffmpegPath)
                 "-i", paths[0], "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", filter,
                 "-c:v", "ffv1", "-level", "3", "-f", "matroska", referencePart], progress, token);
             progress?.Report("選択したコーデックでエンコード中");
-            await RunEncodeAsync(["-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1",
-                "-i", referencePart, "-map", "0:v:0", "-an", "-sn", "-dn", "-c:v", request.Encoder,
-                "-b:v", "4M", "-pix_fmt", "yuv420p", "-f", "matroska", encodedPart], progress, token);
+            var encodedArguments = new List<string>
+            {
+                "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1",
+                "-i", referencePart, "-map", "0:v:0", "-an", "-sn", "-dn", "-c:v", request.Encoder
+            };
+            if (request.Encoder == "ffv1")
+                encodedArguments.AddRange(["-level", "3"]);
+            else if (request.Encoder == "prores_ks")
+                encodedArguments.AddRange(["-profile:v", "3", "-pix_fmt", "yuv422p10le"]);
+            else
+                encodedArguments.AddRange(["-b:v", "4M", "-pix_fmt", "yuv420p"]);
+            encodedArguments.AddRange(["-f", "matroska", encodedPart]);
+            await RunEncodeAsync(encodedArguments, progress, token);
             var reference = await ProbeAsync(referencePart, token);
             var encoded = await ProbeAsync(encodedPart, token);
             if (reference.Width != encoded.Width || reference.Height != encoded.Height ||

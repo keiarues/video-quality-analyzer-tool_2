@@ -13,8 +13,12 @@ public partial class App
         if (e.Args.Contains("--test-shortcuts"))
             createWindow = () => new ShortcutTestWindow(automatic);
         else if (e.Args.Contains("--test-encoding"))
+        {
+            var encoderIndex = Array.IndexOf(e.Args, "--encoder");
+            var selectedEncoder = encoderIndex >= 0 && encoderIndex + 1 < e.Args.Length ? e.Args[encoderIndex + 1] : null;
             createWindow = () => new EncodingTestWindow(automatic, Files().FirstOrDefault(),
-                e.Args.Contains("--field"), e.Args.Contains("--save"));
+                e.Args.Contains("--field"), e.Args.Contains("--save"), selectedEncoder);
+        }
         else if (e.Args.Contains("--test-evaluation-target-summary"))
             createWindow = () => new EvaluationTargetSummaryTestWindow(automatic);
         else if (e.Args.Contains("--test-fluent-theme"))

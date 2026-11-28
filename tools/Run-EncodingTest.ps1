@@ -25,6 +25,10 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $dotnet $app --test-encoding --auto --field $sample
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+foreach ($selectedEncoder in @('ffv1', 'libx265', 'libvpx', 'libvpx-vp9', 'libaom-av1', 'mpeg2video', 'mpeg4', 'prores_ks')) {
+    & $dotnet $app --test-encoding --auto --encoder $selectedEncoder $sample
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 $saved = Join-Path $sampleDirectory '保存比較.mkv'
 $savedReference = Join-Path $sampleDirectory '保存比較_基準.mkv'
 Remove-Item -LiteralPath $saved, $savedReference -ErrorAction SilentlyContinue

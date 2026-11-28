@@ -12,6 +12,7 @@ internal sealed class EncodingTestWindow : Window
     private readonly bool automatic;
     private readonly bool fieldMode;
     private readonly bool saveMode;
+    private readonly string? initialEncoder;
     private readonly EncodingTestService? service;
     private readonly TextBox input = new();
     private readonly TextBox output = new();
@@ -30,11 +31,12 @@ internal sealed class EncodingTestWindow : Window
     private readonly List<string> temporaryDirectories = [];
     private bool closeRequested;
 
-    internal EncodingTestWindow(bool automatic, string? initialInput, bool fieldMode, bool saveMode)
+    internal EncodingTestWindow(bool automatic, string? initialInput, bool fieldMode, bool saveMode, string? initialEncoder)
     {
         this.automatic = automatic;
         this.fieldMode = fieldMode;
         this.saveMode = saveMode;
+        this.initialEncoder = initialEncoder;
         Title = "動画エンコード専用テスト画面";
         Width = 780; Height = 590; MinWidth = 650; MinHeight = 490;
         Style = (Style)FindResource(typeof(Window));
@@ -61,11 +63,11 @@ internal sealed class EncodingTestWindow : Window
         root.Children.Add(Row(deinterlace, parity));
         AddLabel(root, "出力fps（例: 30000/1001、60000/1001）");
         root.Children.Add(fps);
-        AddLabel(root, "映像エンコーダー（使用中のFFmpegから取得）");
+        AddLabel(root, "映像エンコーダー（代表的な候補から選択）");
         root.Children.Add(encoder);
         root.Children.Add(new TextBlock
         {
-            Text = "試験用の圧縮設定は4 Mb/s・yuv420pです。エンコーダーによっては対応せず失敗します。",
+            Text = "試験用設定：FFV1は可逆、ProResは標準品質、それ以外は4 Mb/s・yuv420pです。QSV/NVENCは一覧にあってもGPUやドライバーによって使用できない場合があります。",
             TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("UiSmallTextStyle")
         });
         root.Children.Add(temporary);
@@ -127,10 +129,14 @@ internal sealed class EncodingTestWindow : Window
         if (service is null) { status.Text = "FFmpegとFFprobeを検出できません。設定画面で指定してください。"; return; }
         try
         {
-            var encoders = await service.EncodersAsync(CancellationToken.None);
+            var encoders = EncodingCatalog.Available(await service.EncodersAsync(CancellationToken.None));
+            encoder.DisplayMemberPath = nameof(EncodingChoice.Label);
             encoder.ItemsSource = encoders;
-            encoder.SelectedItem = encoders.Contains("libx264") ? "libx264" : encoders.FirstOrDefault();
-            status.Text = $"映像エンコーダー {encoders.Count}種類を検出しました。";
+            var choice = encoders.FirstOrDefault(item => item.Encoder == (initialEncoder ?? "libx264"));
+            if (initialEncoder is not null && choice is null)
+                throw new InvalidOperationException("指定したエンコーダーは使用中のFFmpegにありません。");
+            encoder.SelectedItem = choice ?? encoders.FirstOrDefault();
+            status.Text = $"代表的な映像エンコーダー {encoders.Count}種類を検出しました。";
             if (!string.IsNullOrWhiteSpace(input.Text)) await InspectInputAsync();
             if (fieldMode) { deinterlace.SelectedIndex = 2; fps.Text = "60000/1001"; }
             if (saveMode && !string.IsNullOrWhiteSpace(input.Text))
@@ -167,7 +173,7 @@ internal sealed class EncodingTestWindow : Window
     private async Task EncodeAsync()
     {
         if (operation is not null) return;
-        if (service is null || !File.Exists(input.Text) || encoder.SelectedItem is not string selectedEncoder)
+        if (service is null || !File.Exists(input.Text) || encoder.SelectedItem is not EncodingChoice selectedEncoder)
         {
             status.Text = "入力動画、FFmpeg、エンコーダーを確認してください。";
             if (automatic) Application.Current.Shutdown(1);
@@ -190,7 +196,7 @@ internal sealed class EncodingTestWindow : Window
             referencePath = Path.Combine(Path.GetDirectoryName(encodedPath)!,
                 Path.GetFileNameWithoutExtension(encodedPath) + "_基準.mkv");
         }
-        var request = new EncodingRequest(input.Text, referencePath, encodedPath, selectedEncoder,
+        var request = new EncodingRequest(input.Text, referencePath, encodedPath, selectedEncoder.Encoder,
             (EncodingDeinterlace)deinterlace.SelectedIndex, (EncodingParity)parity.SelectedIndex, fps.Text.Trim());
         operation = new CancellationTokenSource();
         start.IsEnabled = false; cancel.IsEnabled = true;
