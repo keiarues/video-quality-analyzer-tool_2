@@ -21,9 +21,10 @@ New-Item -ItemType Directory -Force -Path $sampleDirectory | Out-Null
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 function Invoke-EncodingCase {
-    param([string[]]$CaseArguments = @(), [int]$ExpectedFrames = 60)
+    param([string[]]$CaseArguments = @(), [int]$ExpectedFrames = 60,
+        [string]$SamplePath = $sample, [string[]]$ExpectedAudioCodecs = @())
     $encoderIndex = [Array]::IndexOf($CaseArguments, '--encoder')
-    $selectedEncoder = if ($encoderIndex -ge 0) { $CaseArguments[$encoderIndex + 1] } else { 'libx264' }
+    $selectedEncoder = if ($encoderIndex -ge 0) { $CaseArguments[$encoderIndex + 1] } else { 'ffv1' }
     $codec = switch -Regex ($selectedEncoder) {
         '^(libx264|h264_)' { 'H264'; break }
         '^(libx265|hevc_)' { 'H265'; break }
@@ -35,15 +36,25 @@ function Invoke-EncodingCase {
         elseif ($CaseArguments -contains '--quality') { '品質23' }
         else { '4000kbps' }
     $reference = if ($CaseArguments -contains '--reference') { '_REF' } else { '' }
-    $encoded = Join-Path $sampleDirectory "source${reference}_${codec}_${rate}.mkv"
+    $stem = [IO.Path]::GetFileNameWithoutExtension($SamplePath)
+    $encoded = Join-Path $sampleDirectory "${stem}${reference}_${codec}_${rate}.mkv"
     Remove-Item -LiteralPath $encoded -ErrorAction SilentlyContinue
-    & $dotnet $app --test-encoding --auto @CaseArguments $sample
+    & $dotnet $app --test-encoding --auto @CaseArguments $SamplePath
     if ($LASTEXITCODE -ne 0) { throw "エンコード画面の自動試験に失敗しました: $CaseArguments" }
     if (-not (Test-Path -LiteralPath $encoded)) { throw '入力動画と同じ場所に出力が見つかりません。' }
     $frameCount = & $ffprobe -v error -select_streams v:0 -count_frames `
         -show_entries stream=nb_read_frames -of 'default=noprint_wrappers=1:nokey=1' $encoded
     if ($LASTEXITCODE -ne 0 -or [int]$frameCount -ne $ExpectedFrames) {
         throw "出力のフレーム数が一致しません: $frameCount / $ExpectedFrames"
+    }
+    $streams = & $ffprobe -v error -show_entries stream=codec_type,codec_name -of json $encoded |
+        ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) { throw '出力の音声ストリームを確認できません。' }
+    $actualAudioCodecs = @($streams.streams | Where-Object codec_type -eq 'audio' |
+        ForEach-Object codec_name)
+    if ($actualAudioCodecs.Count -ne $ExpectedAudioCodecs.Count -or
+        (Compare-Object $actualAudioCodecs $ExpectedAudioCodecs)) {
+        throw "出力の音声コーデックが一致しません: $($actualAudioCodecs -join ',')"
     }
 }
 
@@ -63,4 +74,12 @@ foreach ($selectedEncoder in @('libx264', 'libaom-av1', 'mpeg2video')) {
 foreach ($selectedEncoder in @('ffv1', 'libx265', 'libaom-av1', 'mpeg2video')) {
     Invoke-EncodingCase -CaseArguments @('--encoder', $selectedEncoder)
 }
+
+$audioSample = Join-Path $sampleDirectory 'source-audio.ts'
+& $ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=64x64:rate=30' `
+    -f lavfi -i 'sine=frequency=440:sample_rate=48000' `
+    -f lavfi -i 'sine=frequency=880:sample_rate=48000' `
+    -map 0:v -map 1:a -map 2:a -t 0.5 -c:v mpeg2video -c:a:0 mp2 -c:a:1 ac3 -f mpegts -y $audioSample
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Invoke-EncodingCase -SamplePath $audioSample -ExpectedFrames 15 -ExpectedAudioCodecs @('mp2', 'ac3')
 exit 0

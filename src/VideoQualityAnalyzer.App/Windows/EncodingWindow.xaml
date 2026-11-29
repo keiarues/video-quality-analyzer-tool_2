@@ -28,7 +28,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="16">
             <TextBlock Text="動画をエンコード" Style="{StaticResource UiTitleStyle}" />
-            <TextBlock Text="選択した動画を画面の設定でエンコードします。現在は映像のみ、Matroska出力の試験です。"
+            <TextBlock Text="選択した動画を画面の設定でエンコードします。音声は元動画からコピーし、Matroska形式で保存します。"
                        TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
             <TextBlock Text="ファイルの情報" Style="{StaticResource EncodingLabelStyle}" />
             <DockPanel Margin="0,2,0,2" LastChildFill="True">

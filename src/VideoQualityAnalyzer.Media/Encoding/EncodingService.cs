@@ -136,6 +136,8 @@ public sealed class EncodingService(string ffmpegPath)
             var encoded = await ProbeAsync(outputPath, token);
             if (inputInfo.Width != encoded.Width || inputInfo.Height != encoded.Height)
                 throw new InvalidDataException("生成した動画の解像度が入力と一致しません。");
+            if (inputInfo.AudioStreamCount != encoded.AudioStreamCount)
+                throw new InvalidDataException("生成した動画の音声ストリーム数が入力と一致しません。");
             progress?.Report("出力動画のフレームを検査中");
             var frameCount = await CountFramesAsync(outputPath, token);
             if (frameCount == 0) throw new InvalidDataException("出力動画にフレームがありません。");
@@ -174,7 +176,7 @@ public sealed class EncodingService(string ffmpegPath)
         if (request.FrameRate is not null) filterParts.Add("fps=" + request.FrameRate);
         var encoded = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1",
             "-i", Path.GetFullPath(request.Input), "-map", "0:" + request.VideoStreamIndex,
-            "-an", "-sn", "-dn" };
+            "-map", "0:a?", "-sn", "-dn" };
         if (filterParts.Count > 0) encoded.AddRange(["-vf", string.Join(',', filterParts)]);
         encoded.AddRange(["-c:v", request.Encoder]);
         if (request.Encoder == "ffv1") encoded.AddRange(["-level", "3"]);
@@ -213,7 +215,7 @@ public sealed class EncodingService(string ffmpegPath)
                     encoded.AddRange(["-rc", "vbr"]);
             }
         }
-        encoded.AddRange(["-f", "matroska", Path.GetFullPath(request.EncodedOutput)]);
+        encoded.AddRange(["-c:a", "copy", "-f", "matroska", Path.GetFullPath(request.EncodedOutput)]);
         return encoded;
     }
 

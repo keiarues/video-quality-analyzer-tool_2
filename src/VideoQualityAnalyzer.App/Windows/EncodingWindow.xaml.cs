@@ -139,7 +139,7 @@ public partial class EncodingWindow : Window
             var encoders = EncodingCatalog.Available(await service.EncodersAsync(CancellationToken.None));
             encoder.DisplayMemberPath = nameof(EncodingChoice.Display);
             encoder.ItemsSource = encoders;
-            var choice = encoders.FirstOrDefault(item => item.Encoder == (initialEncoder ?? "libx264"));
+            var choice = encoders.FirstOrDefault(item => item.Encoder == (initialEncoder ?? "ffv1"));
             if (initialEncoder is not null && choice is null)
                 throw new InvalidOperationException("指定したエンコーダーは使用中のFFmpegにありません。");
             encoder.SelectedItem = choice ?? encoders.FirstOrDefault();

@@ -44,7 +44,8 @@ public sealed class EncodingTests
         var filter = args[Array.IndexOf(args.ToArray(), "-vf") + 1];
         Assert.AreEqual("bwdif=mode=send_field:parity=tff:deint=all,fps=30000/1001", filter);
         CollectionAssert.Contains(args.ToArray(), "0:1");
-        CollectionAssert.Contains(args.ToArray(), "-an");
+        CollectionAssert.Contains(args.ToArray(), "0:a?");
+        Assert.AreEqual("copy", args[Array.IndexOf(args.ToArray(), "-c:a") + 1]);
     }
 
     [TestMethod]
