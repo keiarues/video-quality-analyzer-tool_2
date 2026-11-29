@@ -189,41 +189,10 @@ public partial class EncodingWindow : Window
 
     private void ShowInputInfo()
     {
-        if (videoStream.SelectedItem is not EncodingInput info) return;
-        var bitsPerSecond = info.VideoBitrateBps ?? info.FileBitrateBps;
-        var bitrateText = bitsPerSecond is long value
-            ? $"{Math.Round(value / 1000.0, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.InvariantCulture)} kbps" +
-              (info.VideoBitrateBps is null ? "（ファイル全体）" : "")
-            : "不明";
-        var frameRateText = FormatFrameRate(info.FrameRate);
-        var durationText = double.TryParse(info.Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
-            ? seconds.ToString("0.##", CultureInfo.InvariantCulture) + " 秒" : "不明";
-        var interlaceText = info.FieldOrder switch
-        {
-            "progressive" => "なし（プログレッシブ）",
-            "unknown" or "不明" => "不明",
-            _ => "あり（" + info.FieldOrder + "）"
-        };
-        inputInfo.Text = string.Join("  |  ",
-            "ファイル名: " + Path.GetFileName(info.Path),
-            $"解像度: {info.Width}×{info.Height}",
-            "平均fps: " + frameRateText,
-            "コーデック: " + info.Codec,
-            "ビットレート: " + bitrateText,
-            "映像ストリーム: " + info.StreamIndex,
-            "時間: " + durationText,
-            "音声: " + (info.HasAudio ? "あり" : "なし"),
-            "インタレース: " + interlaceText);
+        if (videoStream.ItemsSource is not IReadOnlyList<EncodingInput> videos || videos.Count == 0) return;
+        inputInfo.Text = EncodingInputSummary.Format(videos,
+            (videoStream.SelectedItem as EncodingInput)?.StreamIndex);
         UpdateFpsDescription();
-    }
-
-    private static string FormatFrameRate(string rate)
-    {
-        var parts = rate.Split('/');
-        if (parts.Length == 2 && double.TryParse(parts[0], CultureInfo.InvariantCulture, out var numerator) &&
-            double.TryParse(parts[1], CultureInfo.InvariantCulture, out var denominator) && denominator > 0 && numerator > 0)
-            return (numerator / denominator).ToString("0.###", CultureInfo.InvariantCulture) + " fps";
-        return "不明";
     }
 
     private void UpdateFpsDescription()

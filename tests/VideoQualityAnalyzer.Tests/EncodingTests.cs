@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using VideoQualityAnalyzer.Media;
 
 namespace VideoQualityAnalyzer.Tests;
@@ -70,5 +71,77 @@ public sealed class EncodingTests
         Assert.ThrowsExactly<ArgumentException>(() => EncodingService.BuildCommand(Request(fps: "0")));
         var request = Request() with { EncodedOutput = Path.Combine(Path.GetTempPath(), "output.mp4") };
         Assert.ThrowsExactly<ArgumentException>(() => EncodingService.BuildCommand(request));
+    }
+
+    [TestMethod]
+    public void InputSummaryShowsEveryVideoStreamAndAudioDetails()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "recording.ts");
+        var first = new EncodingInput(path, 1440, 1080, "30000/1001", "tt", "mpeg2video", "yuv420p",
+            StreamIndex: 0, Duration: "300", HasAudio: true, VideoBitrateBps: 8000000,
+            AudioStreamCount: 1, AudioDetails: "#2 aac / 2ch / 48000 Hz");
+        var second = first with { StreamIndex = 1, Width = 1920, Height = 1080, Codec = "h264" };
+
+        var lines = EncodingInputSummary.Format([first, second], selectedStreamIndex: 1)
+            .Split(Environment.NewLine);
+
+        Assert.HasCount(4, lines);
+        StringAssert.Contains(lines[0], "ファイル名: recording.ts");
+        StringAssert.Contains(lines[1], "時間: 300 秒  |  音声: あり（1ストリーム）");
+        StringAssert.Contains(lines[2], "映像ストリーム: #0");
+        StringAssert.Contains(lines[2], "解像度: 1440×1080");
+        StringAssert.Contains(lines[2], "平均fps: 29.97 fps");
+        StringAssert.Contains(lines[2], "ビットレート: 8,000 kbps");
+        StringAssert.Contains(lines[2], "インタレース: あり（tt）");
+        StringAssert.Contains(lines[3], "映像ストリーム: #1（選択中）");
+        StringAssert.Contains(lines[3], "音声情報: #2 aac / 2ch / 48000 Hz");
+    }
+
+    [TestMethod]
+    public void InputSummaryShowsMissingAudioAndBitrate()
+    {
+        var video = new EncodingInput("silent.ts", 640, 480, "0/0", "progressive", "h264", "yuv420p");
+        var summary = EncodingInputSummary.Format([video]);
+        StringAssert.Contains(summary, "音声: なし");
+        StringAssert.Contains(summary, "音声情報: なし");
+        StringAssert.Contains(summary, "平均fps: 不明");
+        StringAssert.Contains(summary, "ビットレート: 不明");
+    }
+
+    [TestMethod]
+    public async Task ProbeFindsMultipleVideoStreamsAndAudioDetails()
+    {
+        var workspace = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        var ffmpeg = Path.Combine(workspace, "tools/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe");
+        var sample = Path.Combine(Path.GetTempPath(), "encoding-probe-" + Guid.NewGuid().ToString("N") + ".mkv");
+        try
+        {
+            var start = new ProcessStartInfo(ffmpeg)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
+            };
+            foreach (var arg in new[] { "-hide_banner", "-loglevel", "error",
+                "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=10",
+                "-f", "lavfi", "-i", "color=c=blue:size=64x64:rate=10",
+                "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000",
+                "-map", "0:v", "-map", "1:v", "-map", "2:a", "-t", "0.5",
+                "-c:v", "mpeg2video", "-c:a", "aac", "-f", "matroska", "-y", sample })
+                start.ArgumentList.Add(arg);
+            using var process = Process.Start(start)!;
+            var errorTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            Assert.AreEqual(0, process.ExitCode, await errorTask);
+
+            var videos = await new EncodingService(ffmpeg).ProbeVideosAsync(sample, CancellationToken.None);
+            Assert.HasCount(2, videos);
+            Assert.AreEqual(1, videos[0].AudioStreamCount);
+            Assert.AreEqual(videos[0].AudioDetails, videos[1].AudioDetails);
+            StringAssert.Contains(videos[0].AudioDetails, "#2 aac / 1ch / 48000 Hz");
+            StringAssert.Contains(EncodingInputSummary.Format(videos), "映像ストリーム: #1");
+        }
+        finally
+        {
+            if (File.Exists(sample)) File.Delete(sample);
+        }
     }
 }

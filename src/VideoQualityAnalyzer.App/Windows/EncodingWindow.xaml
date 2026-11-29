@@ -35,7 +35,7 @@
                 <Button x:Name="chooseInput" DockPanel.Dock="Right" Content="入力を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
                 <TextBox x:Name="input" Style="{StaticResource EncodingInputStyle}" />
             </DockPanel>
-            <TextBox x:Name="inputInfo" Height="72" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"
+            <TextBox x:Name="inputInfo" Height="120" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"
                      TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                      Style="{StaticResource EncodingInputStyle}" d:Text="ファイル名: source.ts  |  解像度: 1440×1080  |  平均fps: 29.97 fps" />
             <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,14,0,8" />
@@ -80,7 +80,7 @@
             <TextBlock Text="基準動画への登録は、メイン画面への接続後に有効になります。"
                        TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
             <TextBlock Text="FFmpegコマンド（選択してコピー可能）" Style="{StaticResource EncodingLabelStyle}" />
-            <TextBox x:Name="command" Height="72" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"
+            <TextBox x:Name="command" Height="120" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"
                      TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                      Style="{StaticResource EncodingInputStyle}" d:Text="ffmpeg -i source.ts -c:v libx264 output.mkv" />
             <StackPanel Orientation="Horizontal" Margin="0,8,0,2">
