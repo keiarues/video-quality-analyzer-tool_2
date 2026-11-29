@@ -10,8 +10,13 @@ public partial class MainWindow
         if (evaluationCancellation is not null) return;
         if (VideoList.SelectedItem is not VideoEntry entry)
             return;
+        SetReference(entry);
+    }
+
+    private bool SetReference(VideoEntry entry)
+    {
         if (referenceId != entry.Descriptor.Id && evaluationResults.HasResults &&
-            !ConfirmEvaluationReset("基準動画を変更すると、計算済みの評価値がすべて削除されます。続行しますか？")) return;
+            !ConfirmEvaluationReset("基準動画を変更すると、計算済みの評価値がすべて削除されます。続行しますか？")) return false;
         if (referenceId != entry.Descriptor.Id) evaluationResults.Clear();
         referenceId = entry.Descriptor.Id;
         foreach (var item in videos)
@@ -21,6 +26,24 @@ public partial class MainWindow
         ClearLibrarySelection();
         UpdateSelection();
         ClearLibrarySelection();
+        return true;
+    }
+
+    private void EncodeVideo_Click(object sender, RoutedEventArgs e)
+    {
+        if (evaluationCancellation is not null) return;
+        var entry = VideoList.SelectedItem as VideoEntry ?? ReferenceList.SelectedItem as VideoEntry;
+        if (entry is null) { SetWindowStatus("エンコードする動画を選択してください。"); return; }
+        new EncodingWindow(entry.Descriptor.Path, RegisterEncodedReferenceAsync) { Owner = this }.Show();
+    }
+
+    private async Task<bool> RegisterEncodedReferenceAsync(string path)
+    {
+        await AddFilesAsync([path]);
+        var entry = videos.FirstOrDefault(item => string.Equals(item.Descriptor.Path, path,
+            StringComparison.OrdinalIgnoreCase));
+        if (entry is null) { SetWindowStatus("エンコードした動画を登録できませんでした。"); return false; }
+        return SetReference(entry);
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)

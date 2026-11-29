@@ -28,6 +28,7 @@ public partial class EncodingWindow : Window
     private bool outputEditedByUser;
     private bool settingSuggestedOutput;
     private bool closeRequested;
+    private Func<string, Task<bool>>? referenceCallback;
     private bool updatingRateControls;
     private int previousRateControlIndex = 1;
     private string previousBitrate = "4000";
@@ -47,6 +48,9 @@ public partial class EncodingWindow : Window
     ];
 
     public EncodingWindow() : this(false, null, false, null) { }
+
+    internal EncodingWindow(string initialInput, Func<string, Task<bool>> onReferenceEncoded)
+        : this(false, initialInput, false, null) => referenceCallback = onReferenceEncoded;
 
     internal EncodingWindow(bool automatic, string? initialInput, bool fieldMode, string? initialEncoder,
         bool yadifMode = false, bool noDeinterlaceMode = false, bool cbrMode = false, bool qualityMode = false,
@@ -348,6 +352,8 @@ public partial class EncodingWindow : Window
             var result = await service!.EncodeAsync(request, new Progress<string>(message => status.Text = message), operation.Token);
             status.Text = $"生成完了：{result.OutputInfo.FrameRate} fps / {result.FrameCount} フレーム。\n出力: {result.Output}";
             if (automatic) Console.WriteLine($"エンコード専用画面: 出力 {result.FrameCount} フレーム、保存先 {result.Output}");
+            if (useAsReference.IsChecked == true && referenceCallback is not null &&
+                await referenceCallback(result.Output)) closeRequested = true;
         }
         catch (OperationCanceledException)
         { status.Text = "エンコードを中断しました。未完成の出力を削除しました。"; exitCode = 1; }

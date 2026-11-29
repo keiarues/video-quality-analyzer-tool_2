@@ -148,7 +148,7 @@ public partial class MainWindow
         EvaluationClearButton.IsEnabled = !running;
         EvaluationRangeButton.Content = running ? "評価を中止" : "評価を開始";
         EvaluationRangeButton.IsEnabled = true;
-        AddVideoButton.IsEnabled = SetReferenceButton.IsEnabled = RemoveVideoButton.IsEnabled = !running;
+        AddVideoButton.IsEnabled = SetReferenceButton.IsEnabled = EncodeVideoButton.IsEnabled = RemoveVideoButton.IsEnabled = !running;
     }
 
     private Task ExportQualityCsvAsync(string path, bool frames)
