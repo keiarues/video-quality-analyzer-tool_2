@@ -15,6 +15,7 @@ public partial class EncodingWindow : Window
     private readonly bool automatic;
     private readonly bool fieldMode;
     private readonly bool yadifMode;
+    private readonly bool bwdifMode;
     private readonly bool noDeinterlaceMode;
     private readonly bool cbrMode;
     private readonly bool qualityMode;
@@ -45,11 +46,12 @@ public partial class EncodingWindow : Window
 
     internal EncodingWindow(bool automatic, string? initialInput, bool fieldMode, string? initialEncoder,
         bool yadifMode = false, bool noDeinterlaceMode = false, bool cbrMode = false, bool qualityMode = false,
-        bool referenceMode = false)
+        bool referenceMode = false, bool bwdifMode = false)
     {
         this.automatic = automatic;
         this.fieldMode = fieldMode;
         this.yadifMode = yadifMode;
+        this.bwdifMode = bwdifMode;
         this.noDeinterlaceMode = noDeinterlaceMode;
         this.cbrMode = cbrMode;
         this.qualityMode = qualityMode;
@@ -61,8 +63,13 @@ public partial class EncodingWindow : Window
         if (!string.IsNullOrWhiteSpace(ffmpeg)) service = new EncodingService(ffmpeg);
         rateControl.ItemsSource = new[] { "固定ビットレート", "可変ビットレート", "品質固定" };
         rateControl.SelectedIndex = 1;
-        deinterlace.ItemsSource = new[] { "解除しない", "YADIF", "BWDIF" };
-        deinterlace.SelectedIndex = 2;
+        deinterlace.ItemsSource = new[]
+        {
+            "解除しない — インタレースを保持して出力する。",
+            "YADIF — 一般的な解除方式で、処理が比較的軽い。",
+            "BWDIF — 動きのある場面でも滑らかに補間する。"
+        };
+        deinterlace.SelectedIndex = 1;
         cadence.ItemsSource = new[] { "元と同じ", "約2倍" };
         cadence.SelectedIndex = 0;
         parity.ItemsSource = new[] { "自動", "TFF", "BFF" };
@@ -137,6 +144,7 @@ public partial class EncodingWindow : Window
                 throw new InvalidOperationException("指定したエンコーダーは使用中のFFmpegにありません。");
             encoder.SelectedItem = choice ?? encoders.FirstOrDefault();
             if (yadifMode) deinterlace.SelectedIndex = 1;
+            if (bwdifMode) deinterlace.SelectedIndex = 2;
             if (noDeinterlaceMode) deinterlace.SelectedIndex = 0;
             if (cbrMode) rateControl.SelectedIndex = 0;
             if (qualityMode) rateControl.SelectedIndex = 2;
@@ -166,7 +174,6 @@ public partial class EncodingWindow : Window
             inspectedPath = path;
             UpdateSuggestedOutput();
             ShowInputInfo();
-            if (videos[0].FieldOrder == "progressive") deinterlace.SelectedIndex = 0;
             if (videos[0].FieldOrder is "progressive" or "unknown" or "不明")
                 status.Text = "フィールド順を確認してください。自動判定が不確かな素材はTFF/BFFを指定します。";
         }

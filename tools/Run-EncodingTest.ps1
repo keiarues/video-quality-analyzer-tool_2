@@ -48,6 +48,7 @@ function Invoke-EncodingCase {
 }
 
 Invoke-EncodingCase
+Invoke-EncodingCase -CaseArguments @('--bwdif')
 Invoke-EncodingCase -CaseArguments @('--reference')
 Invoke-EncodingCase -CaseArguments @('--field') -ExpectedFrames 120
 Invoke-EncodingCase -CaseArguments @('--yadif', '--cbr')

@@ -37,4 +37,4 @@ Write-Output "テスト結果を確認しました: 実行 $($counters.executed)
 
 & (Join-Path $workspace 'tools/Run-EncodingTest.ps1')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-Write-Output 'エンコード画面の基本テスト: 16 条件に合格しました。'
+Write-Output 'エンコード画面の基本テスト: 17 条件に合格しました。'

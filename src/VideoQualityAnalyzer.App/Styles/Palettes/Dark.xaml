@@ -13,6 +13,7 @@
     <SolidColorBrush x:Key="UiPanelBorderBrush" Color="#3D4A5E" />
     <SolidColorBrush x:Key="UiGridLineBrush" Color="#405066" />
     <SolidColorBrush x:Key="UiListBackgroundBrush" Color="#2B3444" />
+    <SolidColorBrush x:Key="UiReadOnlyBackgroundBrush" Color="#3D4654" />
     <SolidColorBrush x:Key="UiSelectedBrush" Color="#34516F" />
     <SolidColorBrush x:Key="UiSeparatorBrush" Color="#405066" />
     <SolidColorBrush x:Key="UiVideoOverlayBrush" Color="#CC17202D" />

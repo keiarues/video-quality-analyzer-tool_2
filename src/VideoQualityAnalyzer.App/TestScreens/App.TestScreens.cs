@@ -19,7 +19,8 @@ public partial class App
             createWindow = () => new EncodingWindow(automatic, Files().FirstOrDefault(),
                 e.Args.Contains("--field"), selectedEncoder,
                 e.Args.Contains("--yadif"), e.Args.Contains("--no-deinterlace"),
-                e.Args.Contains("--cbr"), e.Args.Contains("--quality"), e.Args.Contains("--reference"));
+                e.Args.Contains("--cbr"), e.Args.Contains("--quality"), e.Args.Contains("--reference"),
+                e.Args.Contains("--bwdif"));
         }
         else if (e.Args.Contains("--test-evaluation-target-summary"))
             createWindow = () => new EvaluationTargetSummaryTestWindow(automatic);
