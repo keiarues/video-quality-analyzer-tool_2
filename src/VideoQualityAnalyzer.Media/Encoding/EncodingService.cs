@@ -3,33 +3,33 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
-namespace VideoQualityAnalyzer.App;
+namespace VideoQualityAnalyzer.Media;
 
-internal enum EncodingDeinterlace { None, Yadif, Bwdif }
-internal enum EncodingCadence { Frame, Field }
-internal enum EncodingParity { Auto, Tff, Bff }
-internal enum EncodingRateControl { Cbr, Vbr, Quality }
+public enum EncodingDeinterlace { None, Yadif, Bwdif }
+public enum EncodingCadence { Frame, Field }
+public enum EncodingParity { Auto, Tff, Bff }
+public enum EncodingRateControl { Cbr, Vbr, Quality }
 
-internal sealed record EncodingInput(string Path, int Width, int Height, string FrameRate,
+public sealed record EncodingInput(string Path, int Width, int Height, string FrameRate,
     string FieldOrder, string Codec, string PixelFormat, int StreamIndex = 0,
     string NominalFrameRate = "不明", string StartTime = "不明", string Duration = "不明",
     string BitDepth = "不明", string ColorRange = "不明", string ColorSpace = "不明",
     string ColorPrimaries = "不明", string ColorTransfer = "不明", bool HasAudio = false,
     long? VideoBitrateBps = null, long? FileBitrateBps = null);
 
-internal sealed record EncodingRequest(string Input, string EncodedOutput,
+public sealed record EncodingRequest(string Input, string EncodedOutput,
     string Encoder, EncodingDeinterlace Deinterlace, EncodingParity Parity, string? FrameRate,
     EncodingCadence Cadence = EncodingCadence.Frame, EncodingRateControl RateControl = EncodingRateControl.Vbr,
     int BitrateKbps = 4000, int Quality = 23, int VideoStreamIndex = 0);
 
-internal sealed record EncodingResult(string Output, EncodingInput OutputInfo, long FrameCount);
+public sealed record EncodingResult(string Output, EncodingInput OutputInfo, long FrameCount);
 
-internal sealed record EncodingChoice(string Label, string Encoder, string Description)
+public sealed record EncodingChoice(string Label, string Encoder, string Description)
 {
     public string Display => Label + " — " + Description;
 }
 
-internal static class EncodingCatalog
+public static class EncodingCatalog
 {
     private static readonly EncodingChoice[] Candidates =
     [
@@ -48,22 +48,22 @@ internal static class EncodingCatalog
         new("MPEG-2 Video / Intel QSV", "mpeg2_qsv", "地デジTSなどで使われる従来の圧縮方式。")
     ];
 
-    internal static IReadOnlyList<EncodingChoice> Available(IReadOnlyList<string> encoders)
+    public static IReadOnlyList<EncodingChoice> Available(IReadOnlyList<string> encoders)
     {
         var names = encoders.ToHashSet(StringComparer.Ordinal);
         return Candidates.Where(choice => names.Contains(choice.Encoder)).ToArray();
     }
 }
 
-internal sealed class EncodingTestService(string ffmpegPath)
+public sealed class EncodingService(string ffmpegPath)
 {
     private readonly string probePath = Path.Combine(Path.GetDirectoryName(ffmpegPath)!, "ffprobe.exe");
-    internal string FfmpegPath => ffmpegPath;
+    public string FfmpegPath => ffmpegPath;
 
-    internal async Task<EncodingInput> ProbeAsync(string path, CancellationToken token)
+    public async Task<EncodingInput> ProbeAsync(string path, CancellationToken token)
         => (await ProbeVideosAsync(path, token)).First();
 
-    internal async Task<IReadOnlyList<EncodingInput>> ProbeVideosAsync(string path, CancellationToken token)
+    public async Task<IReadOnlyList<EncodingInput>> ProbeVideosAsync(string path, CancellationToken token)
     {
         var output = await CaptureAsync(probePath,
             ["-v", "error", "-show_entries",
@@ -95,7 +95,7 @@ internal sealed class EncodingTestService(string ffmpegPath)
         => long.TryParse(Read(item, "bit_rate"), NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0
             ? value : null;
 
-    internal async Task<IReadOnlyList<string>> EncodersAsync(CancellationToken token)
+    public async Task<IReadOnlyList<string>> EncodersAsync(CancellationToken token)
     {
         var output = await CaptureAsync(ffmpegPath, ["-hide_banner", "-encoders"], token);
         return output.Split('\n').Select(line => line.Trim())
@@ -106,7 +106,7 @@ internal sealed class EncodingTestService(string ffmpegPath)
             .ToArray();
     }
 
-    internal async Task<EncodingResult> EncodeAsync(EncodingRequest request, IProgress<string>? progress,
+    public async Task<EncodingResult> EncodeAsync(EncodingRequest request, IProgress<string>? progress,
         CancellationToken token)
     {
         if (!File.Exists(request.Input)) throw new FileNotFoundException("入力動画が見つかりません。", request.Input);
@@ -139,7 +139,7 @@ internal sealed class EncodingTestService(string ffmpegPath)
         }
     }
 
-    internal static IReadOnlyList<string> BuildCommand(EncodingRequest request)
+    public static IReadOnlyList<string> BuildCommand(EncodingRequest request)
     {
         if (!string.Equals(Path.GetExtension(request.EncodedOutput), ".mkv", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("出力はMatroska（.mkv）を指定してください。");
@@ -208,7 +208,7 @@ internal sealed class EncodingTestService(string ffmpegPath)
         return encoded;
     }
 
-    internal static (int Minimum, int Maximum) QualityRange(string encoder) => encoder switch
+    public static (int Minimum, int Maximum) QualityRange(string encoder) => encoder switch
     {
         "libx264" or "libx265" => (0, 51),
         "libaom-av1" or "libsvtav1" => (0, 63),

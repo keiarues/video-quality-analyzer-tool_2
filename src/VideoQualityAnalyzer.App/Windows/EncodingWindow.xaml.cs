@@ -3,7 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Microsoft.Win32;
 using VideoQualityAnalyzer.Media;
 
@@ -11,7 +10,7 @@ namespace VideoQualityAnalyzer.App;
 
 internal sealed record EncodingFpsChoice(string Display, string? Value);
 
-internal sealed class EncodingTestWindow : Window
+public partial class EncodingWindow : Window
 {
     private readonly bool automatic;
     private readonly bool fieldMode;
@@ -21,29 +20,7 @@ internal sealed class EncodingTestWindow : Window
     private readonly bool qualityMode;
     private readonly bool referenceMode;
     private readonly string? initialEncoder;
-    private readonly EncodingTestService? service;
-    private readonly TextBox input = new();
-    private readonly TextBox output = new();
-    private readonly TextBox inputInfo = new() { IsReadOnly = true, Height = 72,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
-    private readonly TextBox command = new() { IsReadOnly = true, Height = 72,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    private readonly TextBox bitrate = new() { Text = "4000", Width = 105, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBox quality = new() { Text = "23", Width = 105, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly ComboBox videoStream = new();
-    private readonly ComboBox encoder = new();
-    private readonly ComboBox deinterlace = new();
-    private readonly ComboBox cadence = new();
-    private readonly ComboBox parity = new();
-    private readonly ComboBox fps = new();
-    private readonly ComboBox rateControl = new();
-    private readonly TextBlock qualityHint = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly CheckBox useAsReference = new() { Content = "エンコードしたファイルを基準動画にする" };
-    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly Button start = new() { Content = "エンコード開始" };
-    private readonly Button cancel = new() { Content = "中断", IsEnabled = false };
-    private readonly Button chooseInput = new() { Content = "入力を選択" };
-    private readonly Button chooseOutput = new() { Content = "保存先を選択" };
+    private readonly EncodingService? service;
     private CancellationTokenSource? operation;
     private int inspectVersion;
     private string? inspectedPath;
@@ -64,7 +41,9 @@ internal sealed class EncodingTestWindow : Window
         new("60 fps — ゲーム録画やWeb動画で使われる整数fps。", "60")
     ];
 
-    internal EncodingTestWindow(bool automatic, string? initialInput, bool fieldMode, string? initialEncoder,
+    public EncodingWindow() : this(false, null, false, null) { }
+
+    internal EncodingWindow(bool automatic, string? initialInput, bool fieldMode, string? initialEncoder,
         bool yadifMode = false, bool noDeinterlaceMode = false, bool cbrMode = false, bool qualityMode = false,
         bool referenceMode = false)
     {
@@ -76,66 +55,21 @@ internal sealed class EncodingTestWindow : Window
         this.qualityMode = qualityMode;
         this.referenceMode = referenceMode;
         this.initialEncoder = initialEncoder;
-        Title = "動画エンコード専用テスト画面";
-        Width = 1010; Height = 840; MinWidth = 760; MinHeight = 600;
-        Style = (Style)FindResource(typeof(Window));
+        InitializeComponent();
+        if (DesignerProperties.GetIsInDesignMode(this)) return;
         var ffmpeg = FfmpegSettings.ActivePath;
-        if (!string.IsNullOrWhiteSpace(ffmpeg)) service = new EncodingTestService(ffmpeg);
-
-        var root = new StackPanel { Margin = new Thickness(UiTheme.Space16) };
-        Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        root.Children.Add(new TextBlock { Text = "動画をエンコード", Style = (Style)FindResource("UiTitleStyle") });
-        root.Children.Add(new TextBlock { Text = "選択した動画を画面の設定でエンコードします。現在は映像のみ、Matroska出力の試験です。",
-            TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("UiSmallTextStyle") });
-        AddLabel(root, "ファイルの情報");
-        root.Children.Add(Row(input, chooseInput));
-        root.Children.Add(inputInfo);
-        AddDivider(root);
-        AddLabel(root, "映像ストリーム");
-        root.Children.Add(videoStream);
-        AddLabel(root, "コーデック");
-        encoder.MinWidth = 700;
-        root.Children.Add(encoder);
+        if (!string.IsNullOrWhiteSpace(ffmpeg)) service = new EncodingService(ffmpeg);
         rateControl.ItemsSource = new[] { "固定ビットレート", "可変ビットレート", "品質固定" };
         rateControl.SelectedIndex = 1;
-        root.Children.Add(Row(LabeledControl("レート制御", rateControl),
-            LabeledControl("ビットレート（kbps）", bitrate), LabeledControl("品質値（整数）", quality)));
-        root.Children.Add(qualityHint);
-        AddLabel(root, "インタレース解除方式・コマ数・フィールド順");
         deinterlace.ItemsSource = new[] { "解除しない", "YADIF", "BWDIF" };
         deinterlace.SelectedIndex = 2;
         cadence.ItemsSource = new[] { "元と同じ", "約2倍" };
         cadence.SelectedIndex = 0;
         parity.ItemsSource = new[] { "自動", "TFF", "BFF" };
         parity.SelectedIndex = 0;
-        root.Children.Add(Row(deinterlace, cadence, parity));
-        root.Children.Add(new TextBlock { Text = "「解除しない」の出力は現行の比較画面へ自動登録しません。フィールド情報の保持は実TSでの確認が必要です。",
-            TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("UiSmallTextStyle") });
-        AddLabel(root, "出力fps");
         fps.DisplayMemberPath = nameof(EncodingFpsChoice.Display);
         fps.ItemsSource = FpsChoices;
         fps.SelectedIndex = 0;
-        fps.MinWidth = 700;
-        root.Children.Add(fps);
-        AddDivider(root);
-        AddLabel(root, "動画の保存先");
-        root.Children.Add(Row(output, chooseOutput));
-        root.Children.Add(useAsReference);
-        root.Children.Add(new TextBlock { Text = "基準動画への登録は、メイン画面への接続後に有効になります。",
-            TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("UiSmallTextStyle") });
-        AddLabel(root, "FFmpegコマンド（選択してコピー可能）");
-        root.Children.Add(command);
-        root.Children.Add(Row(start, cancel));
-        root.Children.Add(status);
-
-        foreach (var control in new Control[] { input, output, inputInfo,
-                     command, bitrate, quality,
-                     videoStream, encoder, deinterlace, cadence, parity, fps, rateControl,
-                     useAsReference, start, cancel, chooseInput, chooseOutput }) UiTheme.ApplyStandardSizing(control);
-        bitrate.Width = quality.Width = 105;
-        var readOnlyBackground = (Brush)FindResource("UiListBackgroundBrush");
-        inputInfo.Background = readOnlyBackground;
-        command.Background = readOnlyBackground;
         input.Text = initialInput ?? "";
         chooseInput.Click += async (_, _) =>
         {
@@ -188,41 +122,6 @@ internal sealed class EncodingTestWindow : Window
             await InitializeAsync();
             if (automatic) await EncodeAsync();
         };
-    }
-
-    private static void AddLabel(Panel panel, string text) => panel.Children.Add(new TextBlock
-    { Text = text, Margin = new Thickness(0, 10, 0, 3), Style = (Style)Application.Current.FindResource("UiSectionStyle") });
-
-    private static StackPanel LabeledControl(string label, Control control)
-    {
-        var column = new StackPanel { Orientation = Orientation.Vertical };
-        AddLabel(column, label);
-        if (control is ComboBox combo) combo.Width = 220;
-        column.Children.Add(control);
-        return column;
-    }
-
-    private static void AddDivider(Panel panel) => panel.Children.Add(new Border
-    {
-        Height = 1,
-        Margin = new Thickness(0, 14, 0, 8),
-        Background = (Brush)Application.Current.FindResource("UiPanelBorderBrush")
-    });
-
-    private static StackPanel Row(params UIElement[] controls)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-        foreach (var control in controls)
-        {
-            if (control is FrameworkElement element)
-            {
-                element.Margin = new Thickness(0, 0, 8, 0);
-                if (control is TextBox box && double.IsNaN(box.Width)) element.Width = 700;
-                if (control is ComboBox) element.MinWidth = 210;
-            }
-            row.Children.Add(control);
-        }
-        return row;
     }
 
     private async Task InitializeAsync()
@@ -349,7 +248,7 @@ internal sealed class EncodingTestWindow : Window
         quality.IsEnabled = !lossless && rateControl.SelectedIndex == 2;
         if (lossless) { qualityHint.Text = "FFV1は可逆圧縮のためレート制御の指定は不要です。"; return; }
         if (selected is null) return;
-        var (minimum, maximum) = EncodingTestService.QualityRange(selected.Encoder);
+        var (minimum, maximum) = EncodingService.QualityRange(selected.Encoder);
         var name = selected.Encoder switch
         {
             "mpeg2video" => "qscale",
@@ -364,23 +263,9 @@ internal sealed class EncodingTestWindow : Window
     {
         if (outputEditedByUser || !File.Exists(input.Text) || encoder.SelectedItem is not EncodingChoice selected)
             return;
-        var codec = selected.Encoder switch
-        {
-            "libx264" or "h264_qsv" or "h264_nvenc" => "H264",
-            "libx265" or "hevc_qsv" or "hevc_nvenc" => "H265",
-            "libaom-av1" or "libsvtav1" or "av1_qsv" or "av1_nvenc" => "AV1",
-            "mpeg2video" or "mpeg2_qsv" => "MPEG2",
-            _ => "FFV1"
-        };
-        var rate = selected.Encoder == "ffv1" ? "可逆" : rateControl.SelectedIndex == 2
-            ? "品質" + (int.TryParse(quality.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var qualityValue)
-                ? qualityValue.ToString(CultureInfo.InvariantCulture) : "未設定")
-            : (int.TryParse(bitrate.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var bitrateValue)
-                ? bitrateValue.ToString(CultureInfo.InvariantCulture) : "未設定") + "kbps";
-        var stem = Path.GetFileNameWithoutExtension(input.Text);
-        var reference = useAsReference.IsChecked == true ? "_REF" : "";
-        var suggested = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(input.Text))!,
-            $"{stem}{reference}_{codec}_{rate}.mkv");
+        var suggested = EncodingOutputName.Suggest(input.Text, selected.Encoder,
+            (EncodingRateControl)rateControl.SelectedIndex, bitrate.Text, quality.Text,
+            useAsReference.IsChecked == true);
         settingSuggestedOutput = true;
         try { output.Text = suggested; }
         finally { settingSuggestedOutput = false; }
@@ -409,7 +294,7 @@ internal sealed class EncodingTestWindow : Window
             (fps.SelectedItem as EncodingFpsChoice)?.Value,
             cadence.SelectedIndex == 1 ? EncodingCadence.Field : EncodingCadence.Frame,
             (EncodingRateControl)rateControl.SelectedIndex, bitrateValue, qualityValue, video.StreamIndex);
-        try { EncodingTestService.BuildCommand(request); }
+        try { EncodingService.BuildCommand(request); }
         catch (Exception e) when (e is ArgumentException or PathTooLongException)
         { error = e.Message; request = null; return false; }
         return true;
@@ -419,7 +304,7 @@ internal sealed class EncodingTestWindow : Window
     {
         if (!TryCreateRequest(out var request, out var error) || request is null)
         { command.Text = "設定待ち: " + error; return; }
-        command.Text = RenderCommand(service!.FfmpegPath, EncodingTestService.BuildCommand(request));
+        command.Text = RenderCommand(service!.FfmpegPath, EncodingService.BuildCommand(request));
     }
 
     private static string RenderCommand(string executable, IReadOnlyList<string> arguments)

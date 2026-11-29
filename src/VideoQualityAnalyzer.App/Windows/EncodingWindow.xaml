@@ -1,0 +1,93 @@
+<Window x:Class="VideoQualityAnalyzer.App.EncodingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" Style="{StaticResource {x:Type Window}}"
+        Title="動画エンコード" Width="1010" Height="840" MinWidth="760" MinHeight="600">
+    <Window.Resources>
+        <Style x:Key="EncodingInputStyle" TargetType="TextBox">
+            <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
+            <Setter Property="Padding" Value="{StaticResource UiInputPadding}" />
+            <Setter Property="BorderBrush" Value="{StaticResource UiControlBorderBrush}" />
+        </Style>
+        <Style x:Key="EncodingComboStyle" TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
+            <Setter Property="Padding" Value="{StaticResource UiInputPadding}" />
+            <Setter Property="BorderBrush" Value="{StaticResource UiControlBorderBrush}" />
+        </Style>
+        <Style x:Key="EncodingButtonStyle" TargetType="Button">
+            <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
+            <Setter Property="Padding" Value="{StaticResource UiButtonPadding}" />
+            <Setter Property="BorderBrush" Value="{StaticResource UiControlBorderBrush}" />
+        </Style>
+        <Style x:Key="EncodingLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource UiSectionStyle}">
+            <Setter Property="Margin" Value="0,10,0,3" />
+        </Style>
+    </Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16">
+            <TextBlock Text="動画をエンコード" Style="{StaticResource UiTitleStyle}" />
+            <TextBlock Text="選択した動画を画面の設定でエンコードします。現在は映像のみ、Matroska出力の試験です。"
+                       TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
+            <TextBlock Text="ファイルの情報" Style="{StaticResource EncodingLabelStyle}" />
+            <DockPanel Margin="0,2,0,2" LastChildFill="True">
+                <Button x:Name="chooseInput" DockPanel.Dock="Right" Content="入力を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
+                <TextBox x:Name="input" Style="{StaticResource EncodingInputStyle}" />
+            </DockPanel>
+            <TextBox x:Name="inputInfo" Height="72" IsReadOnly="True" Background="{StaticResource UiListBackgroundBrush}"
+                     TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                     Style="{StaticResource EncodingInputStyle}" d:Text="ファイル名: source.ts  |  解像度: 1440×1080  |  平均fps: 29.97 fps" />
+            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,14,0,8" />
+            <TextBlock Text="映像ストリーム" Style="{StaticResource EncodingLabelStyle}" />
+            <ComboBox x:Name="videoStream" Style="{StaticResource EncodingComboStyle}" />
+            <TextBlock Text="コーデック" Style="{StaticResource EncodingLabelStyle}" />
+            <ComboBox x:Name="encoder" Style="{StaticResource EncodingComboStyle}" />
+            <Grid Margin="0,2,0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <TextBlock Text="レート制御" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="rateControl" Style="{StaticResource EncodingComboStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                    <TextBlock Text="ビットレート（kbps）" Style="{StaticResource EncodingLabelStyle}" />
+                    <TextBox x:Name="bitrate" Width="105" HorizontalAlignment="Left" Text="4000" Style="{StaticResource EncodingInputStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="品質値（整数）" Style="{StaticResource EncodingLabelStyle}" />
+                    <TextBox x:Name="quality" Width="105" HorizontalAlignment="Left" Text="23" Style="{StaticResource EncodingInputStyle}" />
+                </StackPanel>
+            </Grid>
+            <TextBlock x:Name="qualityHint" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
+            <TextBlock Text="インタレース解除方式・コマ数・フィールド順" Style="{StaticResource EncodingLabelStyle}" />
+            <Grid Margin="0,2,0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="220"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                <ComboBox x:Name="deinterlace" Grid.Column="0" Margin="0,0,8,0" Style="{StaticResource EncodingComboStyle}" />
+                <ComboBox x:Name="cadence" Grid.Column="1" Margin="0,0,8,0" Style="{StaticResource EncodingComboStyle}" />
+                <ComboBox x:Name="parity" Grid.Column="2" Style="{StaticResource EncodingComboStyle}" />
+            </Grid>
+            <TextBlock Text="「解除しない」の出力は現行の比較画面へ自動登録しません。フィールド情報の保持は実TSでの確認が必要です。"
+                       TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
+            <TextBlock Text="出力fps" Style="{StaticResource EncodingLabelStyle}" />
+            <ComboBox x:Name="fps" Style="{StaticResource EncodingComboStyle}" />
+            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,14,0,8" />
+            <TextBlock Text="動画の保存先" Style="{StaticResource EncodingLabelStyle}" />
+            <DockPanel Margin="0,2,0,2" LastChildFill="True">
+                <Button x:Name="chooseOutput" DockPanel.Dock="Right" Content="保存先を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
+                <TextBox x:Name="output" Style="{StaticResource EncodingInputStyle}" />
+            </DockPanel>
+            <CheckBox x:Name="useAsReference" Content="エンコードしたファイルを基準動画にする" Margin="0,4,0,0" />
+            <TextBlock Text="基準動画への登録は、メイン画面への接続後に有効になります。"
+                       TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
+            <TextBlock Text="FFmpegコマンド（選択してコピー可能）" Style="{StaticResource EncodingLabelStyle}" />
+            <TextBox x:Name="command" Height="72" IsReadOnly="True" Background="{StaticResource UiListBackgroundBrush}"
+                     TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                     Style="{StaticResource EncodingInputStyle}" d:Text="ffmpeg -i source.ts -c:v libx264 output.mkv" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,2">
+                <Button x:Name="start" Content="エンコード開始" Margin="0,0,8,0" Style="{StaticResource EncodingButtonStyle}" />
+                <Button x:Name="cancel" Content="中断" IsEnabled="False" Style="{StaticResource EncodingButtonStyle}" />
+            </StackPanel>
+            <TextBlock x:Name="status" TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>
