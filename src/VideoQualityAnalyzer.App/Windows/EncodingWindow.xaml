@@ -5,7 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" Style="{StaticResource {x:Type Window}}"
         Title="動画エンコード" Width="1010" Height="820" MinWidth="760" MinHeight="760"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" AllowDrop="True"
+        PreviewDragOver="OnPreviewDragOver" PreviewDrop="OnPreviewDrop">
     <Window.Resources>
         <Style x:Key="EncodingInputStyle" TargetType="TextBox">
             <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
@@ -36,7 +37,7 @@
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0">
             <TextBlock Text="動画をエンコード" Style="{StaticResource UiTitleStyle}" />
-            <TextBlock Text="ファイルの情報" Style="{StaticResource EncodingLabelStyle}" />
+            <TextBlock Text="ファイルパス" Style="{StaticResource EncodingLabelStyle}" />
             <DockPanel Margin="0,2,0,2" LastChildFill="True">
                 <Button x:Name="chooseInput" DockPanel.Dock="Right" Content="入力を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
                 <TextBox x:Name="input" Style="{StaticResource EncodingInputStyle}" />
@@ -47,10 +48,17 @@
                      Style="{StaticResource EncodingInputStyle}" d:Text="ファイル名: source.ts  |  解像度: 1440×1080  |  平均fps: 29.97 fps" />
         <StackPanel Grid.Row="2">
             <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
-            <TextBlock Text="映像ストリーム" Style="{StaticResource EncodingLabelStyle}" />
-            <ComboBox x:Name="videoStream" Style="{StaticResource EncodingComboStyle}" />
-            <TextBlock Text="コーデック" Style="{StaticResource EncodingLabelStyle}" />
-            <ComboBox x:Name="encoder" Style="{StaticResource EncodingComboStyle}" />
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <TextBlock Text="映像ストリーム" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="videoStream" Style="{StaticResource EncodingComboStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="コーデック" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="encoder" Style="{StaticResource EncodingComboStyle}" />
+                </StackPanel>
+            </Grid>
             <Grid Margin="0,2,0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
@@ -67,15 +75,25 @@
                 </StackPanel>
             </Grid>
             <TextBlock x:Name="qualityHint" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
-            <TextBlock Text="インタレース解除方式・コマ数・フィールド順" Style="{StaticResource EncodingLabelStyle}" />
             <Grid Margin="0,2,0,2">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="450"/><ColumnDefinition Width="115"/><ColumnDefinition Width="115"/></Grid.ColumnDefinitions>
-                <ComboBox x:Name="deinterlace" Grid.Column="0" Margin="0,0,8,0" Style="{StaticResource EncodingComboStyle}" />
-                <ComboBox x:Name="cadence" Grid.Column="1" Margin="0,0,8,0" Style="{StaticResource EncodingComboStyle}" />
-                <ComboBox x:Name="parity" Grid.Column="2" Style="{StaticResource EncodingComboStyle}" />
+                <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="100"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <TextBlock Text="インタレース解除" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="deinterlace" Style="{StaticResource EncodingComboStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                    <TextBlock Text="コマ数" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="cadence" Style="{StaticResource EncodingComboStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,8,0">
+                    <TextBlock Text="フィールド順" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="parity" Style="{StaticResource EncodingComboStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="3">
+                    <TextBlock Text="出力fps" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="fps" Style="{StaticResource EncodingComboStyle}" />
+                </StackPanel>
             </Grid>
-            <TextBlock Text="出力fps" Style="{StaticResource EncodingLabelStyle}" />
-            <ComboBox x:Name="fps" Style="{StaticResource EncodingComboStyle}" />
             <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <TextBlock Text="動画の保存先" Style="{StaticResource EncodingLabelStyle}" />
             <DockPanel Margin="0,2,0,2" LastChildFill="True">

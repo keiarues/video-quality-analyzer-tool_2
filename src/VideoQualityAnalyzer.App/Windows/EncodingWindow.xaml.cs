@@ -156,6 +156,24 @@ public partial class EncodingWindow : Window
         catch (Exception error) { status.Text = "FFmpegの確認に失敗しました: " + error.Message; }
     }
 
+    private void OnPreviewDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = operation is null && e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] paths && paths.Any(File.Exists)
+            ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnPreviewDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (operation is not null || e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        var path = paths.FirstOrDefault(File.Exists);
+        if (path is null) { status.Text = "動画ファイルをドロップしてください。"; return; }
+        input.Text = path;
+        await InspectInputAsync();
+    }
+
     private async Task InspectInputAsync()
     {
         var version = ++inspectVersion;
