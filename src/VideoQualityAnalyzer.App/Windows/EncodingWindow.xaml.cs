@@ -28,6 +28,10 @@ public partial class EncodingWindow : Window
     private bool outputEditedByUser;
     private bool settingSuggestedOutput;
     private bool closeRequested;
+    private bool updatingRateControls;
+    private int previousRateControlIndex = 1;
+    private string previousBitrate = "4000";
+    private string previousQuality = "23";
 
     private static readonly EncodingFpsChoice[] FpsChoices =
     [
@@ -146,8 +150,8 @@ public partial class EncodingWindow : Window
             if (yadifMode) deinterlace.SelectedIndex = 1;
             if (bwdifMode) deinterlace.SelectedIndex = 2;
             if (noDeinterlaceMode) deinterlace.SelectedIndex = 0;
-            if (cbrMode) rateControl.SelectedIndex = 0;
-            if (qualityMode) rateControl.SelectedIndex = 2;
+            if ((encoder.SelectedItem as EncodingChoice)?.Encoder != "ffv1" && cbrMode) rateControl.SelectedIndex = 0;
+            if ((encoder.SelectedItem as EncodingChoice)?.Encoder != "ffv1" && qualityMode) rateControl.SelectedIndex = 2;
             if (referenceMode) useAsReference.IsChecked = true;
             if (!string.IsNullOrWhiteSpace(input.Text)) await InspectInputAsync();
             if (fieldMode) { cadence.SelectedIndex = 1; fps.SelectedIndex = 7; }
@@ -234,8 +238,32 @@ public partial class EncodingWindow : Window
 
     private void UpdateRateControls()
     {
+        if (updatingRateControls) return;
         var selected = encoder.SelectedItem as EncodingChoice;
         var lossless = selected?.Encoder == "ffv1";
+        updatingRateControls = true;
+        try
+        {
+            if (lossless)
+            {
+                if (rateControl.SelectedIndex >= 0)
+                {
+                    previousRateControlIndex = rateControl.SelectedIndex;
+                    previousBitrate = bitrate.Text;
+                    previousQuality = quality.Text;
+                }
+                rateControl.SelectedIndex = -1;
+                bitrate.Text = "";
+                quality.Text = "";
+            }
+            else if (selected is not null && rateControl.SelectedIndex < 0)
+            {
+                rateControl.SelectedIndex = previousRateControlIndex;
+                bitrate.Text = previousBitrate;
+                quality.Text = previousQuality;
+            }
+        }
+        finally { updatingRateControls = false; }
         rateControl.IsEnabled = !lossless;
         bitrate.IsEnabled = !lossless && rateControl.SelectedIndex != 2;
         quality.IsEnabled = !lossless && rateControl.SelectedIndex == 2;

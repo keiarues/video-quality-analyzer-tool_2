@@ -39,7 +39,7 @@
             <TextBlock Text="動画をエンコード" Style="{StaticResource UiTitleStyle}" />
             <TextBlock Text="ファイルパス" Style="{StaticResource EncodingLabelStyle}" />
             <DockPanel Margin="0,2,0,2" LastChildFill="True">
-                <Button x:Name="chooseInput" DockPanel.Dock="Right" Content="入力を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
+                <Button x:Name="chooseInput" DockPanel.Dock="Right" Content="ファイルを選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
                 <TextBox x:Name="input" Style="{StaticResource EncodingInputStyle}" />
             </DockPanel>
         </StackPanel>
@@ -97,7 +97,7 @@
             <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <TextBlock Text="動画の保存先" Style="{StaticResource EncodingLabelStyle}" />
             <DockPanel Margin="0,2,0,2" LastChildFill="True">
-                <Button x:Name="chooseOutput" DockPanel.Dock="Right" Content="保存先を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
+                <Button x:Name="chooseOutput" DockPanel.Dock="Right" Content="ファイルの保存先" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
                 <TextBox x:Name="output" Style="{StaticResource EncodingInputStyle}" />
             </DockPanel>
             <CheckBox x:Name="useAsReference" Content="エンコードしたファイルを基準動画にする" Margin="0,4,0,0" />
