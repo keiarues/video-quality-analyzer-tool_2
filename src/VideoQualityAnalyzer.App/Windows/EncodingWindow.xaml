@@ -4,7 +4,8 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" Style="{StaticResource {x:Type Window}}"
-        Title="動画エンコード" Width="1010" Height="840" MinWidth="760" MinHeight="600">
+        Title="動画エンコード" Width="1010" Height="900" MaxHeight="900" MinWidth="760" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <Style x:Key="EncodingInputStyle" TargetType="TextBox">
             <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
@@ -22,11 +23,11 @@
             <Setter Property="BorderBrush" Value="{StaticResource UiControlBorderBrush}" />
         </Style>
         <Style x:Key="EncodingLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource UiSectionStyle}">
-            <Setter Property="Margin" Value="0,10,0,3" />
+            <Setter Property="Margin" Value="0,6,0,2" />
         </Style>
     </Window.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="16">
+        <StackPanel Margin="12">
             <TextBlock Text="動画をエンコード" Style="{StaticResource UiTitleStyle}" />
             <TextBlock Text="選択した動画を画面の設定でエンコードします。音声は元動画からコピーし、Matroska形式で保存します。"
                        TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
@@ -35,10 +36,10 @@
                 <Button x:Name="chooseInput" DockPanel.Dock="Right" Content="入力を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
                 <TextBox x:Name="input" Style="{StaticResource EncodingInputStyle}" />
             </DockPanel>
-            <TextBox x:Name="inputInfo" Height="120" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"
+            <TextBox x:Name="inputInfo" Height="108" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"
                      TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                      Style="{StaticResource EncodingInputStyle}" d:Text="ファイル名: source.ts  |  解像度: 1440×1080  |  平均fps: 29.97 fps" />
-            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,14,0,8" />
+            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <TextBlock Text="映像ストリーム" Style="{StaticResource EncodingLabelStyle}" />
             <ComboBox x:Name="videoStream" Style="{StaticResource EncodingComboStyle}" />
             <TextBlock Text="コーデック" Style="{StaticResource EncodingLabelStyle}" />
@@ -70,7 +71,7 @@
                        TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
             <TextBlock Text="出力fps" Style="{StaticResource EncodingLabelStyle}" />
             <ComboBox x:Name="fps" Style="{StaticResource EncodingComboStyle}" />
-            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,14,0,8" />
+            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <TextBlock Text="動画の保存先" Style="{StaticResource EncodingLabelStyle}" />
             <DockPanel Margin="0,2,0,2" LastChildFill="True">
                 <Button x:Name="chooseOutput" DockPanel.Dock="Right" Content="保存先を選択" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
