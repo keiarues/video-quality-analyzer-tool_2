@@ -6,7 +6,6 @@ $dotnet = Join-Path $root 'tools/dotnet/dotnet.exe'
 $ffmpeg = Join-Path $root 'tools/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe'
 $sampleDirectory = Join-Path $root 'measurement-results/encoding-test'
 $sample = Join-Path $sampleDirectory 'source.ts'
-$encoded = Join-Path $sampleDirectory 'source_エンコード.mkv'
 $ffprobe = Join-Path $root 'tools/ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe'
 $app = Join-Path $root 'src/VideoQualityAnalyzer.App/bin/Release/net10.0-windows/VideoQualityAnalyzer.dll'
 
@@ -22,7 +21,21 @@ New-Item -ItemType Directory -Force -Path $sampleDirectory | Out-Null
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 function Invoke-EncodingCase {
-    param([string[]]$CaseArguments, [int]$ExpectedFrames = 60)
+    param([string[]]$CaseArguments = @(), [int]$ExpectedFrames = 60)
+    $encoderIndex = [Array]::IndexOf($CaseArguments, '--encoder')
+    $selectedEncoder = if ($encoderIndex -ge 0) { $CaseArguments[$encoderIndex + 1] } else { 'libx264' }
+    $codec = switch -Regex ($selectedEncoder) {
+        '^(libx264|h264_)' { 'H264'; break }
+        '^(libx265|hevc_)' { 'H265'; break }
+        '^(libaom-av1|libsvtav1|av1_)' { 'AV1'; break }
+        '^mpeg2' { 'MPEG2'; break }
+        default { 'FFV1' }
+    }
+    $rate = if ($selectedEncoder -eq 'ffv1') { '可逆' }
+        elseif ($CaseArguments -contains '--quality') { '品質23' }
+        else { '4000kbps' }
+    $reference = if ($CaseArguments -contains '--reference') { '_REF' } else { '' }
+    $encoded = Join-Path $sampleDirectory "source${reference}_${codec}_${rate}.mkv"
     Remove-Item -LiteralPath $encoded -ErrorAction SilentlyContinue
     & $dotnet $app --test-encoding --auto @CaseArguments $sample
     if ($LASTEXITCODE -ne 0) { throw "エンコード画面の自動試験に失敗しました: $CaseArguments" }
@@ -35,6 +48,7 @@ function Invoke-EncodingCase {
 }
 
 Invoke-EncodingCase
+Invoke-EncodingCase -CaseArguments @('--reference')
 Invoke-EncodingCase -CaseArguments @('--field') -ExpectedFrames 120
 Invoke-EncodingCase -CaseArguments @('--yadif', '--cbr')
 Invoke-EncodingCase -CaseArguments @('--quality', '--encoder', 'libx265')
