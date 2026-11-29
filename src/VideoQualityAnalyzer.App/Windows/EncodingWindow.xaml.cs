@@ -149,7 +149,6 @@ public partial class EncodingWindow : Window
             if (cbrMode) rateControl.SelectedIndex = 0;
             if (qualityMode) rateControl.SelectedIndex = 2;
             if (referenceMode) useAsReference.IsChecked = true;
-            status.Text = $"代表的な映像エンコーダー {encoders.Count}種類を検出しました。";
             if (!string.IsNullOrWhiteSpace(input.Text)) await InspectInputAsync();
             if (fieldMode) { cadence.SelectedIndex = 1; fps.SelectedIndex = 7; }
             UpdateCommand();
