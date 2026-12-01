@@ -85,6 +85,13 @@ public partial class EncodingWindow : Window
         fps.DisplayMemberPath = nameof(EncodingFpsChoice.Display);
         fps.ItemsSource = FpsChoices;
         fps.SelectedIndex = 0;
+        foreach (var option in new[] { cutWhole, cutRange, cutPeriodic })
+        {
+            option.Checked += (_, _) => { UpdateTimeControls(); UpdateCommand(); };
+        }
+        foreach (var box in new[] { rangeStart, rangeEnd, periodicStart, periodicInterval, periodicLength, periodicEnd })
+            box.TextChanged += (_, _) => UpdateCommand();
+        UpdateTimeControls();
         input.Text = initialInput ?? "";
         chooseInput.Click += async (_, _) =>
         {
@@ -197,6 +204,12 @@ public partial class EncodingWindow : Window
             videoStream.ItemsSource = videos;
             videoStream.SelectedIndex = 0;
             inspectedPath = path;
+            if (double.TryParse(videos[0].Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var duration))
+            {
+                var durationText = TimeSpan.FromSeconds(duration).ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);
+                if (string.IsNullOrWhiteSpace(rangeEnd.Text)) rangeEnd.Text = durationText;
+                if (string.IsNullOrWhiteSpace(periodicEnd.Text)) periodicEnd.Text = durationText;
+            }
             UpdateSuggestedOutput();
             ShowInputInfo();
             if (videos[0].FieldOrder is "progressive" or "unknown" or "不明")
@@ -314,11 +327,31 @@ public partial class EncodingWindow : Window
         { error = "ビットレートは正の整数で入力してください。"; return false; }
         if (!qualityValid && selectedEncoder.Encoder != "ffv1" && rateControl.SelectedIndex == 2)
         { error = "品質値は整数で入力してください。"; return false; }
+        var cutMode = cutRange.IsChecked == true ? EncodingCutMode.Range :
+            cutPeriodic.IsChecked == true ? EncodingCutMode.Periodic : EncodingCutMode.Whole;
+        double startSeconds = 0, endSeconds = 0, intervalSeconds = 60, clipSeconds = 10;
+        if (cutMode != EncodingCutMode.Whole)
+        {
+            var startText = cutMode == EncodingCutMode.Range ? rangeStart.Text : periodicStart.Text;
+            var endText = cutMode == EncodingCutMode.Range ? rangeEnd.Text : periodicEnd.Text;
+            if (!TimeSpan.TryParse(startText, CultureInfo.InvariantCulture, out var start) ||
+                !TimeSpan.TryParse(endText, CultureInfo.InvariantCulture, out var end))
+            { error = "開始・終了時刻を時:分:秒で入力してください。"; return false; }
+            startSeconds = start.TotalSeconds; endSeconds = end.TotalSeconds;
+            if (double.TryParse(video.Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var duration) &&
+                endSeconds > duration + 0.001)
+            { error = "終了時刻が動画の時間を超えています。"; return false; }
+        }
+        if (cutMode == EncodingCutMode.Periodic &&
+            (!double.TryParse(periodicInterval.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out intervalSeconds) ||
+             !double.TryParse(periodicLength.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out clipSeconds)))
+        { error = "間隔と長さを秒数で入力してください。"; return false; }
         request = new EncodingRequest(input.Text, encodedPath, selectedEncoder.Encoder,
             (EncodingDeinterlace)deinterlace.SelectedIndex, (EncodingParity)parity.SelectedIndex,
             (fps.SelectedItem as EncodingFpsChoice)?.Value,
             cadence.SelectedIndex == 1 ? EncodingCadence.Field : EncodingCadence.Frame,
-            (EncodingRateControl)rateControl.SelectedIndex, bitrateValue, qualityValue, video.StreamIndex);
+            (EncodingRateControl)rateControl.SelectedIndex, bitrateValue, qualityValue, video.StreamIndex,
+            cutMode, startSeconds, endSeconds, intervalSeconds, clipSeconds, video.AudioStreamIndices);
         try { EncodingService.BuildCommand(request); }
         catch (Exception e) when (e is ArgumentException or PathTooLongException)
         { error = e.Message; request = null; return false; }
@@ -330,6 +363,13 @@ public partial class EncodingWindow : Window
         if (!TryCreateRequest(out var request, out var error) || request is null)
         { command.Text = "設定待ち: " + error; return; }
         command.Text = RenderCommand(service!.FfmpegPath, EncodingService.BuildCommand(request));
+    }
+
+    private void UpdateTimeControls()
+    {
+        foreach (var box in new[] { rangeStart, rangeEnd }) box.IsEnabled = cutRange.IsChecked == true;
+        foreach (var box in new[] { periodicStart, periodicInterval, periodicLength, periodicEnd })
+            box.IsEnabled = cutPeriodic.IsChecked == true;
     }
 
     private static string RenderCommand(string executable, IReadOnlyList<string> arguments)
@@ -372,11 +412,13 @@ public partial class EncodingWindow : Window
     private void SetInputsEnabled(bool enabled)
     {
         foreach (var control in new Control[] { input, output, videoStream, encoder, deinterlace,
-                     cadence, parity, fps, rateControl, bitrate, quality, useAsReference, chooseInput, chooseOutput })
+                     cadence, parity, fps, rateControl, bitrate, quality, useAsReference, chooseInput, chooseOutput,
+                     cutWhole, cutRange, cutPeriodic, rangeStart, rangeEnd, periodicStart, periodicInterval,
+                     periodicLength, periodicEnd })
             control.IsEnabled = enabled;
         cadence.IsEnabled = enabled && deinterlace.SelectedIndex != 0;
         parity.IsEnabled = enabled && deinterlace.SelectedIndex != 0;
-        if (enabled) UpdateRateControls();
+        if (enabled) { UpdateRateControls(); UpdateTimeControls(); }
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)

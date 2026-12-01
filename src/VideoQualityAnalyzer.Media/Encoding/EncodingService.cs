@@ -9,6 +9,7 @@ public enum EncodingDeinterlace { None, Yadif, Bwdif }
 public enum EncodingCadence { Frame, Field }
 public enum EncodingParity { Auto, Tff, Bff }
 public enum EncodingRateControl { Cbr, Vbr, Quality }
+public enum EncodingCutMode { Whole, Range, Periodic }
 
 public sealed record EncodingInput(string Path, int Width, int Height, string FrameRate,
     string FieldOrder, string Codec, string PixelFormat, int StreamIndex = 0,
@@ -16,12 +17,14 @@ public sealed record EncodingInput(string Path, int Width, int Height, string Fr
     string BitDepth = "不明", string ColorRange = "不明", string ColorSpace = "不明",
     string ColorPrimaries = "不明", string ColorTransfer = "不明", bool HasAudio = false,
     long? VideoBitrateBps = null, long? FileBitrateBps = null,
-    int AudioStreamCount = 0, string AudioDetails = "なし");
+    int AudioStreamCount = 0, string AudioDetails = "なし", int[]? AudioStreamIndices = null);
 
 public sealed record EncodingRequest(string Input, string EncodedOutput,
     string Encoder, EncodingDeinterlace Deinterlace, EncodingParity Parity, string? FrameRate,
     EncodingCadence Cadence = EncodingCadence.Frame, EncodingRateControl RateControl = EncodingRateControl.Vbr,
-    int BitrateKbps = 4000, int Quality = 23, int VideoStreamIndex = 0);
+    int BitrateKbps = 4000, int Quality = 23, int VideoStreamIndex = 0,
+    EncodingCutMode CutMode = EncodingCutMode.Whole, double StartSeconds = 0, double EndSeconds = 0,
+    double IntervalSeconds = 60, double ClipSeconds = 10, int[]? AudioStreamIndices = null);
 
 public sealed record EncodingResult(string Output, EncodingInput OutputInfo, long FrameCount);
 
@@ -93,7 +96,8 @@ public sealed class EncodingService(string ffmpegPath)
                 Read(stream, "start_time"), duration, Read(stream, "bits_per_raw_sample"),
                 Read(stream, "color_range"), Read(stream, "color_space"),
                 Read(stream, "color_primaries"), Read(stream, "color_transfer"), audioStreams.Length > 0,
-                ReadBitrate(stream), fileBitrate, audioStreams.Length, audioDetails)).ToArray();
+                ReadBitrate(stream), fileBitrate, audioStreams.Length, audioDetails,
+                audioStreams.Select(audio => audio.GetProperty("index").GetInt32()).ToArray())).ToArray();
     }
 
     private static string Read(JsonElement item, string name)
@@ -159,6 +163,15 @@ public sealed class EncodingService(string ffmpegPath)
         if (request.FrameRate is not null && !IsValidRate(request.FrameRate))
             throw new ArgumentException("出力fpsが正しくありません。");
         if (request.VideoStreamIndex < 0) throw new ArgumentException("映像ストリーム番号が正しくありません。");
+        if (request.CutMode != EncodingCutMode.Whole &&
+            (!double.IsFinite(request.StartSeconds) || !double.IsFinite(request.EndSeconds) ||
+             request.StartSeconds < 0 || request.EndSeconds <= request.StartSeconds))
+            throw new ArgumentException("切り出しの開始時刻と終了時刻を確認してください。");
+        if (request.CutMode == EncodingCutMode.Periodic &&
+            (!double.IsFinite(request.IntervalSeconds) || !double.IsFinite(request.ClipSeconds) ||
+             request.IntervalSeconds <= 0 || request.ClipSeconds <= 0 || request.ClipSeconds > request.IntervalSeconds ||
+             Math.Floor((request.EndSeconds - request.StartSeconds - request.ClipSeconds) / request.IntervalSeconds) + 1 is < 1 or > 500))
+            throw new ArgumentException("繰り返しの間隔・区間の長さ・区間数を確認してください（最大500区間）。");
         if (request.Encoder != "ffv1" && request.RateControl != EncodingRateControl.Quality &&
             request.BitrateKbps is < 1 or > 1000000)
             throw new ArgumentException("ビットレートは1～1000000 kbpsの整数で指定してください。");
@@ -174,10 +187,48 @@ public sealed class EncodingService(string ffmpegPath)
                 "=mode=" + (request.Cadence == EncodingCadence.Frame ? "send_frame" : "send_field") +
                 ":parity=" + request.Parity.ToString().ToLowerInvariant() + ":deint=all");
         if (request.FrameRate is not null) filterParts.Add("fps=" + request.FrameRate);
-        var encoded = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1",
-            "-i", Path.GetFullPath(request.Input), "-map", "0:" + request.VideoStreamIndex,
-            "-map", "0:a?", "-sn", "-dn" };
-        if (filterParts.Count > 0) encoded.AddRange(["-vf", string.Join(',', filterParts)]);
+        var encoded = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1" };
+        if (request.CutMode == EncodingCutMode.Range)
+            encoded.AddRange(["-ss", TimeText(request.StartSeconds)]);
+        encoded.AddRange(["-i", Path.GetFullPath(request.Input)]);
+        if (request.CutMode == EncodingCutMode.Periodic)
+        {
+            var segments = new List<(double Start, double End)>();
+            for (var start = request.StartSeconds; start + request.ClipSeconds <= request.EndSeconds + 0.000001;
+                 start += request.IntervalSeconds)
+                segments.Add((start, start + request.ClipSeconds));
+            var graph = new List<string>();
+            var videoPieces = new List<string>();
+            foreach (var (segment, index) in segments.Select((value, index) => (value, index)))
+            {
+                var piece = $"v{index}";
+                graph.Add($"[0:{request.VideoStreamIndex}]setpts=PTS-STARTPTS,trim=start={TimeText(segment.Start)}:end={TimeText(segment.End)},setpts=PTS-STARTPTS[{piece}]");
+                videoPieces.Add($"[{piece}]");
+            }
+            graph.Add(string.Concat(videoPieces) + $"concat=n={segments.Count}:v=1:a=0[vcat]");
+            graph.Add("[vcat]" + (filterParts.Count == 0 ? "null" : string.Join(',', filterParts)) + "[vout]");
+            encoded.AddRange(["-map", "[vout]"]);
+            foreach (var (audioIndex, audioNumber) in (request.AudioStreamIndices ?? []).Select((value, index) => (value, index)))
+            {
+                var pieces = new List<string>();
+                foreach (var (segment, index) in segments.Select((value, index) => (value, index)))
+                {
+                    var piece = $"a{audioNumber}_{index}";
+                    graph.Add($"[0:{audioIndex}]asetpts=PTS-STARTPTS,atrim=start={TimeText(segment.Start)}:end={TimeText(segment.End)},asetpts=PTS-STARTPTS[{piece}]");
+                    pieces.Add($"[{piece}]");
+                }
+                graph.Add(string.Concat(pieces) + $"concat=n={segments.Count}:v=0:a=1[aout{audioNumber}]");
+                encoded.AddRange(["-map", $"[aout{audioNumber}]"]);
+            }
+            encoded.AddRange(["-filter_complex", string.Join(';', graph), "-sn", "-dn"]);
+        }
+        else
+        {
+            encoded.AddRange(["-map", "0:" + request.VideoStreamIndex, "-map", "0:a?", "-sn", "-dn"]);
+            if (request.CutMode == EncodingCutMode.Range)
+                encoded.AddRange(["-t", TimeText(request.EndSeconds - request.StartSeconds)]);
+            if (filterParts.Count > 0) encoded.AddRange(["-vf", string.Join(',', filterParts)]);
+        }
         encoded.AddRange(["-c:v", request.Encoder]);
         if (request.Encoder == "ffv1") encoded.AddRange(["-level", "3"]);
         else
@@ -215,9 +266,12 @@ public sealed class EncodingService(string ffmpegPath)
                     encoded.AddRange(["-rc", "vbr"]);
             }
         }
-        encoded.AddRange(["-c:a", "copy", "-f", "matroska", Path.GetFullPath(request.EncodedOutput)]);
+        encoded.AddRange(["-c:a", request.CutMode == EncodingCutMode.Periodic ? "aac" : "copy",
+            "-f", "matroska", Path.GetFullPath(request.EncodedOutput)]);
         return encoded;
     }
+
+    private static string TimeText(double seconds) => seconds.ToString("0.######", CultureInfo.InvariantCulture);
 
     public static (int Minimum, int Maximum) QualityRange(string encoder) => encoder switch
     {

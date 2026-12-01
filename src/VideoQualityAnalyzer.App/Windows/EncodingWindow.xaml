@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" Style="{StaticResource {x:Type Window}}"
-        Title="動画エンコード" Width="1010" Height="820" MinWidth="760" MinHeight="760"
+        Title="動画エンコード" Width="1010" Height="900" MinWidth="760" MinHeight="760"
         WindowStartupLocation="CenterScreen" AllowDrop="True"
         PreviewDragOver="OnPreviewDragOver" PreviewDrop="OnPreviewDrop">
     <Window.Resources>
@@ -27,7 +27,8 @@
             <Setter Property="Margin" Value="0,6,0,2" />
         </Style>
     </Window.Resources>
-    <Grid Margin="12">
+    <ScrollViewer x:Name="rootScroll" VerticalScrollBarVisibility="Auto">
+    <Grid Margin="12" MinHeight="{Binding ElementName=rootScroll, Path=ViewportHeight}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" MinHeight="80" />
@@ -95,6 +96,27 @@
                 </StackPanel>
             </Grid>
             <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
+            <TextBlock Text="切り出し方法" Style="{StaticResource EncodingLabelStyle}" />
+            <RadioButton x:Name="cutWhole" Content="動画全体" GroupName="EncodingCut" IsChecked="True" Margin="0,5,0,5" />
+            <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
+                <RadioButton x:Name="cutRange" Content="開始～終了" GroupName="EncodingCut" Width="170" VerticalAlignment="Center" />
+                <TextBlock Text="開始時刻" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="rangeStart" Text="00:00:00" Width="110" Style="{StaticResource EncodingInputStyle}" />
+                <TextBlock Text="終了時刻" VerticalAlignment="Center" Margin="18,0,6,0" />
+                <TextBox x:Name="rangeEnd" Width="110" Style="{StaticResource EncodingInputStyle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
+                <RadioButton x:Name="cutPeriodic" Content="一定間隔で繰り返し" GroupName="EncodingCut" Width="170" VerticalAlignment="Center" />
+                <TextBlock Text="開始時刻" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="periodicStart" Text="00:00:00" Width="105" Style="{StaticResource EncodingInputStyle}" />
+                <TextBlock Text="間隔（秒）" VerticalAlignment="Center" Margin="12,0,6,0" />
+                <TextBox x:Name="periodicInterval" Text="60" Width="65" Style="{StaticResource EncodingInputStyle}" />
+                <TextBlock Text="長さ（秒）" VerticalAlignment="Center" Margin="12,0,6,0" />
+                <TextBox x:Name="periodicLength" Text="10" Width="65" Style="{StaticResource EncodingInputStyle}" />
+                <TextBlock Text="終了時刻" VerticalAlignment="Center" Margin="12,0,6,0" />
+                <TextBox x:Name="periodicEnd" Width="105" Style="{StaticResource EncodingInputStyle}" />
+            </StackPanel>
+            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <TextBlock Text="動画の保存先" Style="{StaticResource EncodingLabelStyle}" />
             <DockPanel Margin="0,2,0,2" LastChildFill="True">
                 <Button x:Name="chooseOutput" DockPanel.Dock="Right" Content="ファイルの保存先" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
@@ -114,4 +136,5 @@
             <TextBlock x:Name="status" TextWrapping="Wrap" />
         </StackPanel>
     </Grid>
+    </ScrollViewer>
 </Window>
