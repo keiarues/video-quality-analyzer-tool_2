@@ -206,7 +206,7 @@ public partial class EncodingWindow : Window
             inspectedPath = path;
             if (double.TryParse(videos[0].Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var duration))
             {
-                var durationText = TimeSpan.FromSeconds(duration).ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);
+                var durationText = TimeSpan.FromSeconds(Math.Floor(duration)).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
                 if (string.IsNullOrWhiteSpace(rangeEnd.Text)) rangeEnd.Text = durationText;
                 if (string.IsNullOrWhiteSpace(periodicEnd.Text)) periodicEnd.Text = durationText;
             }
@@ -337,7 +337,7 @@ public partial class EncodingWindow : Window
             if (!TimeSpan.TryParse(startText, CultureInfo.InvariantCulture, out var start) ||
                 !TimeSpan.TryParse(endText, CultureInfo.InvariantCulture, out var end))
             { error = "開始・終了時刻を時:分:秒で入力してください。"; return false; }
-            startSeconds = start.TotalSeconds; endSeconds = end.TotalSeconds;
+            startSeconds = Math.Floor(start.TotalSeconds); endSeconds = Math.Floor(end.TotalSeconds);
             if (double.TryParse(video.Duration, NumberStyles.Float, CultureInfo.InvariantCulture, out var duration) &&
                 endSeconds > duration + 0.001)
             { error = "終了時刻が動画の時間を超えています。"; return false; }
@@ -346,6 +346,8 @@ public partial class EncodingWindow : Window
             (!double.TryParse(periodicInterval.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out intervalSeconds) ||
              !double.TryParse(periodicLength.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out clipSeconds)))
         { error = "間隔と長さを秒数で入力してください。"; return false; }
+        intervalSeconds = Math.Floor(intervalSeconds);
+        clipSeconds = Math.Floor(clipSeconds);
         request = new EncodingRequest(input.Text, encodedPath, selectedEncoder.Encoder,
             (EncodingDeinterlace)deinterlace.SelectedIndex, (EncodingParity)parity.SelectedIndex,
             (fps.SelectedItem as EncodingFpsChoice)?.Value,

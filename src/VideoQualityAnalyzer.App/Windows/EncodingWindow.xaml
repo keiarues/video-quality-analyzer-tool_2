@@ -31,7 +31,7 @@
     <Grid Margin="12" MinHeight="{Binding ElementName=rootScroll, Path=ViewportHeight}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" MinHeight="80" />
+            <RowDefinition Height="72" MinHeight="72" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" MinHeight="90" />
             <RowDefinition Height="Auto" />
@@ -46,7 +46,7 @@
         </StackPanel>
         <TextBox Grid.Row="1" x:Name="inputInfo" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"
                      TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                     Style="{StaticResource EncodingInputStyle}" d:Text="ファイル名: source.ts  |  解像度: 1440×1080  |  平均fps: 29.97 fps" />
+                     Style="{StaticResource EncodingInputStyle}" d:Text="ファイル名: source.ts  |  時間: 300 秒  |  音声: あり&#10;映像ストリーム: #0  |  解像度: 1440×1080  |  平均fps: 29.97 fps" />
         <StackPanel Grid.Row="2">
             <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <Grid>

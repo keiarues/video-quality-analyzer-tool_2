@@ -108,16 +108,16 @@ public sealed class EncodingTests
         var lines = EncodingInputSummary.Format([first, second], selectedStreamIndex: 1)
             .Split(Environment.NewLine);
 
-        Assert.HasCount(4, lines);
+        Assert.HasCount(3, lines);
         StringAssert.Contains(lines[0], "ファイル名: recording.ts");
-        StringAssert.Contains(lines[1], "時間: 300 秒  |  音声: あり（1ストリーム）");
-        StringAssert.Contains(lines[2], "映像ストリーム: #0");
-        StringAssert.Contains(lines[2], "解像度: 1440×1080");
-        StringAssert.Contains(lines[2], "平均fps: 29.97 fps");
-        StringAssert.Contains(lines[2], "ビットレート: 8,000 kbps");
-        StringAssert.Contains(lines[2], "インタレース: あり（tt）");
-        StringAssert.Contains(lines[3], "映像ストリーム: #1（選択中）");
-        StringAssert.Contains(lines[3], "音声情報: #2 aac / 2ch / 48000 Hz");
+        StringAssert.Contains(lines[0], "時間: 300 秒  |  音声: あり（1ストリーム）");
+        StringAssert.Contains(lines[1], "映像ストリーム: #0");
+        StringAssert.Contains(lines[1], "解像度: 1440×1080");
+        StringAssert.Contains(lines[1], "平均fps: 29.97 fps");
+        StringAssert.Contains(lines[1], "ビットレート: 8,000 kbps");
+        StringAssert.Contains(lines[1], "インタレース: あり（tt）");
+        StringAssert.Contains(lines[2], "映像ストリーム: #1（選択中）");
+        StringAssert.Contains(lines[2], "音声情報: #2 aac / 2ch / 48000 Hz");
     }
 
     [TestMethod]

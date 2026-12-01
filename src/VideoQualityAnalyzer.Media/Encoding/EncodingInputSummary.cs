@@ -15,8 +15,7 @@ public static class EncodingInputSummary
             : first.HasAudio ? "あり" : "なし";
         var lines = new List<string>
         {
-            "ファイル名: " + Path.GetFileName(first.Path),
-            $"時間: {duration}  |  音声: {audio}"
+            $"ファイル名: {Path.GetFileName(first.Path)}  |  時間: {duration}  |  音声: {audio}"
         };
         foreach (var video in videos)
         {
