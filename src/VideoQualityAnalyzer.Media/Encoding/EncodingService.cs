@@ -24,7 +24,7 @@ public sealed record EncodingRequest(string Input, string EncodedOutput,
     EncodingCadence Cadence = EncodingCadence.Frame, EncodingRateControl RateControl = EncodingRateControl.Vbr,
     int BitrateKbps = 4000, int Quality = 23, int VideoStreamIndex = 0,
     EncodingCutMode CutMode = EncodingCutMode.Whole, double StartSeconds = 0, double EndSeconds = 0,
-    double IntervalSeconds = 60, double ClipSeconds = 10, int[]? AudioStreamIndices = null,
+    double IntervalSeconds = 15, double ClipSeconds = 3, int[]? AudioStreamIndices = null,
     bool OverwriteExisting = false);
 
 public sealed record EncodingResult(string Output, EncodingInput OutputInfo, long FrameCount);

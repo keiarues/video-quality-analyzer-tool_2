@@ -109,9 +109,9 @@
                 <TextBlock Text="開始時刻" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBox x:Name="periodicStart" Text="00:00:00" Width="105" Style="{StaticResource EncodingInputStyle}" />
                 <TextBlock Text="間隔（秒）" VerticalAlignment="Center" Margin="12,0,6,0" />
-                <TextBox x:Name="periodicInterval" Text="60" Width="65" Style="{StaticResource EncodingInputStyle}" />
+                <TextBox x:Name="periodicInterval" Text="15" Width="65" Style="{StaticResource EncodingInputStyle}" />
                 <TextBlock Text="長さ（秒）" VerticalAlignment="Center" Margin="12,0,6,0" />
-                <TextBox x:Name="periodicLength" Text="10" Width="65" Style="{StaticResource EncodingInputStyle}" />
+                <TextBox x:Name="periodicLength" Text="3" Width="65" Style="{StaticResource EncodingInputStyle}" />
                 <TextBlock Text="終了時刻" VerticalAlignment="Center" Margin="12,0,6,0" />
                 <TextBox x:Name="periodicEnd" Width="105" Style="{StaticResource EncodingInputStyle}" />
             </StackPanel>
@@ -129,8 +129,7 @@
                      Style="{StaticResource EncodingInputStyle}" d:Text="ffmpeg -i source.ts -c:v libx264 output.mkv" />
         <StackPanel Grid.Row="4">
             <StackPanel Orientation="Horizontal" Margin="0,8,0,2">
-                <Button x:Name="start" Content="エンコード開始" Margin="0,0,8,0" Style="{StaticResource EncodingButtonStyle}" />
-                <Button x:Name="cancel" Content="中断" IsEnabled="False" Style="{StaticResource EncodingButtonStyle}" />
+                <Button x:Name="encodeAction" Content="エンコード開始" Style="{StaticResource EncodingButtonStyle}" />
             </StackPanel>
             <TextBlock x:Name="status" TextWrapping="Wrap" />
         </StackPanel>

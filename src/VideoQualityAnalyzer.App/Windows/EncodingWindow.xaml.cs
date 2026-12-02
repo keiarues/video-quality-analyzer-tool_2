@@ -132,17 +132,28 @@ public partial class EncodingWindow : Window
         };
         useAsReference.Checked += (_, _) => { UpdateSuggestedOutput(); UpdateCommand(); };
         useAsReference.Unchecked += (_, _) => { UpdateSuggestedOutput(); UpdateCommand(); };
-        cancel.Click += (_, _) => operation?.Cancel();
-        start.Click += async (_, _) =>
+        encodeAction.Click += async (_, _) =>
         {
-            if (input.Text != inspectedPath) await InspectInputAsync();
-            await EncodeAsync();
+            if (operation is not null)
+            {
+                encodeAction.IsEnabled = false;
+                operation.Cancel();
+                return;
+            }
+            encodeAction.IsEnabled = false;
+            try
+            {
+                if (input.Text != inspectedPath) await InspectInputAsync();
+                await EncodeAsync();
+            }
+            finally { encodeAction.IsEnabled = true; }
         };
         Closing += OnClosing;
         Loaded += async (_, _) =>
         {
             await InitializeAsync();
-            if (automatic) await EncodeAsync();
+            if (automatic) encodeAction.RaiseEvent(
+                new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         };
     }
 
@@ -331,7 +342,7 @@ public partial class EncodingWindow : Window
         { error = "品質値は整数で入力してください。"; return false; }
         var cutMode = cutRange.IsChecked == true ? EncodingCutMode.Range :
             cutPeriodic.IsChecked == true ? EncodingCutMode.Periodic : EncodingCutMode.Whole;
-        double startSeconds = 0, endSeconds = 0, intervalSeconds = 60, clipSeconds = 10;
+        double startSeconds = 0, endSeconds = 0, intervalSeconds = 15, clipSeconds = 3;
         if (cutMode != EncodingCutMode.Whole)
         {
             var startText = cutMode == EncodingCutMode.Range ? rangeStart.Text : periodicStart.Text;
@@ -396,7 +407,8 @@ public partial class EncodingWindow : Window
             request = request with { OverwriteExisting = true };
         }
         operation = new CancellationTokenSource();
-        start.IsEnabled = false; cancel.IsEnabled = true;
+        encodeAction.Content = "中断";
+        encodeAction.IsEnabled = true;
         SetInputsEnabled(false);
         var exitCode = 0;
         try
@@ -417,7 +429,8 @@ public partial class EncodingWindow : Window
         finally
         {
             operation.Dispose(); operation = null;
-            start.IsEnabled = true; cancel.IsEnabled = false;
+            encodeAction.Content = "エンコード開始";
+            encodeAction.IsEnabled = true;
             SetInputsEnabled(true);
             if (closeRequested) Close();
         }
