@@ -24,7 +24,8 @@ public sealed record EncodingRequest(string Input, string EncodedOutput,
     EncodingCadence Cadence = EncodingCadence.Frame, EncodingRateControl RateControl = EncodingRateControl.Vbr,
     int BitrateKbps = 4000, int Quality = 23, int VideoStreamIndex = 0,
     EncodingCutMode CutMode = EncodingCutMode.Whole, double StartSeconds = 0, double EndSeconds = 0,
-    double IntervalSeconds = 60, double ClipSeconds = 10, int[]? AudioStreamIndices = null);
+    double IntervalSeconds = 60, double ClipSeconds = 10, int[]? AudioStreamIndices = null,
+    bool OverwriteExisting = false);
 
 public sealed record EncodingResult(string Output, EncodingInput OutputInfo, long FrameCount);
 
@@ -125,7 +126,8 @@ public sealed class EncodingService(string ffmpegPath)
         if (!File.Exists(request.Input)) throw new FileNotFoundException("入力動画が見つかりません。", request.Input);
         var arguments = BuildCommand(request);
         var outputPath = Path.GetFullPath(request.EncodedOutput);
-        if (File.Exists(outputPath)) throw new IOException("出力先に同名ファイルがあります。");
+        if (File.Exists(outputPath) && !request.OverwriteExisting)
+            throw new IOException("出力先に同名ファイルがあります。");
         if (!(await EncodersAsync(token)).Contains(request.Encoder, StringComparer.Ordinal))
             throw new ArgumentException("指定された映像エンコーダーをFFmpegで使用できません。");
         var inputInfo = (await ProbeVideosAsync(request.Input, token))
@@ -133,8 +135,17 @@ public sealed class EncodingService(string ffmpegPath)
             ?? throw new ArgumentException("選択した映像ストリームが見つかりません。");
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+        string? backupPath = null;
+        var backupMoved = false;
         try
         {
+            if (File.Exists(outputPath))
+            {
+                if (!request.OverwriteExisting) throw new IOException("出力先に同名ファイルがあります。");
+                backupPath = outputPath + ".backup-" + Guid.NewGuid().ToString("N");
+                File.Move(outputPath, backupPath);
+                backupMoved = true;
+            }
             progress?.Report("エンコード中");
             await RunEncodeAsync(arguments, progress, token);
             var encoded = await ProbeAsync(outputPath, token);
@@ -145,11 +156,13 @@ public sealed class EncodingService(string ffmpegPath)
             progress?.Report("出力動画のフレームを検査中");
             var frameCount = await CountFramesAsync(outputPath, token);
             if (frameCount == 0) throw new InvalidDataException("出力動画にフレームがありません。");
+            if (backupPath is not null) File.Delete(backupPath);
             return new EncodingResult(outputPath, encoded, frameCount);
         }
         catch
         {
-            if (File.Exists(outputPath)) File.Delete(outputPath);
+            if ((backupPath is null || backupMoved) && File.Exists(outputPath)) File.Delete(outputPath);
+            if (backupMoved && backupPath is not null && File.Exists(backupPath)) File.Move(backupPath, outputPath);
             throw;
         }
     }

@@ -6,7 +6,7 @@ namespace VideoQualityAnalyzer.Media;
 public static class EncodingOutputName
 {
     public static string Suggest(string inputPath, string encoder, EncodingRateControl rateControl,
-        string bitrate, string quality, bool useAsReference)
+        string bitrate, string quality, bool useAsReference, EncodingCutMode cutMode = EncodingCutMode.Whole)
     {
         var codec = encoder switch
         {
@@ -21,8 +21,14 @@ public static class EncodingOutputName
             : ParseOrUnset(bitrate) + "kbps";
         var stem = Path.GetFileNameWithoutExtension(inputPath);
         var reference = useAsReference ? "_REF" : "";
+        var cut = cutMode switch
+        {
+            EncodingCutMode.Range => "_開始終了",
+            EncodingCutMode.Periodic => "_一定間隔",
+            _ => ""
+        };
         return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(inputPath))!,
-            $"{stem}{reference}_{codec}_{rate}.mkv");
+            $"{stem}{reference}_{codec}{cut}_{rate}.mkv");
     }
 
     private static string ParseOrUnset(string value)

@@ -87,7 +87,7 @@ public partial class EncodingWindow : Window
         fps.SelectedIndex = 0;
         foreach (var option in new[] { cutWhole, cutRange, cutPeriodic })
         {
-            option.Checked += (_, _) => { UpdateTimeControls(); UpdateCommand(); };
+            option.Checked += (_, _) => { UpdateTimeControls(); UpdateSuggestedOutput(); UpdateCommand(); };
         }
         foreach (var box in new[] { rangeStart, rangeEnd, periodicStart, periodicInterval, periodicLength, periodicEnd })
             box.TextChanged += (_, _) => UpdateCommand();
@@ -104,7 +104,7 @@ public partial class EncodingWindow : Window
         };
         chooseOutput.Click += (_, _) =>
         {
-            var dialog = new SaveFileDialog { Filter = "Matroska動画|*.mkv", DefaultExt = ".mkv",
+            var dialog = new SaveFileDialog { Filter = "Matroska動画|*.mkv", DefaultExt = ".mkv", OverwritePrompt = false,
                 FileName = Path.GetFileName(output.Text),
                 InitialDirectory = File.Exists(input.Text) ? Path.GetDirectoryName(Path.GetFullPath(input.Text)) : null };
             if (dialog.ShowDialog(this) == true)
@@ -303,7 +303,9 @@ public partial class EncodingWindow : Window
             return;
         var suggested = EncodingOutputName.Suggest(input.Text, selected.Encoder,
             (EncodingRateControl)rateControl.SelectedIndex, bitrate.Text, quality.Text,
-            useAsReference.IsChecked == true);
+            useAsReference.IsChecked == true,
+            cutRange.IsChecked == true ? EncodingCutMode.Range :
+            cutPeriodic.IsChecked == true ? EncodingCutMode.Periodic : EncodingCutMode.Whole);
         settingSuggestedOutput = true;
         try { output.Text = suggested; }
         finally { settingSuggestedOutput = false; }
@@ -385,6 +387,14 @@ public partial class EncodingWindow : Window
         if (operation is not null) return;
         if (!TryCreateRequest(out var request, out var error) || request is null)
         { status.Text = error; if (automatic) Application.Current.Shutdown(1); return; }
+        if (File.Exists(request.EncodedOutput) && !automatic)
+        {
+            if (MessageBox.Show(this, $"次の動画ファイルを上書きしますか？\n{request.EncodedOutput}",
+                "上書き保存の確認", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+            { status.Text = "上書き保存を取り消しました。"; return; }
+            request = request with { OverwriteExisting = true };
+        }
         operation = new CancellationTokenSource();
         start.IsEnabled = false; cancel.IsEnabled = true;
         SetInputsEnabled(false);

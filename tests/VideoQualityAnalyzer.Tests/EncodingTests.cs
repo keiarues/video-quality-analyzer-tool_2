@@ -38,6 +38,17 @@ public sealed class EncodingTests
     }
 
     [TestMethod]
+    public void CutModeIsAddedToSuggestedName()
+    {
+        var range = EncodingOutputName.Suggest("source.ts", "ffv1", EncodingRateControl.Vbr,
+            "4000", "23", false, EncodingCutMode.Range);
+        var periodic = EncodingOutputName.Suggest("source.ts", "libx264", EncodingRateControl.Vbr,
+            "4000", "23", true, EncodingCutMode.Periodic);
+        StringAssert.EndsWith(range, "source_FFV1_開始終了_可逆.mkv");
+        StringAssert.EndsWith(periodic, "source_REF_H264_一定間隔_4000kbps.mkv");
+    }
+
+    [TestMethod]
     public void DeinterlaceCadenceAndOutputFpsAreIndependent()
     {
         var args = EncodingService.BuildCommand(Request(cadence: EncodingCadence.Field, fps: "30000/1001"));
@@ -229,6 +240,47 @@ public sealed class EncodingTests
             var result = await service.EncodeAsync(request, null, CancellationToken.None);
             Assert.AreEqual(1, result.OutputInfo.AudioStreamCount);
             Assert.IsGreaterThan(0, result.FrameCount);
+        }
+        finally
+        {
+            if (File.Exists(input)) File.Delete(input);
+            if (File.Exists(output)) File.Delete(output);
+        }
+    }
+
+    [TestMethod]
+    public async Task ExistingOutputRequiresPermissionAndIsReplacedAfterValidation()
+    {
+        var workspace = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        var ffmpeg = Path.Combine(workspace, "tools/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe");
+        var input = Path.Combine(Path.GetTempPath(), "overwrite-" + Guid.NewGuid().ToString("N") + ".ts");
+        var output = Path.ChangeExtension(input, ".mkv");
+        try
+        {
+            var start = new ProcessStartInfo(ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+            foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                "-i", "testsrc2=size=64x64:rate=10", "-t", "1", "-c:v", "mpeg2video",
+                "-f", "mpegts", "-y", input }) start.ArgumentList.Add(arg);
+            using var process = Process.Start(start)!;
+            var errors = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            Assert.AreEqual(0, process.ExitCode, await errors);
+            await File.WriteAllTextAsync(output, "元のファイル");
+            var service = new EncodingService(ffmpeg);
+            var video = await service.ProbeAsync(input, CancellationToken.None);
+            var request = new EncodingRequest(input, output, "ffv1", EncodingDeinterlace.None,
+                EncodingParity.Auto, null, VideoStreamIndex: video.StreamIndex);
+            await Assert.ThrowsExactlyAsync<IOException>(() => service.EncodeAsync(request, null, CancellationToken.None));
+            Assert.AreEqual("元のファイル", await File.ReadAllTextAsync(output));
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => service.EncodeAsync(request with
+            {
+                CutMode = EncodingCutMode.Range, StartSeconds = 10, EndSeconds = 11,
+                OverwriteExisting = true
+            }, null, CancellationToken.None));
+            Assert.AreEqual("元のファイル", await File.ReadAllTextAsync(output));
+            var result = await service.EncodeAsync(request with { OverwriteExisting = true }, null, CancellationToken.None);
+            Assert.IsGreaterThan(0, result.FrameCount);
+            Assert.AreNotEqual("元のファイル", await File.ReadAllTextAsync(output));
         }
         finally
         {
