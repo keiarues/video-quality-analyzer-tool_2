@@ -249,7 +249,7 @@ public sealed class EncodingTests
     }
 
     [TestMethod]
-    public async Task ExistingOutputRequiresPermissionAndIsReplacedAfterValidation()
+    public async Task ExistingOutputRequiresPermissionAndCanBeOverwrittenDirectly()
     {
         var workspace = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
         var ffmpeg = Path.Combine(workspace, "tools/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe");
@@ -272,12 +272,14 @@ public sealed class EncodingTests
                 EncodingParity.Auto, null, VideoStreamIndex: video.StreamIndex);
             await Assert.ThrowsExactlyAsync<IOException>(() => service.EncodeAsync(request, null, CancellationToken.None));
             Assert.AreEqual("元のファイル", await File.ReadAllTextAsync(output));
+            CollectionAssert.Contains(EncodingService.BuildCommand(request).ToArray(), "-n");
+            CollectionAssert.Contains(EncodingService.BuildCommand(request with { OverwriteExisting = true }).ToArray(), "-y");
             await Assert.ThrowsExactlyAsync<InvalidDataException>(() => service.EncodeAsync(request with
             {
                 CutMode = EncodingCutMode.Range, StartSeconds = 10, EndSeconds = 11,
                 OverwriteExisting = true
             }, null, CancellationToken.None));
-            Assert.AreEqual("元のファイル", await File.ReadAllTextAsync(output));
+            Assert.HasCount(0, Directory.GetFiles(Path.GetDirectoryName(output)!, Path.GetFileName(output) + ".backup-*"));
             var result = await service.EncodeAsync(request with { OverwriteExisting = true }, null, CancellationToken.None);
             Assert.IsGreaterThan(0, result.FrameCount);
             Assert.AreNotEqual("元のファイル", await File.ReadAllTextAsync(output));

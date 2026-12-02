@@ -135,17 +135,8 @@ public sealed class EncodingService(string ffmpegPath)
             ?? throw new ArgumentException("選択した映像ストリームが見つかりません。");
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-        string? backupPath = null;
-        var backupMoved = false;
         try
         {
-            if (File.Exists(outputPath))
-            {
-                if (!request.OverwriteExisting) throw new IOException("出力先に同名ファイルがあります。");
-                backupPath = outputPath + ".backup-" + Guid.NewGuid().ToString("N");
-                File.Move(outputPath, backupPath);
-                backupMoved = true;
-            }
             progress?.Report("エンコード中");
             await RunEncodeAsync(arguments, progress, token);
             var encoded = await ProbeAsync(outputPath, token);
@@ -156,13 +147,11 @@ public sealed class EncodingService(string ffmpegPath)
             progress?.Report("出力動画のフレームを検査中");
             var frameCount = await CountFramesAsync(outputPath, token);
             if (frameCount == 0) throw new InvalidDataException("出力動画にフレームがありません。");
-            if (backupPath is not null) File.Delete(backupPath);
             return new EncodingResult(outputPath, encoded, frameCount);
         }
         catch
         {
-            if ((backupPath is null || backupMoved) && File.Exists(outputPath)) File.Delete(outputPath);
-            if (backupMoved && backupPath is not null && File.Exists(backupPath)) File.Move(backupPath, outputPath);
+            if (!request.OverwriteExisting && File.Exists(outputPath)) File.Delete(outputPath);
             throw;
         }
     }
@@ -200,7 +189,8 @@ public sealed class EncodingService(string ffmpegPath)
                 "=mode=" + (request.Cadence == EncodingCadence.Frame ? "send_frame" : "send_field") +
                 ":parity=" + request.Parity.ToString().ToLowerInvariant() + ":deint=all");
         if (request.FrameRate is not null) filterParts.Add("fps=" + request.FrameRate);
-        var encoded = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1" };
+        var encoded = new List<string> { "-hide_banner", "-nostdin",
+            request.OverwriteExisting ? "-y" : "-n", "-v", "error", "-progress", "pipe:1" };
         encoded.AddRange(["-i", Path.GetFullPath(request.Input)]);
         if (request.CutMode != EncodingCutMode.Whole)
         {

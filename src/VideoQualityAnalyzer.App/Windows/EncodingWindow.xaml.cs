@@ -389,7 +389,7 @@ public partial class EncodingWindow : Window
         { status.Text = error; if (automatic) Application.Current.Shutdown(1); return; }
         if (File.Exists(request.EncodedOutput) && !automatic)
         {
-            if (MessageBox.Show(this, $"次の動画ファイルを上書きしますか？\n{request.EncodedOutput}",
+            if (MessageBox.Show(this, $"次の動画ファイルを上書きしますか？\n{request.EncodedOutput}\n上書き開始後は元のファイルを復元できません。",
                 "上書き保存の確認", MessageBoxButton.YesNo, MessageBoxImage.Warning,
                 MessageBoxResult.No) != MessageBoxResult.Yes)
             { status.Text = "上書き保存を取り消しました。"; return; }
@@ -408,9 +408,12 @@ public partial class EncodingWindow : Window
                 await referenceCallback(result.Output)) closeRequested = true;
         }
         catch (OperationCanceledException)
-        { status.Text = "エンコードを中断しました。未完成の出力を削除しました。"; exitCode = 1; }
+        { status.Text = request.OverwriteExisting
+            ? "エンコードを中断しました。上書き先に未完成のファイルが残る場合があります。"
+            : "エンコードを中断しました。未完成の出力を削除しました。"; exitCode = 1; }
         catch (Exception exception)
-        { status.Text = "エンコードに失敗しました: " + exception.Message; exitCode = 1; }
+        { status.Text = "エンコードに失敗しました: " + exception.Message +
+            (request.OverwriteExisting ? "\n上書き先に未完成のファイルが残る場合があります。" : ""); exitCode = 1; }
         finally
         {
             operation.Dispose(); operation = null;
