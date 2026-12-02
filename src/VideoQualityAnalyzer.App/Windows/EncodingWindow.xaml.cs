@@ -49,7 +49,7 @@ public partial class EncodingWindow : Window
 
     public EncodingWindow() : this(false, null, false, null) { }
 
-    internal EncodingWindow(string initialInput, Func<string, Task<bool>> onReferenceEncoded)
+    internal EncodingWindow(string? initialInput, Func<string, Task<bool>> onReferenceEncoded)
         : this(false, initialInput, false, null) => referenceCallback = onReferenceEncoded;
 
     internal EncodingWindow(bool automatic, string? initialInput, bool fieldMode, string? initialEncoder,

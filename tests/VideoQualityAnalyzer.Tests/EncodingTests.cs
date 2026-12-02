@@ -79,9 +79,10 @@ public sealed class EncodingTests
     {
         var request = Request() with { CutMode = EncodingCutMode.Range, StartSeconds = 30, EndSeconds = 45 };
         var args = EncodingService.BuildCommand(request).ToArray();
-        Assert.AreEqual("30", args[Array.IndexOf(args, "-ss") + 1]);
-        Assert.AreEqual("15", args[Array.IndexOf(args, "-t") + 1]);
-        Assert.AreEqual("copy", args[Array.IndexOf(args, "-c:a") + 1]);
+        var graph = args[Array.IndexOf(args, "-filter_complex") + 1];
+        StringAssert.Contains(graph, "trim=start=30:end=45");
+        StringAssert.Contains(graph, "concat=n=1:v=1:a=0");
+        Assert.AreEqual("aac", args[Array.IndexOf(args, "-c:a") + 1]);
     }
 
     [TestMethod]
@@ -191,6 +192,40 @@ public sealed class EncodingTests
                 EncodingParity.Auto, null, VideoStreamIndex: video.StreamIndex,
                 CutMode: EncodingCutMode.Periodic, StartSeconds: 0, EndSeconds: 1,
                 IntervalSeconds: 0.4, ClipSeconds: 0.2, AudioStreamIndices: video.AudioStreamIndices);
+            var result = await service.EncodeAsync(request, null, CancellationToken.None);
+            Assert.AreEqual(1, result.OutputInfo.AudioStreamCount);
+            Assert.IsGreaterThan(0, result.FrameCount);
+        }
+        finally
+        {
+            if (File.Exists(input)) File.Delete(input);
+            if (File.Exists(output)) File.Delete(output);
+        }
+    }
+
+    [TestMethod]
+    public async Task RangeCutEncodesTsVideoAndAudio()
+    {
+        var workspace = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        var ffmpeg = Path.Combine(workspace, "tools/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe");
+        var input = Path.Combine(Path.GetTempPath(), "range-" + Guid.NewGuid().ToString("N") + ".ts");
+        var output = Path.ChangeExtension(input, ".output.mkv");
+        try
+        {
+            var start = new ProcessStartInfo(ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+            foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=10",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-map", "0:v", "-map", "1:a",
+                "-t", "3", "-c:v", "mpeg2video", "-c:a", "mp2", "-f", "mpegts", "-y", input }) start.ArgumentList.Add(arg);
+            using var process = Process.Start(start)!;
+            var errors = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            Assert.AreEqual(0, process.ExitCode, await errors);
+            var service = new EncodingService(ffmpeg);
+            var video = await service.ProbeAsync(input, CancellationToken.None);
+            var request = new EncodingRequest(input, output, "ffv1", EncodingDeinterlace.Yadif,
+                EncodingParity.Auto, null, VideoStreamIndex: video.StreamIndex,
+                CutMode: EncodingCutMode.Range, StartSeconds: 1, EndSeconds: 2,
+                AudioStreamIndices: video.AudioStreamIndices);
             var result = await service.EncodeAsync(request, null, CancellationToken.None);
             Assert.AreEqual(1, result.OutputInfo.AudioStreamCount);
             Assert.IsGreaterThan(0, result.FrameCount);

@@ -33,8 +33,7 @@ public partial class MainWindow
     {
         if (evaluationCancellation is not null) return;
         var entry = VideoList.SelectedItem as VideoEntry ?? ReferenceList.SelectedItem as VideoEntry;
-        if (entry is null) { SetWindowStatus("エンコードする動画を選択してください。"); return; }
-        new EncodingWindow(entry.Descriptor.Path, RegisterEncodedReferenceAsync) { Owner = this }.Show();
+        new EncodingWindow(entry?.Descriptor.Path, RegisterEncodedReferenceAsync) { Owner = this }.Show();
     }
 
     private async Task<bool> RegisterEncodedReferenceAsync(string path)

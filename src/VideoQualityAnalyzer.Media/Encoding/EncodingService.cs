@@ -188,15 +188,16 @@ public sealed class EncodingService(string ffmpegPath)
                 ":parity=" + request.Parity.ToString().ToLowerInvariant() + ":deint=all");
         if (request.FrameRate is not null) filterParts.Add("fps=" + request.FrameRate);
         var encoded = new List<string> { "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1" };
-        if (request.CutMode == EncodingCutMode.Range)
-            encoded.AddRange(["-ss", TimeText(request.StartSeconds)]);
         encoded.AddRange(["-i", Path.GetFullPath(request.Input)]);
-        if (request.CutMode == EncodingCutMode.Periodic)
+        if (request.CutMode != EncodingCutMode.Whole)
         {
             var segments = new List<(double Start, double End)>();
-            for (var start = request.StartSeconds; start + request.ClipSeconds <= request.EndSeconds + 0.000001;
-                 start += request.IntervalSeconds)
-                segments.Add((start, start + request.ClipSeconds));
+            if (request.CutMode == EncodingCutMode.Range)
+                segments.Add((request.StartSeconds, request.EndSeconds));
+            else
+                for (var start = request.StartSeconds; start + request.ClipSeconds <= request.EndSeconds + 0.000001;
+                     start += request.IntervalSeconds)
+                    segments.Add((start, start + request.ClipSeconds));
             var graph = new List<string>();
             var videoPieces = new List<string>();
             foreach (var (segment, index) in segments.Select((value, index) => (value, index)))
@@ -225,8 +226,6 @@ public sealed class EncodingService(string ffmpegPath)
         else
         {
             encoded.AddRange(["-map", "0:" + request.VideoStreamIndex, "-map", "0:a?", "-sn", "-dn"]);
-            if (request.CutMode == EncodingCutMode.Range)
-                encoded.AddRange(["-t", TimeText(request.EndSeconds - request.StartSeconds)]);
             if (filterParts.Count > 0) encoded.AddRange(["-vf", string.Join(',', filterParts)]);
         }
         encoded.AddRange(["-c:v", request.Encoder]);
@@ -266,7 +265,7 @@ public sealed class EncodingService(string ffmpegPath)
                     encoded.AddRange(["-rc", "vbr"]);
             }
         }
-        encoded.AddRange(["-c:a", request.CutMode == EncodingCutMode.Periodic ? "aac" : "copy",
+        encoded.AddRange(["-c:a", request.CutMode == EncodingCutMode.Whole ? "copy" : "aac",
             "-f", "matroska", Path.GetFullPath(request.EncodedOutput)]);
         return encoded;
     }
@@ -365,7 +364,8 @@ public sealed class EncodingService(string ffmpegPath)
 
     private static string SafeError(string error)
     {
-        var line = error.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();
-        return string.IsNullOrWhiteSpace(line) ? "詳細なし" : "終了コードを確認してください。";
+        var lines = error.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim()).Where(line => line.Length > 0).TakeLast(3).ToArray();
+        return lines.Length == 0 ? "FFmpegのエラー詳細は取得できませんでした。" : string.Join(" / ", lines);
     }
 }

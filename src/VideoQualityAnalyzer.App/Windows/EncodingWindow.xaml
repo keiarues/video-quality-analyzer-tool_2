@@ -27,8 +27,7 @@
             <Setter Property="Margin" Value="0,6,0,2" />
         </Style>
     </Window.Resources>
-    <ScrollViewer x:Name="rootScroll" VerticalScrollBarVisibility="Auto">
-    <Grid Margin="12" MinHeight="{Binding ElementName=rootScroll, Path=ViewportHeight}">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="72" MinHeight="72" />
@@ -136,5 +135,4 @@
             <TextBlock x:Name="status" TextWrapping="Wrap" />
         </StackPanel>
     </Grid>
-    </ScrollViewer>
 </Window>
