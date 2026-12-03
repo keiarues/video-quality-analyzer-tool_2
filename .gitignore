@@ -17,6 +17,7 @@
 
 # 配布用の生成物
 /artifacts/
+/HatenaBlog/
 
 # Visual Studioの個人設定・発行履歴
 *.user
