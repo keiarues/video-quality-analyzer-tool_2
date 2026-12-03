@@ -6,6 +6,11 @@
 
 ![動画一覧、2画面比較、品質グラフを表示したメイン画面](docs/img/001_app-overview.png)
 
+## ダウンロード
+以下から最新リリースをダウンロードできます  
+https://github.com/keiarues/video-quality-analyzer-tool_2/releases
+
+
 ## 初回起動
 
 1. 配布ファイルを展開し、`VideoQualityAnalyzer.exe`を起動します。
