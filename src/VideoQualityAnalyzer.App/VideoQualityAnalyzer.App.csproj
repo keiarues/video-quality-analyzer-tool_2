@@ -52,7 +52,9 @@
     </PropertyGroup>
     <Message Importance="High" Text="配布ファイルの出力先: $(PublishDir)" />
   </Target>
-  <Target Name="GeneratePublishedHelp" BeforeTargets="PrepareForPublish" DependsOnTargets="SetReleasePublishDirectory"
+  <Target Name="GenerateHelp" BeforeTargets="Build;PrepareForPublish"
+          Inputs="$(MSBuildProjectDirectory)\..\..\README.md;$(MSBuildProjectDirectory)\..\..\tools\Generate-Help.py"
+          Outputs="$(MSBuildProjectDirectory)\..\..\ヘルプ.html"
           Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="python &quot;$(MSBuildProjectDirectory)\..\..\tools\Generate-Help.py&quot; &quot;$(MSBuildProjectDirectory)\..\..\README.md&quot; &quot;$(MSBuildProjectDirectory)\..\..\ヘルプ.html&quot;" />
   </Target>
