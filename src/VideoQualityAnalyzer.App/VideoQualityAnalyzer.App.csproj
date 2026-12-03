@@ -14,7 +14,7 @@
     <!-- 配布先でもREADMEの画像とヘルプを参照できるよう、必要な文書だけを同梱する。 -->
     <None Include="..\..\README.md" Link="README.md" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\docs\リリースノート.md" Link="docs\リリースノート.md" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\docs\ヘルプ.html" Link="docs\ヘルプ.html" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\ヘルプ.html" Link="ヘルプ.html" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\docs\img\*.png" LinkBase="docs\img" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ComparisonPanel.Telemetry.cs" Link="ComparisonPanel.Telemetry.cs" />
     <Page Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ZoomControlBar.xaml" Link="ZoomControlBar.xaml" />
@@ -51,5 +51,9 @@
       <PublishUrl>$(PublishDir)</PublishUrl>
     </PropertyGroup>
     <Message Importance="High" Text="配布ファイルの出力先: $(PublishDir)" />
+  </Target>
+  <Target Name="GeneratePublishedHelp" BeforeTargets="PrepareForPublish" DependsOnTargets="SetReleasePublishDirectory"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="python &quot;$(MSBuildProjectDirectory)\..\..\tools\Generate-Help.py&quot; &quot;$(MSBuildProjectDirectory)\..\..\README.md&quot; &quot;$(MSBuildProjectDirectory)\..\..\ヘルプ.html&quot;" />
   </Target>
 </Project>

@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- README.mdから自動生成。本文はREADME.mdを編集してください。 -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VideoQualityAnalyzer ヘルプ</title>
+  <style>
+    body { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: #222; font: 16px/1.7 "Yu Gothic UI", Meiryo, sans-serif; }
+    h1, h2 { line-height: 1.35; }
+    h1 { font-size: 1.7rem; }
+    h2 { margin-top: 2rem; border-bottom: 1px solid #ccc; font-size: 1.3rem; }
+    img { display: block; max-width: 100%; height: auto; margin: 1rem 0; }
+    li { margin: .45rem 0; }
+    a { color: #0755a0; }
+    code { padding: .1rem .25rem; background: #f0f2f5; }
+  </style>
+</head>
+<body>
+<h1>VideoQualityAnalyzer</h1>
+<p>エンコードした動画を、元動画と比較して品質を確認するWindows向けツールです。VMAF・SSIM・PSNRで画質を定量的に評価し、グラフでビットレートと品質のバランスを判断できます。動画を並べて再生し、数値だけでは分かりにくい見た目の違いも確認できます。</p>
+<p><strong>公開バージョン：v1.4.0</strong></p>
+<p><a href="ヘルプ.html">ブラウザーで読むヘルプ</a> ／ <a href="docs/リリースノート.md">リリースノート</a></p>
+<p><img src="docs/img/001_app-overview.png" alt="動画一覧、2画面比較、品質グラフを表示したメイン画面"></p>
+<h2>ダウンロード</h2>
+<p>以下から最新リリースをダウンロードできます<br>
+<a href="https://github.com/keiarues/video-quality-analyzer-tool_2/releases">https://github.com/keiarues/video-quality-analyzer-tool_2/releases</a></p>
+<h2>初回起動</h2>
+<ol>
+<li>配布ファイルを展開し、<code>VideoQualityAnalyzer.exe</code>を起動します。</li>
+<li>FFmpeg・FFprobeが見つからない場合は、メニューの「オプション」→「設定」を開きます。</li>
+<li>「ffmpegを取得」でダウンロードするか、「フォルダーを選択」で<code>ffmpeg.exe</code>と<code>ffprobe.exe</code>があるフォルダーを指定します。</li>
+<li>設定を保存し、アプリを再起動します。</li>
+</ol>
+<p>FFmpeg・FFprobeが既に検出されている場合、設定操作は不要です。</p>
+<h2>基本的な使い方</h2>
+<ol>
+<li>「動画ファイルを追加」を押すか、動画ファイル・フォルダーを画面へドラッグ＆ドロップして読み込みます。</li>
+<li>元動画を選び、「▲基準動画に設定」を押します。比較したいエンコード済み動画も一覧に登録します。</li>
+<li>「評価を開始」を押し、評価する動画・指標（VMAF・SSIM・PSNR）・範囲を選んで評価を開始します。動画全編のほか、一部の区間も評価できます。</li>
+<li>評価結果をグラフや一覧で確認し、必要に応じてCSVやグラフ画像として保存します。</li>
+</ol>
+<h2>映像を見比べる</h2>
+<p>比較画面では、同じ再生位置の動画を次の3通りで確認できます。</p>
+<ul>
+<li><strong>2画面</strong>：左右に動画を並べて、画質の違いを見比べます。</li>
+<li><strong>ワイプ</strong>：境界線を動かし、同じ場所の元動画と比較動画を重ねて見比べます。</li>
+<li><strong>差分ヒートマップ</strong>：左右の映像と、差がある部分を強調した画像を並べて確認します。</li>
+</ul>
+<p><img src="docs/img/007_app-overview.png" alt="動画を左右に並べて比較する2画面表示"></p>
+<p><img src="docs/img/002_app-overview.png" alt="境界線を動かして映像を比較するワイプ表示"></p>
+<p><img src="docs/img/003_app-overview.png" alt="左右の映像と差分ヒートマップ"></p>
+<p>再生・一時停止・シーク・コマ送りで気になる場面を探せます。フレームグラフは再生位置と連動するため、品質が下がる場面をグラフから探して映像で確認できます。</p>
+<h2>グラフで品質を確認する</h2>
+<ul>
+<li><strong>フレームグラフ</strong>：動画内の品質の変化を時刻ごとに表示します。グラフ上の位置を選ぶと、その場面へ移動できます。</li>
+<li><strong>ファイルグラフ</strong>：評価した複数の動画について、平均ビットレートと平均品質の関係を表示します。画質とビットレートのバランスを比べる際に使えます。</li>
+</ul>
+<p><img src="docs/img/004_app-overview.png" alt="映像の場面と連動するフレームグラフ"></p>
+<p><img src="docs/img/005_app-overview.png" alt="平均ビットレートと平均品質を比較するファイルグラフ"></p>
+<p>比較動画にグループを設定すると、ファイルグラフ上でグループごとの点をつないで表示できます。例えばH.264とH.265の動画を別グループに分け、ビットレートに対する品質の違いを比べられます。</p>
+<h2>基準動画を作る（動画のエンコード）</h2>
+<p>「動画をエンコード」は、FFmpegを使って動画を変換する機能です。比較検証するための基準動画を作成するための機能を備えています。 可逆圧縮コーデックのFFV1によるエンコードとインタレース解除、動画を時間でカットして保存できます。</p>
+<p>基準動画を作るとき、例えばH.264とH.265の画質を比べるとして、基準動画をH.264の超高ビットレートで作成してしまうと、そのH.264に残る圧縮特有の変化が評価値に影響する可能性があります。元の素材から一切画質劣化の起こらない可逆圧縮方式のコーデックを使用すれば、H.264とH.265を同じ条件で比べやすくなります。</p>
+<p><img src="docs/img/006_app-overview.png" alt="FFV1とインタレース解除を設定できる動画エンコード画面"></p>
+<p>既に圧縮された動画をFFV1へ変換しても、元の圧縮で失われた情報は戻りません。比較する動画は、インタレース解除方式やフレームレートなどの条件も揃えて作成してください。</p>
+<h2>対応環境・制限事項</h2>
+<ul>
+<li>Windows 11 / x64 / .NET 10向けです。</li>
+<li>動画の読み込みと品質評価にはFFmpeg・FFprobeが必要です。</li>
+<li>比較表示は、同じ解像度・同じフレームレートのCFR（固定フレームレート）動画を対象としています。VFR（可変フレームレート）や異なる解像度の動画の比較には対応していません。</li>
+<li>現在も開発中のため、動画の形式や利用環境によって正常に動作しない場合があります。</li>
+</ul>
+<h2>開発関連の文書（GitHub）</h2>
+<ul>
+<li><a href="https://github.com/keiarues/video-quality-analyzer-tool_2/blob/master/docs/CSharp_WPF_仕様書.md">仕様書</a></li>
+<li><a href="https://github.com/keiarues/video-quality-analyzer-tool_2/blob/master/docs/実装状況.md">実装状況</a></li>
+<li><a href="https://github.com/keiarues/video-quality-analyzer-tool_2/blob/master/docs/README.md">文書一覧</a></li>
+</ul>
+</body>
+</html>
