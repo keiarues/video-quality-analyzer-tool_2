@@ -4,6 +4,8 @@
 
 **公開バージョン：v1.4.0**
 
+[はじめて使う方へ：簡単なヘルプ](docs/ヘルプ.html) ／ [v1.4.0 リリースノート](docs/リリースノート_v1.4.0.md)
+
 ![動画一覧、2画面比較、品質グラフを表示したメイン画面](docs/img/001_app-overview.png)
 
 ## ダウンロード
@@ -77,8 +79,8 @@ FFmpeg・FFprobeが既に検出されている場合、設定操作は不要で�
 - 比較表示は、同じ解像度・同じフレームレートのCFR（固定フレームレート）動画を対象としています。VFR（可変フレームレート）や異なる解像度の動画の比較には対応していません。
 - 現在も開発中のため、動画の形式や利用環境によって正常に動作しない場合があります。
 
-## 開発関連の文書
+## 開発関連の文書（GitHub）
 
-- [仕様書](docs/CSharp_WPF_仕様書.md)
-- [実装状況](docs/実装状況.md)
-- [文書一覧](docs/README.md)
+- [仕様書](https://github.com/keiarues/video-quality-analyzer-tool_2/blob/master/docs/CSharp_WPF_仕様書.md)
+- [実装状況](https://github.com/keiarues/video-quality-analyzer-tool_2/blob/master/docs/実装状況.md)
+- [文書一覧](https://github.com/keiarues/video-quality-analyzer-tool_2/blob/master/docs/README.md)

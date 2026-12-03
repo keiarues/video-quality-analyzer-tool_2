@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VideoQualityAnalyzer 簡単なヘルプ</title>
+  <style>
+    body { max-width: 760px; margin: 2rem auto; padding: 0 1.25rem; color: #222; font: 16px/1.7 "Yu Gothic UI", Meiryo, sans-serif; }
+    h1, h2 { line-height: 1.35; }
+    h1 { font-size: 1.7rem; }
+    h2 { margin-top: 2rem; border-bottom: 1px solid #ccc; font-size: 1.25rem; }
+    li { margin: .45rem 0; }
+    a { color: #0755a0; }
+    .note { padding: .75rem 1rem; background: #f3f6fa; border-left: 4px solid #5284ba; }
+  </style>
+</head>
+<body>
+  <h1>VideoQualityAnalyzer 簡単なヘルプ</h1>
+  <p>動画を見比べ、VMAF・SSIM・PSNRで画質を評価するWindows用アプリです。</p>
+
+  <h2>最初に行うこと</h2>
+  <ol>
+    <li>配布ファイルを展開し、VideoQualityAnalyzer.exeを起動します。</li>
+    <li>FFmpeg・FFprobeが見つからない場合は「オプション」→「設定」を開き、「ffmpegを取得」または「フォルダーを選択」で設定します。</li>
+    <li>設定を保存したら、アプリを再起動します。</li>
+  </ol>
+
+  <h2>動画を比較する</h2>
+  <ol>
+    <li>「動画ファイルを追加」から動画を読み込みます。ファイルやフォルダーを画面へドラッグ＆ドロップすることもできます。</li>
+    <li>元にする動画を選び、「▲基準動画に設定」を押します。比較したい動画も一覧に追加します。</li>
+    <li>比較動画を選び、2画面・ワイプ・差分ヒートマップで見た目の違いを確認します。</li>
+    <li>「評価を開始」から動画、指標、評価範囲を選んで実行します。結果は一覧とグラフに表示され、CSVや画像として保存できます。</li>
+  </ol>
+
+  <h2>基準動画を作る</h2>
+  <p>主画面の「動画をエンコード」から、FFV1などへの変換、インタレース解除、出力fpsを設定できます。切り出し方法もこの画面で選びます。「動画全体」「開始～終了」「一定間隔で繰り返し」の3種類があります。</p>
+
+  <h2>知っておきたいこと</h2>
+  <p class="note">比較表示は、同じ解像度・同じフレームレートのCFR（固定フレームレート）動画を対象とします。評価結果はアプリを閉じると消えるため、必要な結果はCSVやグラフ画像に保存してください。</p>
+  <p>詳しい説明は<a href="../README.md">README.md</a>、今回の変更点は<a href="リリースノート_v1.4.0.md">v1.4.0 リリースノート</a>を参照してください。</p>
+</body>
+</html>

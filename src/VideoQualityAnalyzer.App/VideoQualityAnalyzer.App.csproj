@@ -11,6 +11,11 @@
     <Version>1.4.0</Version>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 配布先でもREADMEの画像とヘルプを参照できるよう、必要な文書だけを同梱する。 -->
+    <None Include="..\..\README.md" Link="README.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\リリースノート_v1.4.0.md" Link="docs\リリースノート_v1.4.0.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\ヘルプ.html" Link="docs\ヘルプ.html" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\img\*.png" LinkBase="docs\img" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ComparisonPanel.Telemetry.cs" Link="ComparisonPanel.Telemetry.cs" />
     <Page Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ZoomControlBar.xaml" Link="ZoomControlBar.xaml" />
     <Compile Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ZoomControlBar.xaml.cs" Link="ZoomControlBar.xaml.cs" />
