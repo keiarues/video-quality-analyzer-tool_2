@@ -26,9 +26,9 @@ if ($Main) {
     if ($LASTEXITCODE -ne 0) { throw '通常画面の評価区間再生試験に失敗しました。' }
 }
 if ($Real) {
-    $realReference = Join-Path $workspace 'test-data/攻殻機動隊_reference.mkv'
-    $av1 = Join-Path $workspace 'test-data/攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv'
-    $hevc = Join-Path $workspace 'test-data/攻殻機動隊_icq28.mp4'
+    $realReference = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_reference.mkv'
+    $av1 = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv'
+    $hevc = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_icq28.mp4'
     foreach ($pair in @(@($av1, $hevc), @($hevc, $av1))) {
         & $dotnet $app --test-evaluated-playback $realReference $pair[0]
         if ($LASTEXITCODE -ne 0) { throw '実動画の専用画面試験に失敗しました。' }

@@ -14,7 +14,7 @@ $names = @(
 )
 try {
     foreach ($name in $names) {
-        $path = Join-Path (Join-Path $workspace 'test-data') $name
+        $path = Join-Path (Join-Path $workspace 'test-data/自動テスト用') $name
         if (-not (Test-Path -LiteralPath $path)) { throw "動画が見つかりません: $name" }
         foreach ($frame in $Frames) {
             if ($frame -lt 0) { throw 'フレーム番号は0以上にしてください。' }

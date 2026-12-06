@@ -81,8 +81,8 @@ public partial class ComparisonPanel : UserControl, IDisposable
             throw new FileNotFoundException("FFprobeが見つかりません。");
         comparison = new FrameComparisonService(ffmpegPath, ffprobePath);
         var workspace = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
-        var paths = (videoPaths ?? (Directory.Exists(Path.Combine(workspace, "test-data"))
-            ? Directory.EnumerateFiles(Path.Combine(workspace, "test-data")) : []))
+        var paths = (videoPaths ?? (Directory.Exists(Path.Combine(workspace, "test-data", "自動テスト用"))
+            ? Directory.EnumerateFiles(Path.Combine(workspace, "test-data", "自動テスト用")) : []))
             .Where(path => Path.GetExtension(path).ToLowerInvariant() is ".mkv" or ".mp4")
             .Append(leftPath).Append(rightPath).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToArray();

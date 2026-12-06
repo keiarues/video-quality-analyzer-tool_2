@@ -2,7 +2,7 @@ param([switch]$Stats, [switch]$Compare, [switch]$Wipe)
 
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path $PSScriptRoot -Parent
-$videoDirectory = Join-Path $workspace 'test-data'
+$videoDirectory = Join-Path $workspace 'test-data/自動テスト用'
 $videos = Get-ChildItem -LiteralPath $videoDirectory -File
 
 function Select-Video([string]$pattern) {

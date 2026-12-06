@@ -26,9 +26,9 @@ $app = Join-Path $workspace 'src/VideoQualityAnalyzer.App/bin/Release/net10.0-wi
 if ($LASTEXITCODE -ne 0) { throw '生成動画の区間シーク試験に失敗しました。measurement-results/input-seek/failure.txtを参照してください。' }
 Copy-Item -LiteralPath (Join-Path $directory 'results.json') -Destination (Join-Path $directory 'generated-results.json') -Force
 if (-not $Quick) {
-    $realReference = Join-Path $workspace 'test-data/攻殻機動隊_reference.mkv'
+    $realReference = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_reference.mkv'
     $candidates = @('攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv', '攻殻機動隊_ av1 --qvbr 48 --vpp-yadif.mkv',
-        '攻殻機動隊_icq28.mp4', '攻殻機動隊_icq50.mp4') | ForEach-Object { Join-Path $workspace "test-data/$_" }
+        '攻殻機動隊_icq28.mp4', '攻殻機動隊_icq50.mp4') | ForEach-Object { Join-Path $workspace "test-data/自動テスト用/$_" }
     & $dotnet $app --test-input-seek --auto $realReference @candidates
     if ($LASTEXITCODE -ne 0) { throw '実動画の区間シーク試験に失敗しました。measurement-results/input-seek/failure.txtを参照してください。' }
     Copy-Item -LiteralPath (Join-Path $directory 'results.json') -Destination (Join-Path $directory 'real-results.json') -Force

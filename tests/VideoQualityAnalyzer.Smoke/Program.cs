@@ -98,7 +98,7 @@ if (args.Contains("--quality-test"))
     return;
 }
 
-var files = Directory.GetFiles(Path.Combine(root, "test-data"));
+var files = Directory.GetFiles(Path.Combine(root, "test-data", "自動テスト用"));
 Check(files.Length == 5, "動画は5本必要です。");
 
 var videos = new List<VideoDescriptor>();

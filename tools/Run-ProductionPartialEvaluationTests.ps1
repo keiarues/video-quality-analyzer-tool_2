@@ -27,7 +27,7 @@ $app = Join-Path $workspace 'src/VideoQualityAnalyzer.App/bin/Release/net10.0-wi
 if ($LASTEXITCODE -ne 0) { throw '実評価APIの専用画面検証に失敗しました。production-partial/failure.txtを確認してください。' }
 if ($Real) {
     foreach ($name in @('攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv', '攻殻機動隊_icq28.mp4')) {
-        & $dotnet $app --verify-main-continuous-evaluation (Join-Path $workspace 'test-data/攻殻機動隊_reference.mkv') (Join-Path $workspace "test-data/$name")
+        & $dotnet $app --verify-main-continuous-evaluation (Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_reference.mkv') (Join-Path $workspace "test-data/自動テスト用/$name")
         if ($LASTEXITCODE -ne 0) { throw '通常画面の実動画評価に失敗しました。' }
     }
     & $dotnet $app --verify-main-continuous-evaluation --expect-sequential $reference10 $candidate10
