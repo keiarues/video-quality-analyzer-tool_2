@@ -65,6 +65,34 @@
                 </StackPanel>
             </Grid>
             <Grid Margin="0,2,0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="105"/><ColumnDefinition Width="22"/><ColumnDefinition Width="105"/></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <TextBlock Text="出力解像度" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="resolutionPreset" DisplayMemberPath="Display" MinHeight="{StaticResource UiControlMinHeight}"
+                              Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                        <Setter Property="Foreground" Value="{StaticResource UiMutedBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="幅" Style="{StaticResource EncodingLabelStyle}" />
+                    <TextBox x:Name="resolutionWidth" Style="{StaticResource EncodingInputStyle}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="×" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,7" />
+                <StackPanel Grid.Column="3">
+                    <TextBlock Text="高さ" Style="{StaticResource EncodingLabelStyle}" />
+                    <TextBox x:Name="resolutionHeight" Style="{StaticResource EncodingInputStyle}" />
+                </StackPanel>
+            </Grid>
+            <Grid Margin="0,2,0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
                     <TextBlock Text="レート制御" Style="{StaticResource EncodingLabelStyle}" />

@@ -9,6 +9,7 @@
 | SettingsWindow.Verification.cs | 設定画面の無効な入力・保存拒否・自動検出・バージョン表示とダウンロード検証 | `--verify-settings-detection`、`--verify-ffmpeg-settings` |
 | CsvExportTestWindow.cs | 品質CSVの保存・読み戻し | `--test-csv-export --auto` |
 | ShortcutTestWindow.cs | キー割り当てとホイール対象領域の専用画面検証 | `--test-shortcuts --auto` |
+| ResolutionEncodingTestWindow.cs | 解像度変更なしのSAR維持と、640×360・SAR 1:1への実エンコード | `--test-encoding-resolution --auto` |
 | MainWindow/MainWindow.ShortcutVerification.cs | 主画面のプレビュー・再生UI・グラフ・両一覧のフォーカス判定 | `--verify-main-shortcuts` |
 | MainWindow/MainWindow.StartupVerification.cs | 主画面の高密度寸法、映像とグラフの最小化、一覧幅の復元 | `--verify-main-density` など |
 | GraphPlaybackTestWindow.cs | グラフ表示中の再生 | `--graph-playback-test` |

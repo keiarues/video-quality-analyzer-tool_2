@@ -1,8 +1,10 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using VideoQualityAnalyzer.Media;
 
 namespace VideoQualityAnalyzer.App;
 
@@ -44,6 +46,30 @@ public partial class EncodingWindow
         pngEncoder.Frames.Add(BitmapFrame.Create(image));
         using var stream = File.Create(path);
         pngEncoder.Save(stream);
+        resolutionPreset.IsDropDownOpen = true;
+        DarkPaletteTestWindow.SavePopup(resolutionPreset,
+            Path.Combine(folder, DisplayStyleSettings.ActivePalette + "-resolution-list.png"));
+        if (resolutionPreset.ItemContainerGenerator.ContainerFromIndex(1) is not ComboBoxItem header || header.IsEnabled)
+            throw new InvalidDataException("アスペクト比の見出しを選択できてしまいます。");
+        resolutionPreset.IsDropDownOpen = false;
+        if (videoStream.SelectedItem is EncodingInput source)
+        {
+            resolutionPreset.SelectedItem = EncodingResolutionCatalog.Choices.First(choice =>
+                choice.Width == 1920 && choice.Height == 1080);
+            if (resolutionWidth.Text != "1920" || resolutionHeight.Text != "1080" ||
+                !command.Text.Contains("scale=1920:1080,setsar=1", StringComparison.Ordinal))
+                throw new InvalidDataException("解像度プリセットがコマンドに反映されません。");
+            resolutionWidth.Text = "1280";
+            if (resolutionPreset.SelectedItem is not EncodingResolutionChoice
+                { Kind: EncodingResolutionKind.Custom } ||
+                !command.Text.Contains("scale=1280:1080,setsar=1", StringComparison.Ordinal))
+                throw new InvalidDataException("幅の編集が手入力へ切り替わりません。");
+            resolutionPreset.SelectedIndex = 0;
+            if (resolutionWidth.Text != source.Width.ToString() ||
+                resolutionHeight.Text != source.Height.ToString() ||
+                command.Text.Contains("scale=", StringComparison.Ordinal))
+                throw new InvalidDataException("変更しない設定が復元されません。");
+        }
         Console.WriteLine("動画エンコード画面の配色を確認しました: " + path);
     }
 }

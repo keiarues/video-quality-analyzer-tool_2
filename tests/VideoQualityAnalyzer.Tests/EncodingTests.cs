@@ -60,6 +60,44 @@ public sealed class EncodingTests
     }
 
     [TestMethod]
+    public void ResolutionChoicesAreGroupedAndLabeled()
+    {
+        var choices = EncodingResolutionCatalog.Choices;
+        Assert.AreEqual("変更しない", choices[0].Display);
+        Assert.AreEqual("4:3", choices[1].Display);
+        Assert.AreEqual("320×240（4:3）", choices[2].Display);
+        Assert.AreEqual("16:9", choices[8].Display);
+        Assert.AreEqual("320×180（16:9）", choices[9].Display);
+        Assert.AreEqual("手入力", choices[^1].Display);
+        Assert.IsTrue(choices[1].IsHeader && choices[8].IsHeader);
+    }
+
+    [TestMethod]
+    public void ResolutionChangeAddsScaleAndSquarePixels()
+    {
+        var unchanged = EncodingService.BuildCommand(Request()).ToArray();
+        Assert.IsFalse(string.Join(' ', unchanged).Contains("scale=", StringComparison.Ordinal));
+        var changed = EncodingService.BuildCommand(Request() with
+        { OutputWidth = 1920, OutputHeight = 1080 }).ToArray();
+        Assert.AreEqual("bwdif=mode=send_frame:parity=tff:deint=all,scale=1920:1080,setsar=1",
+            changed[Array.IndexOf(changed, "-vf") + 1]);
+        var periodic = EncodingService.BuildCommand(Request() with
+        { CutMode = EncodingCutMode.Range, StartSeconds = 0, EndSeconds = 1,
+            OutputWidth = 640, OutputHeight = 360 }).ToArray();
+        StringAssert.Contains(periodic[Array.IndexOf(periodic, "-filter_complex") + 1],
+            "scale=640:360,setsar=1");
+    }
+
+    [TestMethod]
+    public void InvalidResolutionIsRejected()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => EncodingService.BuildCommand(Request() with
+        { OutputWidth = 1920 }));
+        Assert.ThrowsExactly<ArgumentException>(() => EncodingService.BuildCommand(Request() with
+        { OutputWidth = 1919, OutputHeight = 1080 }));
+    }
+
+    [TestMethod]
     public void NoDeinterlaceKeepsIndependentFpsFilter()
     {
         var args = EncodingService.BuildCommand(Request(deinterlace: EncodingDeinterlace.None, fps: "24"));

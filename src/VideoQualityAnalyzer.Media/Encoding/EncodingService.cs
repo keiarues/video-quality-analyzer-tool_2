@@ -17,7 +17,8 @@ public sealed record EncodingInput(string Path, int Width, int Height, string Fr
     string BitDepth = "不明", string ColorRange = "不明", string ColorSpace = "不明",
     string ColorPrimaries = "不明", string ColorTransfer = "不明", bool HasAudio = false,
     long? VideoBitrateBps = null, long? FileBitrateBps = null,
-    int AudioStreamCount = 0, string AudioDetails = "なし", int[]? AudioStreamIndices = null);
+    int AudioStreamCount = 0, string AudioDetails = "なし", int[]? AudioStreamIndices = null,
+    string SampleAspectRatio = "不明");
 
 public sealed record EncodingRequest(string Input, string EncodedOutput,
     string Encoder, EncodingDeinterlace Deinterlace, EncodingParity Parity, string? FrameRate,
@@ -25,7 +26,7 @@ public sealed record EncodingRequest(string Input, string EncodedOutput,
     int BitrateKbps = 4000, int Quality = 23, int VideoStreamIndex = 0,
     EncodingCutMode CutMode = EncodingCutMode.Whole, double StartSeconds = 0, double EndSeconds = 0,
     double IntervalSeconds = 15, double ClipSeconds = 3, int[]? AudioStreamIndices = null,
-    bool OverwriteExisting = false);
+    bool OverwriteExisting = false, int? OutputWidth = null, int? OutputHeight = null);
 
 public sealed record EncodingResult(string Output, EncodingInput OutputInfo, long FrameCount);
 
@@ -72,7 +73,7 @@ public sealed class EncodingService(string ffmpegPath)
     {
         var output = await CaptureAsync(probePath,
             ["-v", "error", "-show_entries",
-                "stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,start_time,field_order,pix_fmt,bits_per_raw_sample,color_range,color_space,color_primaries,color_transfer,bit_rate,channels,sample_rate:format=duration,bit_rate",
+                "stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,start_time,field_order,pix_fmt,bits_per_raw_sample,color_range,color_space,color_primaries,color_transfer,bit_rate,channels,sample_rate,sample_aspect_ratio:format=duration,bit_rate",
                 "-of", "json", path], token);
         using var json = JsonDocument.Parse(output);
         var streams = json.RootElement.GetProperty("streams").EnumerateArray().ToArray();
@@ -98,7 +99,8 @@ public sealed class EncodingService(string ffmpegPath)
                 Read(stream, "color_range"), Read(stream, "color_space"),
                 Read(stream, "color_primaries"), Read(stream, "color_transfer"), audioStreams.Length > 0,
                 ReadBitrate(stream), fileBitrate, audioStreams.Length, audioDetails,
-                audioStreams.Select(audio => audio.GetProperty("index").GetInt32()).ToArray())).ToArray();
+                audioStreams.Select(audio => audio.GetProperty("index").GetInt32()).ToArray(),
+                Read(stream, "sample_aspect_ratio"))).ToArray();
     }
 
     private static string Read(JsonElement item, string name)
@@ -140,8 +142,11 @@ public sealed class EncodingService(string ffmpegPath)
             progress?.Report("エンコード中");
             await RunEncodeAsync(arguments, progress, token);
             var encoded = await ProbeAsync(outputPath, token);
-            if (inputInfo.Width != encoded.Width || inputInfo.Height != encoded.Height)
-                throw new InvalidDataException("生成した動画の解像度が入力と一致しません。");
+            if ((request.OutputWidth ?? inputInfo.Width) != encoded.Width ||
+                (request.OutputHeight ?? inputInfo.Height) != encoded.Height)
+                throw new InvalidDataException("生成した動画の解像度が指定値と一致しません。");
+            if (request.OutputWidth is not null && encoded.SampleAspectRatio != "1:1")
+                throw new InvalidDataException("生成した動画のSARが1:1ではありません。");
             if (inputInfo.AudioStreamCount != encoded.AudioStreamCount)
                 throw new InvalidDataException("生成した動画の音声ストリーム数が入力と一致しません。");
             progress?.Report("出力動画のフレームを検査中");
@@ -165,6 +170,11 @@ public sealed class EncodingService(string ffmpegPath)
         if (request.FrameRate is not null && !IsValidRate(request.FrameRate))
             throw new ArgumentException("出力fpsが正しくありません。");
         if (request.VideoStreamIndex < 0) throw new ArgumentException("映像ストリーム番号が正しくありません。");
+        if ((request.OutputWidth is null) != (request.OutputHeight is null) ||
+            request.OutputWidth is < 2 or > 16384 || request.OutputHeight is < 2 or > 16384 ||
+            (request.OutputWidth is int width && width % 2 != 0) ||
+            (request.OutputHeight is int height && height % 2 != 0))
+            throw new ArgumentException("出力解像度の幅と高さは2～16384の偶数で指定してください。");
         if (request.CutMode != EncodingCutMode.Whole &&
             (!double.IsFinite(request.StartSeconds) || !double.IsFinite(request.EndSeconds) ||
              request.StartSeconds < 0 || request.EndSeconds <= request.StartSeconds))
@@ -189,6 +199,8 @@ public sealed class EncodingService(string ffmpegPath)
                 "=mode=" + (request.Cadence == EncodingCadence.Frame ? "send_frame" : "send_field") +
                 ":parity=" + request.Parity.ToString().ToLowerInvariant() + ":deint=all");
         if (request.FrameRate is not null) filterParts.Add("fps=" + request.FrameRate);
+        if (request.OutputWidth is int outputWidth && request.OutputHeight is int outputHeight)
+            filterParts.Add($"scale={outputWidth}:{outputHeight},setsar=1");
         var encoded = new List<string> { "-hide_banner", "-nostdin",
             request.OverwriteExisting ? "-y" : "-n", "-v", "error", "-progress", "pipe:1" };
         encoded.AddRange(["-i", Path.GetFullPath(request.Input)]);

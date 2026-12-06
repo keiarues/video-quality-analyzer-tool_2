@@ -31,6 +31,7 @@ public partial class EncodingWindow : Window
     private bool closeRequested;
     private Func<string, Task<bool>>? referenceCallback;
     private bool updatingRateControls;
+    private bool updatingResolution;
     private int previousRateControlIndex = 1;
     private string previousBitrate = "4000";
     private string previousQuality = "23";
@@ -87,6 +88,16 @@ public partial class EncodingWindow : Window
         fps.DisplayMemberPath = nameof(EncodingFpsChoice.Display);
         fps.ItemsSource = FpsChoices;
         fps.SelectedIndex = 0;
+        resolutionPreset.ItemsSource = EncodingResolutionCatalog.Choices;
+        resolutionPreset.SelectedIndex = 0;
+        resolutionPreset.SelectionChanged += (_, _) => { UpdateResolutionControls(); UpdateCommand(); };
+        foreach (var box in new[] { resolutionWidth, resolutionHeight })
+            box.TextChanged += (_, _) =>
+            {
+                if (updatingResolution) return;
+                resolutionPreset.SelectedItem = EncodingResolutionCatalog.Choices.Last();
+                UpdateCommand();
+            };
         foreach (var option in new[] { cutWhole, cutRange, cutPeriodic })
         {
             option.Checked += (_, _) => { UpdateTimeControls(); UpdateSuggestedOutput(); UpdateCommand(); };
@@ -115,7 +126,7 @@ public partial class EncodingWindow : Window
                 output.Text = dialog.FileName;
             }
         };
-        videoStream.SelectionChanged += (_, _) => { ShowInputInfo(); UpdateCommand(); };
+        videoStream.SelectionChanged += (_, _) => { ShowInputInfo(); UpdateResolutionControls(); UpdateCommand(); };
         deinterlace.SelectionChanged += (_, _) =>
         { cadence.IsEnabled = parity.IsEnabled = deinterlace.SelectedIndex != 0; UpdateFpsDescription(); UpdateCommand(); };
         cadence.SelectionChanged += (_, _) => { UpdateFpsDescription(); UpdateCommand(); };
@@ -126,7 +137,7 @@ public partial class EncodingWindow : Window
         bitrate.TextChanged += (_, _) => { UpdateSuggestedOutput(); UpdateCommand(); };
         quality.TextChanged += (_, _) => { UpdateSuggestedOutput(); UpdateCommand(); };
         input.TextChanged += (_, _) =>
-        { inspectVersion++; inspectedPath = null; ShowInputInfoState("未解析"); videoStream.ItemsSource = null; UpdateFpsDescription(); UpdateSuggestedOutput(); UpdateCommand(); };
+        { inspectVersion++; inspectedPath = null; ShowInputInfoState("未解析"); videoStream.ItemsSource = null; UpdateResolutionControls(); UpdateFpsDescription(); UpdateSuggestedOutput(); UpdateCommand(); };
         output.TextChanged += (_, _) =>
         {
             if (!settingSuggestedOutput) outputEditedByUser = true;
@@ -330,6 +341,24 @@ public partial class EncodingWindow : Window
         finally { settingSuggestedOutput = false; }
     }
 
+    private void UpdateResolutionControls()
+    {
+        if (resolutionPreset.SelectedItem is not EncodingResolutionChoice choice ||
+            choice.Kind == EncodingResolutionKind.Header) return;
+        if (choice.Kind == EncodingResolutionKind.Custom) return;
+        var width = choice.Kind == EncodingResolutionKind.Unchanged
+            ? (videoStream.SelectedItem as EncodingInput)?.Width : choice.Width;
+        var height = choice.Kind == EncodingResolutionKind.Unchanged
+            ? (videoStream.SelectedItem as EncodingInput)?.Height : choice.Height;
+        updatingResolution = true;
+        try
+        {
+            resolutionWidth.Text = width?.ToString(CultureInfo.InvariantCulture) ?? "";
+            resolutionHeight.Text = height?.ToString(CultureInfo.InvariantCulture) ?? "";
+        }
+        finally { updatingResolution = false; }
+    }
+
     private bool TryCreateRequest(out EncodingRequest? request, out string error)
     {
         request = null; error = "";
@@ -348,6 +377,19 @@ public partial class EncodingWindow : Window
         { error = "ビットレートは正の整数で入力してください。"; return false; }
         if (!qualityValid && selectedEncoder.Encoder != "ffv1" && rateControl.SelectedIndex == 2)
         { error = "品質値は整数で入力してください。"; return false; }
+        if (resolutionPreset.SelectedItem is not EncodingResolutionChoice selectedResolution ||
+            selectedResolution.Kind == EncodingResolutionKind.Header)
+        { error = "出力解像度を選択してください。"; return false; }
+        int? outputWidth = null, outputHeight = null;
+        if (selectedResolution.Kind == EncodingResolutionKind.Preset)
+        { outputWidth = selectedResolution.Width; outputHeight = selectedResolution.Height; }
+        else if (selectedResolution.Kind == EncodingResolutionKind.Custom)
+        {
+            if (!int.TryParse(resolutionWidth.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var width) ||
+                !int.TryParse(resolutionHeight.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var height))
+            { error = "幅と高さは整数で入力してください。"; return false; }
+            outputWidth = width; outputHeight = height;
+        }
         var cutMode = cutRange.IsChecked == true ? EncodingCutMode.Range :
             cutPeriodic.IsChecked == true ? EncodingCutMode.Periodic : EncodingCutMode.Whole;
         double startSeconds = 0, endSeconds = 0, intervalSeconds = 15, clipSeconds = 3;
@@ -374,7 +416,8 @@ public partial class EncodingWindow : Window
             (fps.SelectedItem as EncodingFpsChoice)?.Value,
             cadence.SelectedIndex == 1 ? EncodingCadence.Field : EncodingCadence.Frame,
             (EncodingRateControl)rateControl.SelectedIndex, bitrateValue, qualityValue, video.StreamIndex,
-            cutMode, startSeconds, endSeconds, intervalSeconds, clipSeconds, video.AudioStreamIndices);
+            cutMode, startSeconds, endSeconds, intervalSeconds, clipSeconds, video.AudioStreamIndices,
+            OutputWidth: outputWidth, OutputHeight: outputHeight);
         try { EncodingService.BuildCommand(request); }
         catch (Exception e) when (e is ArgumentException or PathTooLongException)
         { error = e.Message; request = null; return false; }
@@ -447,7 +490,8 @@ public partial class EncodingWindow : Window
 
     private void SetInputsEnabled(bool enabled)
     {
-        foreach (var control in new Control[] { input, output, videoStream, encoder, deinterlace,
+        foreach (var control in new Control[] { input, output, videoStream, encoder, resolutionPreset,
+                     resolutionWidth, resolutionHeight, deinterlace,
                      cadence, parity, fps, rateControl, bitrate, quality, useAsReference, chooseInput, chooseOutput,
                      cutWhole, cutRange, cutPeriodic, rangeStart, rangeEnd, periodicStart, periodicInterval,
                      periodicLength, periodicEnd })
