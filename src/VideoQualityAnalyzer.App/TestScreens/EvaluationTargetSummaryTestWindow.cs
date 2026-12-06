@@ -22,9 +22,15 @@ public sealed class EvaluationTargetSummaryTestWindow : Window
                 var shortList = new EvaluationSettingsWindow(reference, EvaluationSelection.Full,
                     comparisonVideos: videos.Take(3));
                 if (!shortList.TargetSummaryText.Split('\n').SequenceEqual(
-                    new[] { "評価対象動画" }.Concat(videos.Take(3).Select(video => video.Name))))
+                    new[] { "評価対象の動画: 全3ファイル" }.Concat(videos.Take(3).Select(video => video.Name))))
                     throw new InvalidOperationException("5本以下の表示が不正です。");
+                shortList.Show(); shortList.UpdateLayout();
+                var reservedHeight = shortList.TargetSummaryHeight;
                 shortList.Close();
+                var emptyList = new EvaluationSettingsWindow(reference, EvaluationSelection.Full);
+                if (emptyList.TargetSummaryText != "評価対象の動画: 全0ファイル\n未選択")
+                    throw new InvalidOperationException("評価対象がない場合の表示が不正です。");
+                emptyList.Close();
                 var settings = new EvaluationSettingsWindow(reference, EvaluationSelection.Full,
                     comparisonVideos: videos) { Owner = this };
                 Exception? verificationError = null;
@@ -33,14 +39,18 @@ public sealed class EvaluationTargetSummaryTestWindow : Window
                     try
                     {
                         var summary = settings.TargetSummaryText;
-                        if (!summary.Split('\n').SequenceEqual(new[] { "評価対象動画" }
-                            .Concat(videos.Take(5).Select(video => video.Name))
-                            .Append("全6ファイルを評価計算します")))
-                            throw new InvalidOperationException("先頭5本と総数の表示が不正です。");
+                        if (!summary.Split('\n').SequenceEqual(new[] { "評価対象の動画: 全6ファイル" }
+                            .Concat(videos.Take(4).Select(video => video.Name)).Append("…")))
+                            throw new InvalidOperationException("先頭4本・省略行・総数の表示が不正です。");
+                        if (Math.Abs(settings.TargetSummaryHeight - reservedHeight) > 0.5 ||
+                            settings.BottomUnusedHeight > 4)
+                            throw new InvalidOperationException($"評価対象欄の固定高さまたは画面下部の余白が不正です。対象欄={settings.TargetSummaryHeight:0.##}、短い一覧={reservedHeight:0.##}、下部余白={settings.BottomUnusedHeight:0.##}");
                         settings.VerifyStableRangeLayout();
                         settings.Width = settings.MinWidth;
                         settings.UpdateLayout();
                         settings.VerifyStableRangeLayout();
+                        if (settings.BottomUnusedHeight > 4)
+                            throw new InvalidOperationException("最小幅で画面下部に余白が残っています。");
                         settings.Width = 1060;
                         settings.UpdateLayout();
                         var directory = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory,
@@ -72,7 +82,7 @@ public sealed class EvaluationTargetSummaryTestWindow : Window
                 if (verificationError is not null) throw verificationError;
                 if (accepted != true || settings.SelectedVideos.Length != 6)
                     throw new InvalidOperationException("表示した評価対象と実行対象が一致しません。");
-                Console.WriteLine("評価対象動画表示: 先頭5本・6本目の省略・総数・実行対象が合格");
+                Console.WriteLine("評価対象動画表示: 5行固定・先頭4本と省略行・総数・下部余白・実行対象が合格");
                 Application.Current.Shutdown(0);
             }
             catch (Exception error) { Console.Error.WriteLine(error); Application.Current.Shutdown(1); }

@@ -14,18 +14,26 @@ public sealed class EvaluationSettingsWindow : Window
         Height = UiTheme.ActionButtonHeight, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
     private readonly QualityMetricSelectionControl metricCards = new();
     private readonly ScrollViewer contentScroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    private readonly TextBlock targetSummary = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly Border targetSummaryFrame = new() { Margin = new Thickness(0, 8, 0, 0),
+        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(8) };
+    private readonly TextBlock targetSummaryHeader = new();
+    private readonly TextBlock[] targetSummaryRows = Enumerable.Range(0, 5).Select(_ => new TextBlock
+        { Height = 20, TextTrimming = System.Windows.TextTrimming.CharacterEllipsis }).ToArray();
     private readonly VideoDescriptor[] selectedVideos;
     public EvaluationSelection Selection { get; private set; }
     public QualityMetric[] SelectedMetrics => metricCards.SelectedMetrics;
     public VideoDescriptor[] SelectedVideos => selectedVideos;
-    internal string TargetSummaryText => targetSummary.Text;
+    internal string TargetSummaryText => string.Join("\n", new[] { targetSummaryHeader.Text }
+        .Concat(targetSummaryRows.Select(row => row.Text).Where(text => !string.IsNullOrEmpty(text))));
+    internal double TargetSummaryHeight => targetSummaryFrame.ActualHeight;
+    internal double BottomUnusedHeight => Math.Max(0, contentScroll.ActualHeight -
+        ((FrameworkElement)contentScroll.Content).ActualHeight);
 
     public EvaluationSettingsWindow(VideoDescriptor reference, EvaluationSelection selection, IEnumerable<QualityMetric>? selectedMetrics = null,
         IEnumerable<VideoDescriptor>? comparisonVideos = null)
     {
         Style = (Style)Application.Current.FindResource(typeof(Window));
-        Title = "評価範囲の設定"; Width = 1060; Height = 860; MinWidth = 850; MinHeight = 540;
+        Title = "評価範囲の設定"; Width = 1060; Height = 842; MinWidth = 850; MinHeight = 540;
         Selection = selection;
         selectedVideos = (comparisonVideos ?? []).ToArray();
         var root = new DockPanel { Margin = new Thickness(16), Background = (System.Windows.Media.Brush)FindResource("BackgroundBrush") }; Content = root;
@@ -40,8 +48,24 @@ public sealed class EvaluationSettingsWindow : Window
         var panel = new StackPanel();
         contentScroll.Content = panel; root.Children.Add(contentScroll);
         panel.Children.Add(new TextBlock { Text = $"元動画：{reference.Name}", TextWrapping = TextWrapping.Wrap });
-        targetSummary.Text = FormatTargetSummary(selectedVideos);
-        panel.Children.Add(targetSummary);
+        var summaryContent = new StackPanel();
+        targetSummaryFrame.BorderBrush = (System.Windows.Media.Brush)FindResource("UiPanelBorderBrush");
+        targetSummaryHeader.Style = (Style)FindResource("UiSectionStyle");
+        targetSummaryHeader.Text = $"評価対象の動画: 全{selectedVideos.Length}ファイル";
+        summaryContent.Children.Add(targetSummaryHeader);
+        var displayedNames = selectedVideos.Length > targetSummaryRows.Length
+            ? selectedVideos.Take(targetSummaryRows.Length - 1).Select(video => video.Name).Append("…").ToArray()
+            : selectedVideos.Select(video => video.Name).ToArray();
+        if (displayedNames.Length == 0) displayedNames = ["未選択"];
+        for (var index = 0; index < targetSummaryRows.Length; index++)
+        {
+            targetSummaryRows[index].Text = index < displayedNames.Length ? displayedNames[index] : "";
+            targetSummaryRows[index].ToolTip = index < selectedVideos.Length && displayedNames[index] != "…"
+                ? displayedNames[index] : null;
+            summaryContent.Children.Add(targetSummaryRows[index]);
+        }
+        targetSummaryFrame.Child = summaryContent;
+        panel.Children.Add(targetSummaryFrame);
         panel.Children.Add(ranges);
         panel.Children.Add(new TextBlock { Text = "評価指標", Style = (Style)FindResource("UiSectionStyle"), Margin = new Thickness(4, 16, 4, 8) });
         metricCards.SetSelectedMetrics(selectedMetrics ?? [QualityMetric.Ssim]);
@@ -61,11 +85,6 @@ public sealed class EvaluationSettingsWindow : Window
             catch (Exception exception) { error.Text = exception.Message; }
         };
     }
-
-    private static string FormatTargetSummary(VideoDescriptor[] videos) => videos.Length == 0
-        ? "評価対象動画\n未選択"
-        : "評価対象動画\n" + string.Join("\n", videos.Take(5).Select(video => video.Name)) +
-            (videos.Length > 5 ? $"\n全{videos.Length}ファイルを評価計算します" : "");
 
     internal void ApplyForVerification(EvaluationSelection selection, QualityMetric[]? selectedMetrics = null)
     {
@@ -105,7 +124,7 @@ public sealed class EvaluationSettingsWindow : Window
                 throw new InvalidOperationException("時間範囲指定の動画時間表示が不正です。");
             if (Math.Abs(metricCards.TranslatePoint(new Point(), this).Y - initialPosition) > 0.5 || ActualHeight != initialHeight ||
                 contentScroll.ComputedVerticalScrollBarVisibility == Visibility.Visible || contentScroll.ScrollableHeight > 0.5)
-                throw new InvalidOperationException("範囲切り替えで設定欄の高さ・画面配置・スクロール状態が変わりました。");
+                throw new InvalidOperationException($"範囲切り替えで設定欄の高さ・画面配置・スクロール状態が変わりました。位置差={metricCards.TranslatePoint(new Point(), this).Y - initialPosition:0.##}、スクロール量={contentScroll.ScrollableHeight:0.##}");
             if (selection.Mode is { } mode)
             {
                 var pairs = ranges.modeInputs[mode].Children.OfType<StackPanel>().ToArray();
