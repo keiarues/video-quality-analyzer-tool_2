@@ -11,17 +11,22 @@
         <Style x:Key="EncodingInputStyle" TargetType="TextBox">
             <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
             <Setter Property="Padding" Value="{StaticResource UiInputPadding}" />
-            <Setter Property="BorderBrush" Value="{StaticResource UiControlBorderBrush}" />
-        </Style>
-        <Style x:Key="EncodingComboStyle" TargetType="ComboBox">
-            <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
-            <Setter Property="Padding" Value="{StaticResource UiInputPadding}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Background" Value="{StaticResource UiControlBackgroundBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource UiControlBorderBrush}" />
         </Style>
         <Style x:Key="EncodingButtonStyle" TargetType="Button">
             <Setter Property="MinHeight" Value="{StaticResource UiControlMinHeight}" />
             <Setter Property="Padding" Value="{StaticResource UiButtonPadding}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Background" Value="{StaticResource UiControlBackgroundBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource UiControlBorderBrush}" />
+        </Style>
+        <Style x:Key="EncodingRadioStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        </Style>
+        <Style x:Key="EncodingCheckStyle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         </Style>
         <Style x:Key="EncodingLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource UiSectionStyle}">
             <Setter Property="Margin" Value="0,6,0,2" />
@@ -52,18 +57,18 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
                     <TextBlock Text="映像ストリーム" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="videoStream" Style="{StaticResource EncodingComboStyle}" />
+                    <ComboBox x:Name="videoStream" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="コーデック" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="encoder" Style="{StaticResource EncodingComboStyle}" />
+                    <ComboBox x:Name="encoder" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                 </StackPanel>
             </Grid>
             <Grid Margin="0,2,0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
                     <TextBlock Text="レート制御" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="rateControl" Style="{StaticResource EncodingComboStyle}" />
+                    <ComboBox x:Name="rateControl" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="0,0,8,0">
                     <TextBlock Text="ビットレート（kbps）" Style="{StaticResource EncodingLabelStyle}" />
@@ -79,33 +84,33 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="100"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
                     <TextBlock Text="インタレース解除" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="deinterlace" Style="{StaticResource EncodingComboStyle}" />
+                    <ComboBox x:Name="deinterlace" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="0,0,8,0">
                     <TextBlock Text="コマ数" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="cadence" Style="{StaticResource EncodingComboStyle}" />
+                    <ComboBox x:Name="cadence" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Margin="0,0,8,0">
                     <TextBlock Text="フィールド順" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="parity" Style="{StaticResource EncodingComboStyle}" />
+                    <ComboBox x:Name="parity" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                 </StackPanel>
                 <StackPanel Grid.Column="3">
                     <TextBlock Text="出力fps" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="fps" Style="{StaticResource EncodingComboStyle}" />
+                    <ComboBox x:Name="fps" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                 </StackPanel>
             </Grid>
             <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <TextBlock Text="切り出し方法" Style="{StaticResource EncodingLabelStyle}" />
-            <RadioButton x:Name="cutWhole" Content="動画全体" GroupName="EncodingCut" IsChecked="True" Margin="0,5,0,5" />
+            <RadioButton x:Name="cutWhole" Content="動画全体" GroupName="EncodingCut" IsChecked="True" Margin="0,5,0,5" Style="{StaticResource EncodingRadioStyle}" />
             <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
-                <RadioButton x:Name="cutRange" Content="開始～終了" GroupName="EncodingCut" Width="170" VerticalAlignment="Center" />
+                <RadioButton x:Name="cutRange" Content="開始～終了" GroupName="EncodingCut" Width="170" VerticalAlignment="Center" Style="{StaticResource EncodingRadioStyle}" />
                 <TextBlock Text="開始時刻" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBox x:Name="rangeStart" Text="00:00:00" Width="110" Style="{StaticResource EncodingInputStyle}" />
                 <TextBlock Text="終了時刻" VerticalAlignment="Center" Margin="18,0,6,0" />
                 <TextBox x:Name="rangeEnd" Width="110" Style="{StaticResource EncodingInputStyle}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
-                <RadioButton x:Name="cutPeriodic" Content="一定間隔で繰り返し" GroupName="EncodingCut" Width="170" VerticalAlignment="Center" />
+                <RadioButton x:Name="cutPeriodic" Content="一定間隔で繰り返し" GroupName="EncodingCut" Width="170" VerticalAlignment="Center" Style="{StaticResource EncodingRadioStyle}" />
                 <TextBlock Text="開始時刻" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBox x:Name="periodicStart" Text="00:00:00" Width="105" Style="{StaticResource EncodingInputStyle}" />
                 <TextBlock Text="間隔（秒）" VerticalAlignment="Center" Margin="12,0,6,0" />
@@ -121,7 +126,7 @@
                 <Button x:Name="chooseOutput" DockPanel.Dock="Right" Content="ファイルの保存先" Margin="8,0,0,0" Style="{StaticResource EncodingButtonStyle}" />
                 <TextBox x:Name="output" Style="{StaticResource EncodingInputStyle}" />
             </DockPanel>
-            <CheckBox x:Name="useAsReference" Content="エンコードしたファイルを基準動画にする" Margin="0,4,0,0" />
+            <CheckBox x:Name="useAsReference" Content="エンコードしたファイルを基準動画にする" Margin="0,4,0,0" Style="{StaticResource EncodingCheckStyle}" />
             <TextBlock Text="FFmpegコマンド（選択してコピー可能）" Style="{StaticResource EncodingLabelStyle}" />
         </StackPanel>
         <TextBox Grid.Row="3" x:Name="command" IsReadOnly="True" Background="{StaticResource UiReadOnlyBackgroundBrush}"

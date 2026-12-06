@@ -20,6 +20,7 @@ public partial class EncodingWindow : Window
     private readonly bool cbrMode;
     private readonly bool qualityMode;
     private readonly bool referenceMode;
+    private readonly bool verifyTheme;
     private readonly string? initialEncoder;
     private readonly EncodingService? service;
     private CancellationTokenSource? operation;
@@ -54,7 +55,7 @@ public partial class EncodingWindow : Window
 
     internal EncodingWindow(bool automatic, string? initialInput, bool fieldMode, string? initialEncoder,
         bool yadifMode = false, bool noDeinterlaceMode = false, bool cbrMode = false, bool qualityMode = false,
-        bool referenceMode = false, bool bwdifMode = false)
+        bool referenceMode = false, bool bwdifMode = false, bool verifyTheme = false)
     {
         this.automatic = automatic;
         this.fieldMode = fieldMode;
@@ -64,6 +65,7 @@ public partial class EncodingWindow : Window
         this.cbrMode = cbrMode;
         this.qualityMode = qualityMode;
         this.referenceMode = referenceMode;
+        this.verifyTheme = verifyTheme;
         this.initialEncoder = initialEncoder;
         InitializeComponent();
         if (DesignerProperties.GetIsInDesignMode(this)) return;
@@ -152,6 +154,12 @@ public partial class EncodingWindow : Window
         Loaded += async (_, _) =>
         {
             await InitializeAsync();
+            if (verifyTheme)
+            {
+                try { await VerifyThemeAsync(); Application.Current.Shutdown(0); }
+                catch (Exception error) { Console.Error.WriteLine(error.Message); Application.Current.Shutdown(1); }
+                return;
+            }
             if (automatic) encodeAction.RaiseEvent(
                 new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         };
