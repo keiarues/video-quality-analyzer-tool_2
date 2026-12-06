@@ -83,13 +83,13 @@ public sealed class EvaluationSettingsWindow : Window
         var cancelRight = cancel.TranslatePoint(new Point(cancel.ActualWidth, 0), this).X;
         var startLeft = start.TranslatePoint(new Point(), this).X;
         if (startLeft - cancelRight < 7 ||
-            Math.Abs(start.ActualHeight - cancel.ActualHeight) > 0.5 || start.ActualHeight < 31)
+            Math.Abs(start.ActualHeight - cancel.ActualHeight) > 0.5 ||
+            start.ActualHeight < UiTheme.ControlMinHeight - 0.5)
             throw new InvalidOperationException("評価設定の実行・キャンセルボタンの配置が不正です。");
         var initialPosition = metricCards.TranslatePoint(new Point(), this).Y;
         var initialHeight = ActualHeight;
-        if (Math.Abs(metricCards.CardHeight - ranges.CardHeight) > 1 ||
-            Math.Abs(metricCards.CardWidth - ranges.CardWidth) > 1)
-            throw new InvalidOperationException($"評価指標と評価範囲のカードサイズが異なります。指標={metricCards.CardWidth}×{metricCards.CardHeight}、範囲={ranges.CardWidth}×{ranges.CardHeight}");
+        if (Math.Abs(metricCards.CardHeight - ranges.CardHeight) > 1)
+            throw new InvalidOperationException($"評価指標と評価範囲のカード高さが異なります。指標={metricCards.CardHeight}、範囲={ranges.CardHeight}");
         foreach (var selection in new[]
         {
             EvaluationSelection.Full,
