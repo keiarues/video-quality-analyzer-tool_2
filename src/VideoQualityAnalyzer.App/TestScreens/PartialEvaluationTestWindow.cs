@@ -70,6 +70,9 @@ public sealed class PartialEvaluationTestWindow : Window
         {
             try
             {
+                if (period.Text != "15" || periodicLength.Text != "3" ||
+                    count.Text != "20" || uniformLength.Text != "3")
+                    throw new InvalidOperationException("周期指定・均等配置の初期値が不正です。");
                 await referenceLoading;
                 var videoPath = referencePath.Text;
                 referencePath.Text = "";

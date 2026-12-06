@@ -12,8 +12,8 @@ namespace VideoQualityAnalyzer.App;
 public sealed class PartialEvaluationSettingsControl : UserControl
 {
     internal readonly TextBox startSeconds = new() { Text = "0" }, endSeconds = new() { Text = "10" };
-    internal readonly TextBox period = new() { Text = "60" }, periodicLength = new() { Text = "10" };
-    internal readonly TextBox count = new() { Text = "6" }, uniformLength = new() { Text = "10" };
+    internal readonly TextBox period = new() { Text = "15" }, periodicLength = new() { Text = "3" };
+    internal readonly TextBox count = new() { Text = "20" }, uniformLength = new() { Text = "3" };
     internal readonly Dictionary<PartialEvaluationMode, RadioButton> modes = [];
     private readonly UniformGrid cards = new() { Columns = 4, Margin = new Thickness(0, 12, 0, 12) };
     private readonly StackPanel modeSettings = new();
@@ -62,7 +62,14 @@ public sealed class PartialEvaluationSettingsControl : UserControl
         videoDuration.Style = (Style)FindResource("UiSmallTextStyle");
         modeSettings.Children.Add(videoDuration);
         modeSettings.Children.Add(inputArea);
-        panel.Children.Add(modeSettings);
+        panel.Children.Add(new Border
+        {
+            Child = modeSettings,
+            BorderBrush = (Brush)FindResource("UiPanelBorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(8)
+        });
         AddMode(PartialEvaluationMode.TimeRange, "時間範囲指定", "気になる場面を開始・終了時刻で指定",
             [("開始（秒）", startSeconds), ("終了（秒・含まない）", endSeconds)]);
         AddMode(PartialEvaluationMode.Periodic, "周期的な区間指定", "各周期の先頭の数秒を繰り返し評価",
