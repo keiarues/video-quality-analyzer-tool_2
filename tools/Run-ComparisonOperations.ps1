@@ -2,7 +2,7 @@ param([switch]$MainApp, [ValidateSet("Release", "ThemeVerification")][string]$Ou
 
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path $PSScriptRoot -Parent
-$videoDirectory = Join-Path $workspace 'test-data/自動テスト用'
+$videoDirectory = Join-Path $workspace 'test-data/自動テスト用/500_比較再生と品質評価'
 $outputDirectory = Join-Path $workspace 'measurement-results'
 $dotnet = Join-Path $workspace 'tools/dotnet/dotnet.exe'
 $app = if ($MainApp) {

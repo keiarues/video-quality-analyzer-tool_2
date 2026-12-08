@@ -27,9 +27,9 @@ if ($LASTEXITCODE -ne 0) { throw '生成素材の連続入力試験に失敗し�
 Copy-Item -LiteralPath (Join-Path $directory 'results.json') -Destination (Join-Path $directory 'generated-results.json') -Force
 Copy-Item -LiteralPath (Join-Path $directory 'cancellation.json') -Destination (Join-Path $directory 'generated-cancellation.json') -Force
 if (-not $Quick) {
-    $reference = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_reference.mkv'
-    $av1 = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv'
-    $hevc = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_icq28.mp4'
+    $reference = Join-Path $workspace 'test-data/自動テスト用/500_比較再生と品質評価/攻殻機動隊_reference.mkv'
+    $av1 = Join-Path $workspace 'test-data/自動テスト用/500_比較再生と品質評価/攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv'
+    $hevc = Join-Path $workspace 'test-data/自動テスト用/500_比較再生と品質評価/攻殻機動隊_icq28.mp4'
     & $dotnet $app --test-continuous-input --auto $reference $av1 $hevc
     if ($LASTEXITCODE -ne 0) { throw '実動画の連続入力試験に失敗しました。measurement-results/continuous-input/failure.txtを参照してください。' }
     Copy-Item -LiteralPath (Join-Path $directory 'results.json') -Destination (Join-Path $directory 'real-results.json') -Force

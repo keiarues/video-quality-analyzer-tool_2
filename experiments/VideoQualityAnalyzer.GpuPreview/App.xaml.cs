@@ -86,7 +86,7 @@ public partial class App : Application
             return;
         }
         var path = paths.FirstOrDefault() ?? Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "../../../../../test-data/自動テスト用/攻殻機動隊_ av1 --qvbr 48 --vpp-yadif.mkv"));
+            Path.Combine(AppContext.BaseDirectory, "../../../../../test-data/自動テスト用/500_比較再生と品質評価/攻殻機動隊_ av1 --qvbr 48 --vpp-yadif.mkv"));
         var rightPaths = paths.Skip(1).ToArray();
         if (!File.Exists(path) || rightPaths.Any(candidate => !File.Exists(candidate)))
         {

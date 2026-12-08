@@ -24,13 +24,13 @@ if (-not $ContextOnly) {
 & python (Join-Path $PSScriptRoot 'Verify-InputSeekCompatibility.py') $reference $candidate --context-only --output (Join-Path $directory 'generated')
 if ($LASTEXITCODE -ne 0) { throw '生成素材の自然な文脈との照合に失敗しました。' }
 if (-not $Quick) {
-    $reference = Join-Path $workspace 'test-data/自動テスト用/攻殻機動隊_reference.mkv'
+    $reference = Join-Path $workspace 'test-data/自動テスト用/500_比較再生と品質評価/攻殻機動隊_reference.mkv'
     foreach ($entry in @(@('av1', '攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv'), @('hevc', '攻殻機動隊_icq28.mp4'))) {
         if (-not $ContextOnly) {
-            & python (Join-Path $PSScriptRoot 'Verify-InputSeekCompatibility.py') $reference (Join-Path $workspace "test-data/自動テスト用/$($entry[1])") --output (Join-Path $directory $entry[0])
+            & python (Join-Path $PSScriptRoot 'Verify-InputSeekCompatibility.py') $reference (Join-Path $workspace "test-data/自動テスト用/500_比較再生と品質評価/$($entry[1])") --output (Join-Path $directory $entry[0])
             if ($LASTEXITCODE -ne 0) { throw "$($entry[0])の互換性検証に失敗しました。" }
         }
-        & python (Join-Path $PSScriptRoot 'Verify-InputSeekCompatibility.py') $reference (Join-Path $workspace "test-data/自動テスト用/$($entry[1])") --context-only --output (Join-Path $directory $entry[0])
+        & python (Join-Path $PSScriptRoot 'Verify-InputSeekCompatibility.py') $reference (Join-Path $workspace "test-data/自動テスト用/500_比較再生と品質評価/$($entry[1])") --context-only --output (Join-Path $directory $entry[0])
         if ($LASTEXITCODE -ne 0) { throw "$($entry[0])の自然な文脈との照合に失敗しました。" }
     }
 }
