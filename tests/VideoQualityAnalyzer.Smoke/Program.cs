@@ -8,6 +8,11 @@ var root = args.Length > 0 ? Path.GetFullPath(args[0]) :
 var probePath = FfprobeService.FindExecutable() ??
     throw new FileNotFoundException("FFprobeが見つかりません。");
 var service = new FfprobeService(probePath);
+if (args.Contains("--themed-fixtures"))
+{
+    await ThemedFixtureChecks.RunAsync(root, service, probePath);
+    return;
+}
 if (args.Contains("--compatibility-baseline"))
 {
     string Option(string name) => args[Array.IndexOf(args, name) + 1];
