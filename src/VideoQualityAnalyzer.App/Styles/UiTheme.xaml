@@ -30,6 +30,47 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="UiFileWarningRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                <Setter Property="Background" Value="{StaticResource UiFileWarningRowBrush}" />
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding HasWarning}" Value="True" />
+                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource UiFileWarningRowBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource UiEmphasisBrush}" />
+                <Setter Property="BorderThickness" Value="2,0,0,0" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="UiFileWarningCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding HasWarning}" Value="True" />
+                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource UiFileWarningRowBrush}" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="UiFileResolutionCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource UiFileWarningCellStyle}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasResolutionWarning}" Value="True">
+                <Setter Property="Background" Value="{StaticResource UiFileWarningCellBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="UiFileFrameRateCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource UiFileWarningCellStyle}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasFrameRateWarning}" Value="True">
+                <Setter Property="Background" Value="{StaticResource UiFileWarningCellBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style TargetType="Window">
         <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
         <Setter Property="FontSize" Value="{StaticResource UiFontMedium}" />

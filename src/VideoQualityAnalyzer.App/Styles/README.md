@@ -11,6 +11,8 @@
 | デフォルト文字 | TextBrush | パレットに応じた標準文字 |
 | 強調・処理中や完了通知 | UiEmphasisBrush | 青 |
 | 警告・中止や測定上の注意 | UiWarningBrush | パレットに応じた警告色 |
+| ファイル一覧の不一致行 | UiFileWarningRowBrush | ライトは淡い琥珀色、ダークは暗い琥珀色 |
+| ファイル一覧の異なるfps・解像度セル | UiFileWarningCellBrush | 行より強い琥珀色 |
 | 補足 | UiMutedBrush | 控えめな標準文字 |
 | 明るい背景 | UiOnLightBrush | 暗い標準文字 |
 | 強調色上のチェック | UiOnAccentBrush | 強調色と対比する文字 |

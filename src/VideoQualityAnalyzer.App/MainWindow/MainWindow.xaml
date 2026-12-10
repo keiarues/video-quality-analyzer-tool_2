@@ -114,6 +114,7 @@
                     </StackPanel>
                     <TextBlock DockPanel.Dock="Top" Text="評価対象動画" Style="{StaticResource UiSectionStyle}" Margin="0,0,0,4" />
                     <DataGrid Name="VideoList" RowHeight="26" ColumnHeaderHeight="26" SelectionMode="Extended" SelectionUnit="FullRow"
+                              RowStyle="{StaticResource UiFileWarningRowStyle}" CellStyle="{StaticResource UiFileWarningCellStyle}"
                               PreviewMouseLeftButtonDown="VideoList_PreviewMouseLeftButtonDown" SelectionChanged="VideoList_SelectionChanged" Sorting="VideoList_Sorting"
                               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                               CanUserDeleteRows="False" CanUserReorderColumns="True" RowHeaderWidth="0"
@@ -135,8 +136,8 @@
                             <DataGridTextColumn ElementStyle="{StaticResource RightFileCellStyle}" HeaderStyle="{StaticResource RightFileHeaderStyle}" Header="VMAF" Binding="{Binding VmafAverage, StringFormat=F4}" SortMemberPath="Vmaf" Width="SizeToCells" MinWidth="65" MaxWidth="90" />
                             <DataGridTextColumn ElementStyle="{StaticResource RightFileCellStyle}" HeaderStyle="{StaticResource RightFileHeaderStyle}" Header="SSIM" Binding="{Binding SsimAverage, StringFormat=F4}" SortMemberPath="Ssim" Width="SizeToCells" MinWidth="65" MaxWidth="90" />
                             <DataGridTextColumn ElementStyle="{StaticResource RightFileCellStyle}" HeaderStyle="{StaticResource RightFileHeaderStyle}" Header="PSNR" Binding="{Binding PsnrAverage, StringFormat=F4}" SortMemberPath="Psnr" Width="SizeToCells" MinWidth="65" MaxWidth="90" />
-                            <DataGridTextColumn ElementStyle="{StaticResource CenteredFileCellStyle}" HeaderStyle="{StaticResource CenteredFileHeaderStyle}" Header="解像度" Binding="{Binding Resolution}" SortMemberPath="Resolution" Width="SizeToCells" MinWidth="80" MaxWidth="110" />
-                            <DataGridTextColumn ElementStyle="{StaticResource CenteredFileCellStyle}" HeaderStyle="{StaticResource CenteredFileHeaderStyle}" Binding="{Binding FrameRateText}" SortMemberPath="FrameRate" Width="SizeToCells" MinWidth="65" MaxWidth="115">
+                            <DataGridTextColumn CellStyle="{StaticResource UiFileResolutionCellStyle}" ElementStyle="{StaticResource CenteredFileCellStyle}" HeaderStyle="{StaticResource CenteredFileHeaderStyle}" Header="解像度" Binding="{Binding Resolution}" SortMemberPath="Resolution" Width="SizeToCells" MinWidth="80" MaxWidth="110" />
+                            <DataGridTextColumn CellStyle="{StaticResource UiFileFrameRateCellStyle}" ElementStyle="{StaticResource CenteredFileCellStyle}" HeaderStyle="{StaticResource CenteredFileHeaderStyle}" Binding="{Binding FrameRateText}" SortMemberPath="FrameRate" Width="SizeToCells" MinWidth="65" MaxWidth="115">
                                 <DataGridTextColumn.Header>
                                     <TextBlock Text="fps" ToolTip="可変表示は、公称fpsと平均fpsの差による推定です。全フレームの時刻による判定ではありません。" />
                                 </DataGridTextColumn.Header>

@@ -5,6 +5,8 @@
     <SolidColorBrush x:Key="TextBrush" Color="#202124" />
     <SolidColorBrush x:Key="UiEmphasisBrush" Color="#005A9E" />
     <SolidColorBrush x:Key="UiWarningBrush" Color="#8B5700" />
+    <SolidColorBrush x:Key="UiFileWarningRowBrush" Color="#FFE2AC" />
+    <SolidColorBrush x:Key="UiFileWarningCellBrush" Color="#F5B65D" />
     <SolidColorBrush x:Key="UiMutedBrush" Color="#595B61" />
     <SolidColorBrush x:Key="UiOnLightBrush" Color="#17202D" />
     <SolidColorBrush x:Key="UiOnAccentBrush" Color="#FFFFFF" />

@@ -1,6 +1,8 @@
+using System.ComponentModel;
+
 namespace VideoQualityAnalyzer.Core;
 
-public sealed class VideoEntry(VideoDescriptor descriptor)
+public sealed class VideoEntry(VideoDescriptor descriptor) : INotifyPropertyChanged
 {
     private static long nextOrder;
     public VideoDescriptor Descriptor { get; } = descriptor;
@@ -15,6 +17,25 @@ public sealed class VideoEntry(VideoDescriptor descriptor)
     public double? VmafAverage { get; set; }
     public double? SsimAverage { get; set; }
     public double? PsnrAverage { get; set; }
+    public bool HasFrameRateWarning { get; private set; }
+    public bool HasResolutionWarning { get; private set; }
+    public bool HasWarning => HasFrameRateWarning || HasResolutionWarning;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void UpdateComparisonWarning(VideoDescriptor? reference)
+    {
+        var comparable = reference is not null && reference.Id != Descriptor.Id;
+        var frameRateWarning = comparable && reference!.AverageFrameRate > 0 && Descriptor.AverageFrameRate > 0 &&
+            Math.Abs(reference.AverageFrameRate - Descriptor.AverageFrameRate) > 0.001;
+        var resolutionWarning = comparable && reference!.Width > 0 && reference.Height > 0 && Descriptor.Width > 0 && Descriptor.Height > 0 &&
+            (reference.Width != Descriptor.Width || reference.Height != Descriptor.Height);
+        if (HasFrameRateWarning == frameRateWarning && HasResolutionWarning == resolutionWarning) return;
+        HasFrameRateWarning = frameRateWarning;
+        HasResolutionWarning = resolutionWarning;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasFrameRateWarning)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasResolutionWarning)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasWarning)));
+    }
     public override string ToString() => Descriptor.Name;
 }
 

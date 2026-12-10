@@ -79,6 +79,7 @@ public partial class MainWindow
         {
             var selected = VideoList.SelectedItems.Cast<VideoEntry>().Where(entry => entry.Descriptor.Id != referenceId).ToArray();
             var reference = videos.FirstOrDefault(entry => entry.Descriptor.Id == referenceId);
+            foreach (var entry in videos) entry.UpdateComparisonWarning(reference?.Descriptor);
             if (ReferenceList.Items.Count != (reference is null ? 0 : 1) || ReferenceList.Items.Cast<VideoEntry>().FirstOrDefault() != reference)
                 ReferenceList.ItemsSource = reference is null ? Array.Empty<VideoEntry>() : new[] { reference };
             if (displayedReferenceId != referenceId)

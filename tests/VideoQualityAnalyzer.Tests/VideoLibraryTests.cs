@@ -43,6 +43,26 @@ public sealed class VideoLibraryTests
     }
 
     [TestMethod]
+    public void ComparisonWarningsFollowReferenceAndIgnoreUnavailableMetadata()
+    {
+        var reference = Entry("reference");
+        var candidate = new VideoEntry(reference.Descriptor with { Id = "candidate", Path = "candidate", Width = 1280, AverageFrameRate = 24 });
+        var changed = new List<string?>();
+        candidate.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        candidate.UpdateComparisonWarning(reference.Descriptor);
+        Assert.IsTrue(candidate.HasWarning);
+        Assert.IsTrue(candidate.HasResolutionWarning);
+        Assert.IsTrue(candidate.HasFrameRateWarning);
+        CollectionAssert.Contains(changed, nameof(VideoEntry.HasWarning));
+        candidate.UpdateComparisonWarning(candidate.Descriptor);
+        Assert.IsFalse(candidate.HasWarning);
+        candidate.UpdateComparisonWarning(reference.Descriptor with { Width = 1280, AverageFrameRate = 24 });
+        Assert.IsFalse(candidate.HasWarning);
+        candidate.UpdateComparisonWarning(reference.Descriptor with { Width = 0, AverageFrameRate = 0 });
+        Assert.IsFalse(candidate.HasWarning);
+    }
+
+    [TestMethod]
     public void GroupChangesOnlyComparisonVideosAndCanBeCleared()
     {
         var reference = Entry("reference");

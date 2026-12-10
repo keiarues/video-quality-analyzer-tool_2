@@ -7,6 +7,11 @@ public partial class MainWindow
 {
     private bool TryRunStartupVerification()
     {
+        if (Environment.GetCommandLineArgs().Contains("--verify-main-file-warnings"))
+        {
+            VerifyMainFileWarnings();
+            return true;
+        }
         if (Environment.GetCommandLineArgs().Contains("--verify-main-density"))
         {
             _ = VerifyMainDensityAsync();
