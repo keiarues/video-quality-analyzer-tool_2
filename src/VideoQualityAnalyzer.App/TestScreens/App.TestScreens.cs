@@ -12,6 +12,8 @@ public partial class App
 
         if (e.Args.Contains("--test-encoding-resolution"))
             createWindow = () => new ResolutionEncodingTestWindow(automatic);
+        else if (e.Args.Contains("--test-mixed-frame-rate"))
+            createWindow = () => new MixedFrameRateTestWindow(automatic, Files());
         else if (e.Args.Contains("--test-shortcuts"))
             createWindow = () => new ShortcutTestWindow(automatic);
         else if (e.Args.Contains("--test-encoding"))
