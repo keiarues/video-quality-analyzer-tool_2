@@ -1,4 +1,7 @@
-param([switch]$NoBuild)
+param(
+    [ValidateSet('100', '200', '300', '400')][string]$Theme,
+    [switch]$NoBuild
+)
 
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path $PSScriptRoot -Parent
@@ -12,6 +15,8 @@ if (-not $NoBuild) {
     & $dotnet build $project -c Release --no-restore -m:1 /nodeReuse:false
     if ($LASTEXITCODE -ne 0) { throw 'テーマ別素材検証のビルドに失敗しました。' }
 }
-& $dotnet $runner $workspace --themed-fixtures
+$arguments = @($runner, $workspace, '--themed-fixtures')
+if ($Theme) { $arguments += @('--theme', $Theme) }
+& $dotnet @arguments
 if ($LASTEXITCODE -ne 0) { throw 'テーマ別素材検証に失敗しました。' }
 Write-Output 'テーマ別素材の自動確認が完了しました。'

@@ -15,7 +15,12 @@ if (args.Contains("--vfr-fixtures"))
 }
 if (args.Contains("--themed-fixtures"))
 {
-    await ThemedFixtureChecks.RunAsync(root, service, probePath);
+    var themeIndex = Array.IndexOf(args, "--theme");
+    int? theme = themeIndex >= 0 && themeIndex + 1 < args.Length &&
+        int.TryParse(args[themeIndex + 1], out var selectedTheme) ? selectedTheme : null;
+    if (themeIndex >= 0 && theme is null)
+        throw new ArgumentException("テーマ番号は100、200、300、400のいずれかを指定してください。");
+    await ThemedFixtureChecks.RunAsync(root, service, probePath, theme);
     return;
 }
 if (args.Contains("--compatibility-baseline"))
