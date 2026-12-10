@@ -78,7 +78,7 @@ public sealed partial class QualityGraphPanel : UserControl
         foreach (var value in Enum.GetValues<QualityMetric>())
             metric.Items.Add(new TabItem
             {
-                Header = new TextBlock { Text = value.ToString().ToUpperInvariant(),
+                Header = new TextBlock { Text = QualityMetricName.Display(value),
                     Style = (Style)FindResource("UiPreviewTabHeaderStyle") },
                 HeaderTemplate = (DataTemplate)FindResource("UiPreviewTabHeaderTemplate"),
                 Tag = value,

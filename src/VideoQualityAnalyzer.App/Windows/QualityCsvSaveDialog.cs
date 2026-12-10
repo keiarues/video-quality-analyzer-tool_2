@@ -14,7 +14,7 @@ internal static class QualityCsvSaveDialog
         var graphName = frames ? "フレームグラフ" : "ファイルグラフ";
         var metrics = Enum.GetValues<QualityMetric>()
             .Where(metric => items.Any(item => results.ContainsKey((item.Video.Id, metric))))
-            .Select(metric => metric.ToString().ToUpperInvariant());
+            .Select(QualityMetricName.Display);
         var evaluationType = string.Join("-", metrics);
         var fileName = $"{savedAt.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}_" +
             $"{reference.Name}_{graphName}_{evaluationType}.csv";

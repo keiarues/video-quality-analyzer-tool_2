@@ -15,7 +15,7 @@ internal sealed partial class GraphImageSaveWindow
     {
         var graphType = target == GraphImageTarget.Frames ? "フレームグラフ" : "ファイルグラフ";
         return $"{savedAt.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}_{referenceName}_" +
-            $"{graphType}_{metric.ToString().ToUpperInvariant()}.png";
+            $"{graphType}_{QualityMetricName.Display(metric)}.png";
     }
     private SaveFileDialog CreateSaveDialog(DateTime savedAt) => new()
     {

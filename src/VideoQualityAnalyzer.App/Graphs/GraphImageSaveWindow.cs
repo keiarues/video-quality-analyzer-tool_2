@@ -22,7 +22,7 @@ internal sealed partial class GraphImageSaveWindow : Window
     private readonly Button saveButton;
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 22 };
     private readonly ComboBox target = new() { Width = 145 };
-    private readonly ComboBox metricSelection = new() { Width = 85 };
+    private readonly ComboBox metricSelection = new() { Width = 105 };
     private readonly ComboBox imageTheme = new() { Width = 100 };
     private readonly ComboBox size = new() { Width = 160 };
     private readonly TextBox dimension = new() { Width = 70, Text = "1024" };
@@ -75,7 +75,7 @@ internal sealed partial class GraphImageSaveWindow : Window
         foreach (var text in new[] { "フレームグラフ", "ファイルグラフ" }) target.Items.Add(text);
         target.SelectedIndex = 1;
         saveOptions.Children.Add(Group(Label("保存対象："), target));
-        foreach (var value in Enum.GetValues<QualityMetric>()) metricSelection.Items.Add(value.ToString().ToUpperInvariant());
+        foreach (var value in Enum.GetValues<QualityMetric>()) metricSelection.Items.Add(QualityMetricName.Display(value));
         metricSelection.SelectedIndex = 0;
         saveOptions.Children.Add(Group(Label("評価方式："), metricSelection));
         imageTheme.Items.Add("ライト"); imageTheme.Items.Add("ダーク");

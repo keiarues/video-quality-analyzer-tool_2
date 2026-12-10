@@ -47,7 +47,7 @@ public sealed class EvaluationWindow : Window
         panel.Children.Add(buttons);
         foreach (var metric in Enum.GetValues<QualityMetric>())
         {
-            var check = new CheckBox { Content = metric.ToString().ToUpperInvariant(),
+            var check = new CheckBox { Content = QualityMetricName.Display(metric),
                 IsChecked = metric == QualityMetric.Ssim, Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Center };
             UiTheme.ApplyStandardSizing(check);
             check.ToolTip = new TextBlock { MaxWidth = 380, TextWrapping = TextWrapping.Wrap, Text = QualityMetricHelp.GetText(metric) };
@@ -191,7 +191,7 @@ public sealed class EvaluationWindow : Window
         foreach (var candidate in candidates)
         foreach (var metric in Enum.GetValues<QualityMetric>())
             if (results.TryGetValue((candidate.Id, metric), out var result))
-                rows.Add(new ResultRow(candidate.Name, metric.ToString().ToUpperInvariant(), result.Average, result.Frames.Count));
+                rows.Add(new ResultRow(candidate.Name, QualityMetricName.Display(metric), result.Average, result.Frames.Count));
     }
 
     private sealed record ResultRow(string Name, string Metric, double Average, int Frames);

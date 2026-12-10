@@ -39,7 +39,7 @@ public partial class MainWindow
     private void ClearEvaluation_Click(object sender, RoutedEventArgs e)
     {
         if (evaluationCancellation is not null) return;
-        if (MessageBox.Show(this, "すべての動画・評価条件の結果（VMAF・SSIM・PSNR）をクリアしますか？",
+        if (MessageBox.Show(this, "すべての動画・評価条件の結果（VMAF・SSIM・PSNR・XPSNR・MS-SSIM）をクリアしますか？",
             "評価クリア", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
         evaluationResults.Clear();
@@ -97,7 +97,7 @@ public partial class MainWindow
                 if (qualityResults.TryGetValue(key, out var cached) && cached.IsReusableFor(selection)) continue;
                 qualityResults.Remove(key);
                 var currentProgressGeneration = ++progressGeneration;
-                SetWindowStatus($"{candidate.Name} / {metric.ToString().ToUpperInvariant()} を評価中…", evaluation: true);
+                SetWindowStatus($"{candidate.Name} / {QualityMetricName.Display(metric)} を評価中…", evaluation: true);
                 try
                 {
                     var pairRanges = ranges is not null && Math.Abs(reference.AverageFrameRate - candidate.AverageFrameRate) > 0.001
@@ -111,7 +111,7 @@ public partial class MainWindow
                         if (ReferenceEquals(evaluationCancellation, source) && !source.IsCancellationRequested && currentProgressGeneration == progressGeneration)
                         {
                             qualityGraphPanel?.SetEvaluationProgress(candidate, metric, SourcePosition(position));
-                            SetWindowStatus($"{candidate.Name} / {metric.ToString().ToUpperInvariant()}: " +
+                            SetWindowStatus($"{candidate.Name} / {QualityMetricName.Display(metric)}: " +
                                 (selection.IsPartial ? "評価対象の累計" : "") + $"{position.TotalSeconds:F1}秒を処理済み", evaluation: true);
                         }
                     });

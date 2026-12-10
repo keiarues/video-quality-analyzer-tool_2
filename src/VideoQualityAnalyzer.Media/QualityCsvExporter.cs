@@ -12,8 +12,14 @@ public static class QualityCsvExporter
         IDictionary<(string VideoId, QualityMetric Metric), QualityResult> results)
     {
         var partial = results.Values.Any(result => result.Selection.IsPartial);
-        var builder = new StringBuilder("比較動画番号,元動画名,比較動画名,グループ,幅,高さ,fps,長さ秒,ビットレートkbps,ビットレート取得元,VMAF,SSIM,PSNR");
-        if (partial) builder.Append(",VMAF評価条件,VMAF集計フレーム数,SSIM評価条件,SSIM集計フレーム数,PSNR評価条件,PSNR集計フレーム数,VMAF評価方式,SSIM評価方式,PSNR評価方式");
+        var builder = new StringBuilder("比較動画番号,元動画名,比較動画名,グループ,幅,高さ,fps,長さ秒,ビットレートkbps,ビットレート取得元");
+        foreach (var metric in Enum.GetValues<QualityMetric>()) builder.Append(',').Append(QualityMetricName.Display(metric));
+        if (partial)
+        {
+            foreach (var metric in Enum.GetValues<QualityMetric>())
+                builder.Append(',').Append(QualityMetricName.Display(metric)).Append("評価条件,").Append(QualityMetricName.Display(metric)).Append("集計フレーム数");
+            foreach (var metric in Enum.GetValues<QualityMetric>()) builder.Append(',').Append(QualityMetricName.Display(metric)).Append("評価方式");
+        }
         builder.Append("\r\n");
         var number = 0;
         foreach (var item in videos.Where(item => HasResult(item.Video, results)))
@@ -60,7 +66,7 @@ public static class QualityCsvExporter
                 foreach (var frame in result.Frames.OrderBy(frame => frame.Number))
                 {
                     var values = new List<string> { Integer(number), Escape(reference.Name), Escape(video.Name),
-                        Escape(item.Group), metric.ToString().ToUpperInvariant(), Integer(frame.Number),
+                        Escape(item.Group), QualityMetricName.Display(metric), Integer(frame.Number),
                         result.FrameRateFor(video) > 0 ? Number(frame.Number / result.FrameRateFor(video)) : "",
                         Number(frame.Value) };
                     if (partial) { values.Add(Escape(result.Selection.Description)); values.Add(Escape(result.MethodDescription)); }

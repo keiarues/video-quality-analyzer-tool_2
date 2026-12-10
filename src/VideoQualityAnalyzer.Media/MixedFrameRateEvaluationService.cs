@@ -32,20 +32,14 @@ public sealed class MixedFrameRateEvaluationService(string executable, Action<Qu
         var selection = ranges is null ? "" : "," + EvaluationFrameSelector.Sequential(ranges);
         var preparation = $"setpts=PTS-STARTPTS,fps={fpsText},trim=duration={durationText}" + selection +
             $",settb=AVTB,setpts=N/({fpsText}*TB)";
-        var metricFilter = metric switch
-        {
-            QualityMetric.Vmaf => "libvmaf=log_fmt=json:log_path=metric.json:shortest=1",
-            QualityMetric.Ssim => "ssim=stats_file=metric.log:shortest=1",
-            QualityMetric.Psnr => "psnr=stats_file=metric.log:shortest=1",
-            _ => throw new ArgumentException("評価指標が不正です。")
-        };
+        var metricFilter = QualityMetricFilter.For(metric);
         var directory = Path.Combine(Path.GetTempPath(), "VideoQualityAnalyzer", "mixed-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
             var arguments = new[] { "-hide_banner", "-loglevel", "error", "-i", Path.GetFullPath(candidate.Path),
                 "-i", Path.GetFullPath(reference.Path), "-filter_complex",
-                $"[0:v:0]{preparation}[d];[1:v:0]{preparation}[r];[d][r]{metricFilter}",
+                $"[0:v:0]{preparation}[d];[1:v:0]{preparation}[r];{QualityMetricFilter.Inputs(metric, true)}{metricFilter}",
                 "-an", "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-" };
             var clock = Stopwatch.StartNew();
             using var process = EvaluationProcess.Start(executable, arguments, directory, "FFmpegを起動できません。");
@@ -69,16 +63,14 @@ public sealed class MixedFrameRateEvaluationService(string executable, Action<Qu
             token.ThrowIfCancellationRequested();
             clock.Stop();
             var aggregation = Stopwatch.StartNew();
-            var parsed = metric == QualityMetric.Vmaf
-                ? QualityEvaluationService.ParseVmaf(await File.ReadAllTextAsync(Path.Combine(directory, "metric.json"), token))
-                : QualityEvaluationService.ParseStats(metric, await File.ReadAllTextAsync(Path.Combine(directory, "metric.log"), token));
+            var parsed = await QualityMetricFilter.ReadResultAsync(metric, directory, token);
             long[]? numbers = null;
             if (ranges is not null)
             {
                 numbers = ranges.SelectMany(range => Enumerable.Range(0, checked((int)(range.End - range.Start)))
                     .Select(offset => range.Start + offset)).ToArray();
                 if (parsed.Frames.Any(frame => frame.Number < 0 || frame.Number >= numbers.Length) ||
-                    metric != QualityMetric.Psnr && parsed.Frames.Count != numbers.Length)
+                    metric is not (QualityMetric.Psnr or QualityMetric.Xpsnr) && parsed.Frames.Count != numbers.Length)
                     throw new InvalidDataException("部分評価のフレーム数が一致しません。");
             }
             var result = parsed with

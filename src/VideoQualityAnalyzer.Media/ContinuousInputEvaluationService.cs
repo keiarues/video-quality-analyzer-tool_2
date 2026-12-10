@@ -74,9 +74,9 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
                 InputByName(candidateName); InputByName(referenceName);
                 void InputByName(string name) => arguments.AddRange(["-thread_queue_size", "2", "-f", "rawvideo", "-pixel_format", "yuv420p",
                     "-video_size", $"{reference.Width}x{reference.Height}", "-framerate", fps, "-probesize", "32", "-analyzeduration", "0", "-i", @"\\.\pipe\" + name]);
-                var filter = MetricFilter(metric);
+                var filter = QualityMetricFilter.For(metric, singleThread: true);
                 arguments.AddRange(["-filter_complex", $"[0:v:0]{candidateRaster.Parameters},settb=AVTB,setpts=N/({fps}*TB)[d];" +
-                    $"[1:v:0]{referenceRaster.Parameters},settb=AVTB,setpts=N/({fps}*TB)[r];[d][r]{filter}",
+                    $"[1:v:0]{referenceRaster.Parameters},settb=AVTB,setpts=N/({fps}*TB)[r];{QualityMetricFilter.Inputs(metric, true)}{filter}",
                     "-an", "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-"]);
                 void Report(long count) => progress?.Report(PartialEvaluationProgress.FromCompletedFrames(
                     stage, snapshot, reference.AverageFrameRate, count, numbers.LongLength));
@@ -166,9 +166,9 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
             try
             {
                 var selection = EvaluationFrameSelector.Sequential(snapshot) + $",settb=AVTB,setpts=N/({fps}*TB)";
-                var filter = MetricFilter(metric);
+                var filter = QualityMetricFilter.For(metric, singleThread: true);
                 var arguments = new[] { "-hide_banner", "-loglevel", "error", "-stats_period", "0.1", "-i", Path.GetFullPath(candidate.Path), "-i", Path.GetFullPath(reference.Path),
-                    "-filter_complex", $"[0:v:0]{selection}[d];[1:v:0]{selection}[r];[d][r]{filter}", "-an", "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-" };
+                    "-filter_complex", $"[0:v:0]{selection}[d];[1:v:0]{selection}[r];{QualityMetricFilter.Inputs(metric, true)}{filter}", "-an", "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-" };
                 void Report(long count) => progress?.Report(PartialEvaluationProgress.FromCompletedFrames(
                     "直接復号基準", snapshot, reference.AverageFrameRate, count, numbers.LongLength));
                 Report(0);
@@ -184,21 +184,12 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
         }
     }
 
-    private static string MetricFilter(QualityMetric metric) => metric switch
-    {
-        QualityMetric.Ssim => "ssim=stats_file=metric.log:shortest=1",
-        QualityMetric.Psnr => "psnr=stats_file=metric.log:shortest=1",
-        _ => "libvmaf=log_fmt=json:log_path=metric.json:n_threads=1:shortest=1"
-    };
-
     private static async Task<QualityResult> ReadResultAsync(string directory, long[] numbers, QualityMetric metric, CancellationToken token)
     {
-        var parsed = metric == QualityMetric.Vmaf
-            ? QualityEvaluationService.ParseVmaf(await File.ReadAllTextAsync(Path.Combine(directory, "metric.json"), token))
-            : QualityEvaluationService.ParseStats(metric, await File.ReadAllTextAsync(Path.Combine(directory, "metric.log"), token));
+        var parsed = await QualityMetricFilter.ReadResultAsync(metric, directory, token);
         if (parsed.Frames.Any(frame => frame.Number < 0 || frame.Number >= numbers.LongLength || !double.IsFinite(frame.Value)) ||
             parsed.Frames.Select(frame => frame.Number).Distinct().Count() != parsed.Frames.Count ||
-            metric != QualityMetric.Psnr && !parsed.Frames.Select(frame => frame.Number).SequenceEqual(Enumerable.Range(0, numbers.Length).Select(number => (long)number)))
+            metric is not (QualityMetric.Psnr or QualityMetric.Xpsnr) && !parsed.Frames.Select(frame => frame.Number).SequenceEqual(Enumerable.Range(0, numbers.Length).Select(number => (long)number)))
             throw new InvalidDataException("連続入力の評価フレーム数・番号が一致しません。");
         return parsed with { Frames = parsed.Frames.Select(frame => frame with { Number = numbers[checked((int)frame.Number)] }).ToArray() };
     }

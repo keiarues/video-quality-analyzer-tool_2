@@ -45,7 +45,7 @@ internal static class QualityGraphImageRenderer
         if (width <= margin * 2) throw new InvalidOperationException("指定の文字サイズで描画するには画像の幅が不足しています。");
         var series = (target == GraphImageTarget.Frames ? allSeries.Where(item => item.Selected) : allSeries).ToArray();
         var partial = series.Any(item => item.Result.Selection.IsPartial);
-        var title = Text((partial ? "部分評価（評価対象のみ） " : "") + metric.ToString().ToUpperInvariant() + (target == GraphImageTarget.Frames
+        var title = Text((partial ? "部分評価（評価対象のみ） " : "") + QualityMetricName.Display(metric) + (target == GraphImageTarget.Frames
             ? " フレームグラフ：時刻（秒）と品質" : " ファイルグラフ：平均ビットレート（kbps）と平均品質"), medium, width - margin * 2);
         var legendTexts = series.Select(item => Text(target == GraphImageTarget.Frames ? item.Video.Name :
             $"{item.Video.Name}  {item.Result.Average:F4} / {item.Bitrate:N0} kbps", small)).ToArray();
@@ -62,7 +62,7 @@ internal static class QualityGraphImageRenderer
             : series.Select(item => item.Result.Average);
         var (minimum, maximum) = QualityGraphScale.VerticalRange(values);
         var yLabels = Enumerable.Range(0, 6).Select(index => Text((minimum + (maximum - minimum) * index / 5).ToString("G4"), small)).ToArray();
-        var axisName = Text(metric.ToString().ToUpperInvariant(), medium);
+        var axisName = Text(QualityMetricName.Display(metric), medium);
         var qualityGuide = Text("↑ 高画質", small);
         var left = margin + axisName.Height + 8 + yLabels.Max(text => text.WidthIncludingTrailingWhitespace) + 8;
         var top = margin + title.Height + qualityGuide.Height + 12;

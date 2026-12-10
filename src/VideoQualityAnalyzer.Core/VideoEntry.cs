@@ -17,6 +17,8 @@ public sealed class VideoEntry(VideoDescriptor descriptor) : INotifyPropertyChan
     public double? VmafAverage { get; set; }
     public double? SsimAverage { get; set; }
     public double? PsnrAverage { get; set; }
+    public double? XpsnrAverage { get; set; }
+    public double? MsSsimAverage { get; set; }
     public bool HasFrameRateWarning { get; private set; }
     public bool HasResolutionWarning { get; private set; }
     public bool HasWarning => HasFrameRateWarning || HasResolutionWarning;
@@ -39,7 +41,7 @@ public sealed class VideoEntry(VideoDescriptor descriptor) : INotifyPropertyChan
     public override string ToString() => Descriptor.Name;
 }
 
-public enum VideoSortOrder { Registration, Name, Group, Resolution, FrameRate, Codec, Bitrate, Vmaf, Ssim, Psnr }
+public enum VideoSortOrder { Registration, Name, Group, Resolution, FrameRate, Codec, Bitrate, Vmaf, Ssim, Psnr, Xpsnr, MsSsim }
 
 public static class VideoLibrary
 {
@@ -61,6 +63,8 @@ public static class VideoLibrary
             VideoSortOrder.Vmaf => entry => entry.VmafAverage,
             VideoSortOrder.Ssim => entry => entry.SsimAverage,
             VideoSortOrder.Psnr => entry => entry.PsnrAverage,
+            VideoSortOrder.Xpsnr => entry => entry.XpsnrAverage,
+            VideoSortOrder.MsSsim => entry => entry.MsSsimAverage,
             _ => entry => entry.RegistrationOrder
         };
         var comparer = Comparer<IComparable?>.Create((left, right) => left is string a && right is string b

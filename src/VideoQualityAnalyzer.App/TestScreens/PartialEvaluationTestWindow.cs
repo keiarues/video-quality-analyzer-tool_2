@@ -49,7 +49,7 @@ public sealed class PartialEvaluationTestWindow : Window
         var metricPanel = new WrapPanel(); settings.Children.Add(metricPanel);
         foreach (var metric in Enum.GetValues<QualityMetric>())
         {
-            var check = new CheckBox { Content = metric.ToString().ToUpperInvariant(), IsChecked = metric == QualityMetric.Ssim,
+            var check = new CheckBox { Content = QualityMetricName.Display(metric), IsChecked = metric == QualityMetric.Ssim,
                 Margin = new Thickness(8), ToolTip = QualityMetricHelp.GetText(metric) };
             metrics.Add(metric, check); metricPanel.Children.Add(check);
         }

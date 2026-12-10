@@ -54,6 +54,8 @@ public partial class App
             createWindow = () => new InputSeekTestWindow(automatic, Files());
         else if (e.Args.Contains("--test-metric-cards"))
             createWindow = () => new QualityMetricCardsTestWindow(automatic);
+        else if (e.Args.Contains("--test-new-quality-metrics"))
+            createWindow = () => new NewQualityMetricsTestWindow(automatic, Files());
         else if (e.Args.Contains("--test-partial-evaluation"))
             createWindow = () => new PartialEvaluationTestWindow(automatic, Files());
         else if (e.Args.Contains("--test-csv-export"))

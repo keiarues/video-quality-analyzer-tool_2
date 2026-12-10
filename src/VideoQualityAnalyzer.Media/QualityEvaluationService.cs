@@ -6,7 +6,7 @@ using VideoQualityAnalyzer.Core;
 
 namespace VideoQualityAnalyzer.Media;
 
-public enum QualityMetric { Vmaf, Ssim, Psnr }
+public enum QualityMetric { Vmaf, Ssim, Psnr, Xpsnr, MsSsim }
 public enum QualityEvaluationMethod { Legacy, Full, PartialContinuous, PartialSequential }
 public sealed record QualityFrame(long Number, double Value);
 public sealed record QualityEvaluationTiming(TimeSpan FfmpegElapsed, TimeSpan AggregationElapsed, TimeSpan FfmpegCpuTime);
@@ -67,16 +67,11 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         Directory.CreateDirectory(directory);
         try
         {
-            var filter = metric switch
-            {
-                QualityMetric.Vmaf => "libvmaf=log_fmt=json:log_path=metric.json:shortest=1",
-                QualityMetric.Ssim => "ssim=stats_file=metric.log:shortest=1",
-                _ => "psnr=stats_file=metric.log:shortest=1"
-            };
+            var filter = QualityMetricFilter.For(metric);
             const string selection = "setpts=PTS-STARTPTS";
             var arguments = new[] { "-hide_banner", "-loglevel", "error", "-i", Path.GetFullPath(candidate.Path),
                 "-i", Path.GetFullPath(reference.Path), "-filter_complex",
-                $"[0:v:0]{selection}[dist];[1:v:0]{selection}[ref];[dist][ref]" + filter,
+                $"[0:v:0]{selection}[dist];[1:v:0]{selection}[ref];{QualityMetricFilter.Inputs(metric)}" + filter,
                 "-an", "-progress", "pipe:1", "-f", "null", "-" };
             var ffmpegClock = timing is null ? null : Stopwatch.StartNew();
             using var process = EvaluationProcess.Start(executable, arguments, directory, "FFmpegを起動できません。");
@@ -97,8 +92,8 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
             }
             token.ThrowIfCancellationRequested();
             if (process.ExitCode != 0)
-                throw new InvalidOperationException(metric == QualityMetric.Vmaf
-                    ? "VMAF評価に失敗しました。FFmpegのlibvmaf対応と動画を確認してください。"
+                throw new InvalidOperationException(metric is QualityMetric.Vmaf or QualityMetric.MsSsim
+                    ? "VMAF・MS-SSIM評価に失敗しました。FFmpegのlibvmaf対応と動画を確認してください。"
                     : "品質評価に失敗しました。動画とFFmpegを確認してください。");
             ffmpegClock?.Stop();
             var aggregationClock = timing is null ? null : Stopwatch.StartNew();
@@ -108,9 +103,7 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
                 if (timing is not null)
                     timing(new(ffmpegClock!.Elapsed, aggregationClock!.Elapsed, process.TotalProcessorTime));
             }
-            var result = metric == QualityMetric.Vmaf
-                ? ParseVmaf(await File.ReadAllTextAsync(Path.Combine(directory, "metric.json"), token))
-                : ParseStats(metric, await File.ReadAllTextAsync(Path.Combine(directory, "metric.log"), token));
+            var result = await QualityMetricFilter.ReadResultAsync(metric, directory, token);
             ReportTiming();
             return result with { Method = QualityEvaluationMethod.Full };
         }
@@ -126,7 +119,12 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
     public static QualityResult ParseStats(QualityMetric metric, string text)
     {
         var frames = new List<QualityFrame>();
-        var key = metric == QualityMetric.Ssim ? "All" : "psnr_avg";
+        var key = metric switch
+        {
+            QualityMetric.Ssim => "All",
+            QualityMetric.Psnr => "psnr_avg",
+            _ => throw new ArgumentException("この指標は別のログ形式を使用します。")
+        };
         foreach (var line in text.Split('\n'))
         {
             var number = Regex.Match(line, @"n:\s*(\d+)");
@@ -139,15 +137,23 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         return new QualityResult(metric, frames.Average(frame => frame.Value), frames);
     }
 
-    public static QualityResult ParseVmaf(string text)
+    public static QualityResult ParseVmaf(string text) => ParseLibvmaf(QualityMetric.Vmaf, text);
+
+    public static QualityResult ParseLibvmaf(QualityMetric metric, string text)
     {
+        var key = metric switch
+        {
+            QualityMetric.Vmaf => "vmaf",
+            QualityMetric.MsSsim => "float_ms_ssim",
+            _ => throw new ArgumentException("libvmafの指標が不正です。")
+        };
         using var json = JsonDocument.Parse(text);
         var frames = json.RootElement.GetProperty("frames").EnumerateArray().Select(frame =>
             new QualityFrame(frame.GetProperty("frameNum").GetInt64(),
-                frame.GetProperty("metrics").GetProperty("vmaf").GetDouble())).ToArray();
-        if (frames.Length == 0) throw new InvalidDataException("VMAFの評価値がありません。");
+                frame.GetProperty("metrics").GetProperty(key).GetDouble())).ToArray();
+        if (frames.Length == 0) throw new InvalidDataException("評価値がありません。");
         var average = json.RootElement.TryGetProperty("pooled_metrics", out var pooled)
-            ? pooled.GetProperty("vmaf").GetProperty("mean").GetDouble() : frames.Average(frame => frame.Value);
-        return new QualityResult(QualityMetric.Vmaf, average, frames);
+            ? pooled.GetProperty(key).GetProperty("mean").GetDouble() : frames.Average(frame => frame.Value);
+        return new QualityResult(metric, average, frames);
     }
 }

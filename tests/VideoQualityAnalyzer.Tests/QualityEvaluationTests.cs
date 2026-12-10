@@ -55,4 +55,29 @@ public sealed class QualityEvaluationTests
         Assert.AreEqual(84.5, result.Average);
         Assert.HasCount(2, result.Frames);
     }
+
+    [TestMethod]
+    public void MsSsimUsesItsOwnPooledMean()
+    {
+        var result = QualityEvaluationService.ParseLibvmaf(QualityMetric.MsSsim, """
+            {"frames":[{"frameNum":0,"metrics":{"vmaf":80,"float_ms_ssim":0.8}},
+                       {"frameNum":1,"metrics":{"vmaf":90,"float_ms_ssim":0.9}}],
+             "pooled_metrics":{"float_ms_ssim":{"mean":0.84}}}
+            """);
+        Assert.AreEqual(0.84, result.Average);
+        Assert.AreEqual(QualityMetric.MsSsim, result.Metric);
+    }
+
+    [TestMethod]
+    public void XpsnrUsesLowestFiniteColorPlaneAndReferenceFirst()
+    {
+        var result = QualityMetricFilter.ParseXpsnr("""
+            n:    1  XPSNR y: 32.5  XPSNR u: inf  XPSNR v: 38.0
+            n:    2  XPSNR y: 35.0  XPSNR u: 40.0  XPSNR v: 34.0
+            n:    3  XPSNR y: inf  XPSNR u: inf  XPSNR v: inf
+            """);
+        Assert.AreEqual(33.25, result.Average);
+        CollectionAssert.AreEqual(new long[] { 0, 1 }, result.Frames.Select(frame => frame.Number).ToArray());
+        Assert.AreEqual("[ref][dist]", QualityMetricFilter.Inputs(QualityMetric.Xpsnr));
+    }
 }

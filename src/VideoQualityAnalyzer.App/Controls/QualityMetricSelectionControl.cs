@@ -36,7 +36,10 @@ public sealed class QualityMetricSelectionControl : UserControl
             {
                 QualityMetric.Vmaf => ("人の見た目に近い画質を推定", "0～100／高いほど良好", "計算に時間がかかる場合がある"),
                 QualityMetric.Ssim => ("明るさ・コントラスト・構造を比較", "1に近いほど類似", "動き・ちらつきは直接評価しない"),
-                _ => ("画素ごとの誤差を比較", "dB／高いほど誤差が小さい", "見た目の印象と異なる場合がある")
+                QualityMetric.Psnr => ("画素ごとの誤差を比較", "dB／高いほど誤差が小さい", "見た目の印象と異なる場合がある"),
+                QualityMetric.Xpsnr => ("見え方を考慮した画素誤差", "dB／高いほど良好", "Y・U・Vの最小値を表示"),
+                QualityMetric.MsSsim => ("複数の縮尺で構造を比較", "1に近いほど類似", "libvmaf対応FFmpegが必要"),
+                _ => throw new ArgumentException("評価指標が不正です。")
             };
             var content = new StackPanel();
             content.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap,
@@ -47,8 +50,8 @@ public sealed class QualityMetricSelectionControl : UserControl
             var check = new CheckBox { Content = content, Margin = new Thickness(4),
                 Foreground = (Brush)FindResource("TextBrush"), VerticalContentAlignment = VerticalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = UiTheme.EvaluationCardMinimumHeight,
-                Template = CreateCardTemplate(metric.ToString().ToUpperInvariant()) };
-            AutomationProperties.SetName(check, metric.ToString().ToUpperInvariant());
+                Template = CreateCardTemplate(QualityMetricName.Display(metric)) };
+            AutomationProperties.SetName(check, QualityMetricName.Display(metric));
             AutomationProperties.SetHelpText(check, QualityMetricHelp.GetText(metric));
             check.Checked += (_, _) => RefreshSelection();
             check.Unchecked += (_, _) => RefreshSelection();
@@ -67,7 +70,7 @@ public sealed class QualityMetricSelectionControl : UserControl
 
     private void RefreshSelection() => selectionText.Text = SelectedMetrics.Length == 0
         ? "未選択：評価指標を1つ以上選択してください。"
-        : "選択中：" + string.Join("・", SelectedMetrics.Select(metric => metric.ToString().ToUpperInvariant()));
+        : "選択中：" + string.Join("・", SelectedMetrics.Select(QualityMetricName.Display));
 
     private ControlTemplate CreateCardTemplate(string title)
     {
@@ -124,6 +127,9 @@ public sealed class QualityMetricSelectionControl : UserControl
             throw new InvalidOperationException("1枚の切り替えが他の指標へ影響しています。");
         Toggle(QualityMetric.Vmaf); Toggle(QualityMetric.Psnr);
         if (SelectedMetrics.Length != 0) throw new InvalidOperationException("指標を解除できません。");
+        SetSelectedMetrics([QualityMetric.Xpsnr, QualityMetric.MsSsim]);
+        if (!SelectedMetrics.SequenceEqual([QualityMetric.Xpsnr, QualityMetric.MsSsim]))
+            throw new InvalidOperationException("XPSNR・MS-SSIMを選択できません。");
         SetSelectedMetrics([QualityMetric.Vmaf, QualityMetric.Ssim]);
     }
 }

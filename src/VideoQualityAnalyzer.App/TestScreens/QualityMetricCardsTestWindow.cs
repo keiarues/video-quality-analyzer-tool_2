@@ -11,7 +11,7 @@ public sealed class QualityMetricCardsTestWindow : Window
     public QualityMetricCardsTestWindow(bool automatic)
     {
         Style = (Style)Application.Current.FindResource(typeof(Window));
-        Title = "評価指標カードの検証"; Width = 1060; Height = 370; MinWidth = 700; MinHeight = 320;
+        Title = "評価指標カードの検証"; Width = 1060; Height = 620; MinWidth = 700; MinHeight = 520;
         var root = new StackPanel { Margin = new Thickness(16), Background = (Brush)FindResource("BackgroundBrush") };
         Content = root;
         root.Children.Add(new TextBlock { Text = "評価指標", Style = (Style)FindResource("UiTitleStyle"), Margin = new Thickness(4, 0, 4, 8) });

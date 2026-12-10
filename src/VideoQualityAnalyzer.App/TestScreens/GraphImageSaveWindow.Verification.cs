@@ -24,13 +24,13 @@ internal sealed partial class GraphImageSaveWindow
             Environment.GetFolderPath(Environment.SpecialFolder.MyPictures))
             throw new InvalidOperationException("保存先の初期フォルダーがピクチャではありません。");
         UpdateLayout(); resizeTimer.Stop(); RefreshPreview();
-        if (saveButton.ActualHeight < 31 ||
+        if (saveButton.ActualHeight < UiTheme.ControlMinHeight ||
             saveButton.BorderBrush is not SolidColorBrush saveBorder ||
             saveBorder.Color != ((SolidColorBrush)UiTheme.ControlBorder).Color)
             throw new InvalidOperationException("PNG保存ボタンの高さまたは枠線が主画面と一致しません。");
         if (size.Items.Count != 9 || size.SelectedIndex != 3 || presets[1] != (1024, 768) ||
             presets[2] != (1280, 960) || presets[3] != (1600, 1200) ||
-            metricSelection.Items.Count != 3 || metricSelection.SelectedIndex != 0 ||
+            metricSelection.Items.Count != Enum.GetValues<QualityMetric>().Length || metricSelection.SelectedIndex != 0 ||
             font.Items.Count != 6 || font.Items.Contains("3倍") ||
             fitToWindow || zoom.Value != 100 || zoomLabel.Text != "100%" ||
             RequirePreview() is not { PixelWidth: 1024, PixelHeight: 768 })

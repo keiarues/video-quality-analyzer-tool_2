@@ -53,7 +53,7 @@ public sealed partial class QualityGraphPanel
         canvas.Children.Add(new Polyline { Stroke = palette.Axis, StrokeThickness = 1,
             IsHitTestVisible = false, Tag = "軸", Points = new PointCollection
                 { new(area.Left, area.Top), new(area.Left, area.Bottom), new(area.Right, area.Bottom) } });
-        var axisName = new TextBlock { Text = selected.ToString().ToUpperInvariant(),
+        var axisName = new TextBlock { Text = QualityMetricName.Display(selected),
             FontSize = (double)FindResource("UiFontMedium"), Foreground = palette.Text,
             RenderTransform = new RotateTransform(-90), Tag = "縦軸名", IsHitTestVisible = false };
         axisName.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

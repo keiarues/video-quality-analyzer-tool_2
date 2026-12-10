@@ -25,7 +25,7 @@ public sealed partial class QualityGraphPanel
                 metric.Background is not SolidColorBrush tabBackground ||
                 tabBackground.Color != ((SolidColorBrush)FindResource("UiPreviewChromeBrush")).Color)
                 throw new InvalidOperationException("グラフの指標タブがプレビュータブと同じ配色・枠線ではありません。");
-            if (metric.Items.Count != 3 || grid.ColumnDefinitions.Count != 3 ||
+            if (metric.Items.Count != Enum.GetValues<QualityMetric>().Length || grid.ColumnDefinitions.Count != 3 ||
                 !timeline.Children.OfType<Polyline>().Any(line => line.Tag is null) || !averages.Children.OfType<Ellipse>().Any())
                 throw new InvalidOperationException("グラフのタブまたは横並び表示が不正です。");
             foreach (var canvas in new[] { timeline, averages })
