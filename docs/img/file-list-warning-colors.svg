@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390">
+  <rect width="960" height="390" fill="#E8E8EA"/>
+  <g font-family="Yu Gothic UI, Meiryo, sans-serif" font-size="16">
+    <text x="24" y="34" fill="#202124" font-size="20" font-weight="600">ファイル一覧の警告色</text>
+    <text x="24" y="66" fill="#202124" font-weight="600">ライトモード</text>
+    <rect x="24" y="78" width="912" height="118" rx="5" fill="#F7F7F8"/>
+    <text x="40" y="101" fill="#202124" font-size="13">ファイル名</text><text x="570" y="101" fill="#202124" font-size="13">解像度</text><text x="766" y="101" fill="#202124" font-size="13">fps</text>
+    <rect x="24" y="108" width="912" height="28" fill="#F7F7F8"/>
+    <text x="40" y="128" fill="#202124">一致している動画.mkv</text><text x="570" y="128" fill="#202124">1920×1080</text><text x="766" y="128" fill="#202124">24.000</text>
+    <rect x="24" y="136" width="912" height="28" fill="#FFE2AC"/>
+    <rect x="748" y="136" width="188" height="28" fill="#F5B65D"/>
+    <text x="40" y="156" fill="#202124">fpsが異なる動画.mkv</text><text x="570" y="156" fill="#202124">1920×1080</text><text x="766" y="156" fill="#202124">29.970</text>
+    <rect x="24" y="164" width="912" height="28" fill="#FFE2AC"/>
+    <rect x="552" y="164" width="196" height="28" fill="#F5B65D"/>
+    <text x="40" y="184" fill="#202124">解像度が異なる動画.mkv</text><text x="570" y="184" fill="#202124">1280×720</text><text x="766" y="184" fill="#202124">24.000</text>
+    <rect x="0" y="202" width="960" height="188" fill="#141922"/>
+    <text x="24" y="229" fill="#F1F5FA" font-weight="600">ダークモード</text>
+    <rect x="24" y="241" width="912" height="118" rx="5" fill="#2B3444"/>
+    <text x="40" y="264" fill="#F1F5FA" font-size="13">ファイル名</text><text x="570" y="264" fill="#F1F5FA" font-size="13">解像度</text><text x="766" y="264" fill="#F1F5FA" font-size="13">fps</text>
+    <rect x="24" y="271" width="912" height="28" fill="#2B3444"/>
+    <text x="40" y="291" fill="#F1F5FA">一致している動画.mkv</text><text x="570" y="291" fill="#F1F5FA">1920×1080</text><text x="766" y="291" fill="#F1F5FA">24.000</text>
+    <rect x="24" y="299" width="912" height="28" fill="#503B22"/>
+    <rect x="748" y="299" width="188" height="28" fill="#80521D"/>
+    <text x="40" y="319" fill="#F1F5FA">fpsが異なる動画.mkv</text><text x="570" y="319" fill="#F1F5FA">1920×1080</text><text x="766" y="319" fill="#F1F5FA">29.970</text>
+    <rect x="24" y="327" width="912" height="28" fill="#503B22"/>
+    <rect x="552" y="327" width="196" height="28" fill="#80521D"/>
+    <text x="40" y="347" fill="#F1F5FA">解像度が異なる動画.mkv</text><text x="570" y="347" fill="#F1F5FA">1280×720</text><text x="766" y="347" fill="#F1F5FA">24.000</text>
+  </g>
+</svg>
