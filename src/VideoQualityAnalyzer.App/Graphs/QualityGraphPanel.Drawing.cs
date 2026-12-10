@@ -51,7 +51,8 @@ public sealed partial class QualityGraphPanel
         var (min, max) = QualityGraphScale.VerticalRange(frameVideos.SelectMany(video =>
             playbackResults[(video.Id, selected)].Frames.Select(frame => frame.Value)));
         var (fileMin, fileMax) = QualityGraphScale.VerticalRange(available.Select(video => playbackResults[(video.Id, selected)].Average));
-        maximumTime = available.Max(video => playbackResults[(video.Id, selected)].Frames.Max(frame => frame.Number) / video.AverageFrameRate);
+        maximumTime = available.Max(video => playbackResults[(video.Id, selected)].Frames.Max(frame => frame.Number) /
+            playbackResults[(video.Id, selected)].FrameRateFor(video));
         if (available.Any(video => playbackResults[(video.Id, selected)].Selection.IsPartial))
             maximumTime = available.Max(video => video.Duration.TotalSeconds);
         if (evaluationVideo is not null) maximumTime = evaluationVideo.Duration.TotalSeconds;
@@ -78,7 +79,7 @@ public sealed partial class QualityGraphPanel
                     if (isSelected) timeline.Children.Add(line);
                     line = new Polyline { Stroke = color, StrokeThickness = 1, ToolTip = video.Name };
                 }
-                line.Points.Add(new Point(timeArea.Left + frame.Number / video.AverageFrameRate / Math.Max(0.001, maximumTime) * timeArea.Width,
+                line.Points.Add(new Point(timeArea.Left + frame.Number / result.FrameRateFor(video) / Math.Max(0.001, maximumTime) * timeArea.Width,
                     timeArea.Top + (max - frame.Value) / (max - min) * timeArea.Height));
                 previousNumber = frame.Number;
             }

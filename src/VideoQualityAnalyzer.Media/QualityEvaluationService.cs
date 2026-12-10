@@ -16,6 +16,8 @@ public sealed record QualityResult(QualityMetric Metric, double Average, IReadOn
     public EvaluationSelection Selection { get; init; } = EvaluationSelection.Full;
     public int PartialVersion { get; init; }
     public QualityEvaluationMethod Method { get; init; }
+    public double? EvaluationFrameRate { get; init; }
+    public double FrameRateFor(VideoDescriptor video) => EvaluationFrameRate is > 0 ? EvaluationFrameRate.Value : video.AverageFrameRate;
     public bool IsReusableFor(EvaluationSelection selection) => Selection == selection && (selection.IsPartial
         ? PartialVersion == CurrentPartialVersion && Method is QualityEvaluationMethod.PartialContinuous or QualityEvaluationMethod.PartialSequential
         : Method is QualityEvaluationMethod.Legacy or QualityEvaluationMethod.Full);
@@ -39,6 +41,9 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         QualityMetric metric, IReadOnlyList<EvaluationFrameRange> ranges, IProgress<TimeSpan>? progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (Math.Abs(reference.AverageFrameRate - candidate.AverageFrameRate) > 0.001)
+            return await new MixedFrameRateEvaluationService(executable, timing)
+                .EvaluateAsync(reference, candidate, metric, ranges, progress, token);
         var probe = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(executable))!, "ffprobe.exe");
         if (!File.Exists(probe)) probe = FfprobeService.FindExecutable() ?? throw new InvalidOperationException("FFprobeが見つかりません。");
         var adapter = progress is null ? null : new EvaluationProgressAdapter(progress, reference.AverageFrameRate);
@@ -53,9 +58,11 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         QualityMetric metric, IProgress<TimeSpan>? progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (reference.Width != candidate.Width || reference.Height != candidate.Height ||
-            Math.Abs(reference.AverageFrameRate - candidate.AverageFrameRate) > 0.001)
-            throw new InvalidOperationException("評価する動画の解像度とフレームレートをそろえてください。");
+        if (reference.Width != candidate.Width || reference.Height != candidate.Height)
+            throw new InvalidOperationException("評価する動画の解像度をそろえてください。");
+        if (Math.Abs(reference.AverageFrameRate - candidate.AverageFrameRate) > 0.001)
+            return await new MixedFrameRateEvaluationService(executable, timing)
+                .EvaluateAsync(reference, candidate, metric, null, progress, token);
         var directory = Path.Combine(Path.GetTempPath(), "VideoQualityAnalyzer", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try

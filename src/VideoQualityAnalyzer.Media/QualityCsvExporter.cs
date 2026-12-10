@@ -61,7 +61,7 @@ public static class QualityCsvExporter
                 {
                     var values = new List<string> { Integer(number), Escape(reference.Name), Escape(video.Name),
                         Escape(item.Group), metric.ToString().ToUpperInvariant(), Integer(frame.Number),
-                        video.AverageFrameRate > 0 ? Number(frame.Number / video.AverageFrameRate) : "",
+                        result.FrameRateFor(video) > 0 ? Number(frame.Number / result.FrameRateFor(video)) : "",
                         Number(frame.Value) };
                     if (partial) { values.Add(Escape(result.Selection.Description)); values.Add(Escape(result.MethodDescription)); }
                     AppendRow(builder, values);

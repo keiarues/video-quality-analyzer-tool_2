@@ -21,8 +21,36 @@ public sealed record EvaluationSelection(PartialEvaluationMode? Mode = null, dou
     {
         if (!IsPartial) return Full;
         var referenceFrames = FrameCount(reference);
-        var commonFrames = candidates.Select(FrameCount).Append(referenceFrames).Min();
+        if (!double.IsFinite(reference.AverageFrameRate) || reference.AverageFrameRate <= 0)
+            throw new ArgumentException("動画の長さとフレームレートを確認してください。");
+        var commonFrames = candidates.Select(video =>
+            {
+                if (!double.IsFinite(video.AverageFrameRate) || video.AverageFrameRate <= 0)
+                    throw new ArgumentException("動画の長さとフレームレートを確認してください。");
+                return Math.Abs(video.AverageFrameRate - reference.AverageFrameRate) <= 0.001 ? FrameCount(video) :
+                    (long)Math.Ceiling(FrameCount(video) / video.AverageFrameRate * reference.AverageFrameRate - 1e-7);
+            })
+            .Append(referenceFrames).Min();
         return this with { FrameLimit = commonFrames < referenceFrames ? commonFrames : null };
+    }
+
+    public IReadOnlyList<EvaluationFrameRange>? CreatePlanForPair(VideoDescriptor reference, VideoDescriptor candidate)
+    {
+        if (Mode is not { } mode) return null;
+        if (!double.IsFinite(reference.AverageFrameRate) || !double.IsFinite(candidate.AverageFrameRate) ||
+            reference.AverageFrameRate <= 0 || candidate.AverageFrameRate <= 0)
+            throw new ArgumentException("動画の長さとフレームレートを確認してください。");
+        var fps = Math.Min(reference.AverageFrameRate, candidate.AverageFrameRate);
+        var duration = Math.Min(reference.Duration.TotalSeconds, candidate.Duration.TotalSeconds);
+        if (FrameLimit is { } limit) duration = Math.Min(duration, limit / reference.AverageFrameRate);
+        var timeline = reference with
+        {
+            AverageFrameRate = fps,
+            NominalFrameRate = fps,
+            Duration = TimeSpan.FromSeconds(duration),
+            TotalFrames = (long)Math.Ceiling(duration * fps - 1e-7)
+        };
+        return PartialEvaluationPlan.Create(timeline, mode, StartSeconds, EndSeconds, PeriodSeconds, LengthSeconds, Count);
     }
 
     public IReadOnlyList<EvaluationFrameRange>? CreatePlan(VideoDescriptor reference) => Mode is { } mode

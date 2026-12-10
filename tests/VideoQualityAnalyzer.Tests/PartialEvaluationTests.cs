@@ -60,6 +60,32 @@ public sealed class PartialEvaluationTests
     }
 
     [TestMethod]
+    public void MixedFrameRateUsesCommonDurationAndLowerRateForPairPlan()
+    {
+        var reference = Video(5);
+        var candidate = Video(3) with { AverageFrameRate = 24, NominalFrameRate = 24, TotalFrames = 72 };
+        var selection = new EvaluationSelection(PartialEvaluationMode.TimeRange, 0, 3)
+            .WithComparisonTimeline(reference, [candidate]);
+        Assert.AreEqual(90L, selection.FrameLimit);
+        CollectionAssert.AreEqual(new[] { new EvaluationFrameRange(0, 90) }, selection.CreatePlan(reference)!.ToArray());
+        CollectionAssert.AreEqual(new[] { new EvaluationFrameRange(0, 72) }, selection.CreatePlanForPair(reference, candidate)!.ToArray());
+        var reversed = new EvaluationSelection(PartialEvaluationMode.TimeRange, 0, 3)
+            .WithComparisonTimeline(candidate, [reference]);
+        CollectionAssert.AreEqual(new[] { new EvaluationFrameRange(0, 72) }, reversed.CreatePlanForPair(candidate, reference)!.ToArray());
+    }
+
+    [TestMethod]
+    public void MixedFrameRateCsvUsesEvaluatedRate()
+    {
+        var video = Video(3);
+        var result = new QualityResult(QualityMetric.Ssim, 0.9, [new(3, 0.9)])
+            { EvaluationFrameRate = 24 };
+        var csv = QualityCsvExporter.Frames(video, [new(video, "")],
+            new Dictionary<(string, QualityMetric), QualityResult> { [(video.Id, QualityMetric.Ssim)] = result });
+        StringAssert.Contains(csv, "SSIM,3,0.125,0.9");
+    }
+
+    [TestMethod]
     public void CommonLimitIsPartOfResultIdentityAndRecomputedForNewTargets()
     {
         var reference = Video(300);

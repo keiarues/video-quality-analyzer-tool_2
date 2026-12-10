@@ -71,8 +71,8 @@ internal static class QualityGraphImageRenderer
         if (plot.Width < 80 || plot.Height < 60)
             throw new InvalidOperationException("指定のフォントと凡例を配置するには画像サイズが不足しています。解像度を上げるかフォント倍率を下げてください。");
         var maximumX = target == GraphImageTarget.Files ? Math.Max(1, series.Select(item => item.Bitrate).DefaultIfEmpty(0).Max()) :
-            Math.Max(0.001, allSeries.SelectMany(item => item.Result.Frames.Select(frame => item.Video.AverageFrameRate > 0
-                ? frame.Number / item.Video.AverageFrameRate : 0)).DefaultIfEmpty(1).Max());
+            Math.Max(0.001, allSeries.SelectMany(item => item.Result.Frames.Select(frame => item.Result.FrameRateFor(item.Video) > 0
+                ? frame.Number / item.Result.FrameRateFor(item.Video) : 0)).DefaultIfEmpty(1).Max());
         if (partial && target == GraphImageTarget.Frames)
             maximumX = Math.Max(maximumX, allSeries.Select(item => item.Video.Duration.TotalSeconds).DefaultIfEmpty(1).Max());
         var unit = target == GraphImageTarget.Files ? "kbps" : "秒";
@@ -123,7 +123,7 @@ internal static class QualityGraphImageRenderer
             drawing.PushClip(new RectangleGeometry(plot));
             if (target == GraphImageTarget.Frames)
             {
-                foreach (var item in series.Where(item => item.Video.AverageFrameRate > 0))
+                foreach (var item in series.Where(item => item.Result.FrameRateFor(item.Video) > 0))
                 {
                     var geometry = new StreamGeometry();
                     using (var context = geometry.Open())
@@ -132,7 +132,7 @@ internal static class QualityGraphImageRenderer
                         long? previousNumber = null;
                         foreach (var frame in item.Result.Frames.Where(frame => double.IsFinite(frame.Value)))
                         {
-                            var point = Position(frame.Number / item.Video.AverageFrameRate, frame.Value);
+                            var point = Position(frame.Number / item.Result.FrameRateFor(item.Video), frame.Value);
                             if (first || (item.Result.Selection.IsPartial && previousNumber is { } previous && frame.Number != previous + 1))
                             { context.BeginFigure(point, false, false); first = false; }
                             else context.LineTo(point, true, false);

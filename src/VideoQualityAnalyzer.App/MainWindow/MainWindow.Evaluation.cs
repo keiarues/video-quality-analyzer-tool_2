@@ -86,8 +86,6 @@ public partial class MainWindow
         var failures = new List<string>();
         var sequentialFallbacks = 0;
         var progressGeneration = 0;
-        TimeSpan SourcePosition(TimeSpan processed) => ranges is null ? processed
-            : PartialEvaluationProgress.ToSourceTime(ranges, reference.AverageFrameRate, processed);
         try
         {
             var evaluator = new QualityEvaluationService(executable);
@@ -99,10 +97,15 @@ public partial class MainWindow
                 if (qualityResults.TryGetValue(key, out var cached) && cached.IsReusableFor(selection)) continue;
                 qualityResults.Remove(key);
                 var currentProgressGeneration = ++progressGeneration;
-                qualityGraphPanel?.SetEvaluationProgress(candidate, metric, SourcePosition(TimeSpan.Zero));
                 SetWindowStatus($"{candidate.Name} / {metric.ToString().ToUpperInvariant()} を評価中…", evaluation: true);
                 try
                 {
+                    var pairRanges = ranges is not null && Math.Abs(reference.AverageFrameRate - candidate.AverageFrameRate) > 0.001
+                        ? selection.CreatePlanForPair(reference, candidate) : ranges;
+                    var pairFps = Math.Min(reference.AverageFrameRate, candidate.AverageFrameRate);
+                    TimeSpan SourcePosition(TimeSpan processed) => pairRanges is null ? processed
+                        : PartialEvaluationProgress.ToSourceTime(pairRanges, pairFps, processed);
+                    qualityGraphPanel?.SetEvaluationProgress(candidate, metric, SourcePosition(TimeSpan.Zero));
                     var progress = new Progress<TimeSpan>(position =>
                     {
                         if (ReferenceEquals(evaluationCancellation, source) && !source.IsCancellationRequested && currentProgressGeneration == progressGeneration)
@@ -112,9 +115,9 @@ public partial class MainWindow
                                 (selection.IsPartial ? "評価対象の累計" : "") + $"{position.TotalSeconds:F1}秒を処理済み", evaluation: true);
                         }
                     });
-                    var result = ranges is null
+                    var result = pairRanges is null
                         ? await evaluator.EvaluateAsync(reference, candidate, metric, progress, source.Token)
-                        : await evaluator.EvaluatePartialAsync(reference, candidate, metric, ranges, progress, source.Token);
+                        : await evaluator.EvaluatePartialAsync(reference, candidate, metric, pairRanges, progress, source.Token);
                     result = result with { Selection = selection };
                     source.Token.ThrowIfCancellationRequested();
                     if (result.Method == QualityEvaluationMethod.PartialSequential) sequentialFallbacks++;
