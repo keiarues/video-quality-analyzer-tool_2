@@ -15,7 +15,7 @@
     <None Include="..\..\README.md" Link="README.md" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\docs\リリースノート.md" Link="docs\リリースノート.md" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\ヘルプ.html" Link="ヘルプ.html" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\docs\img\*.png" LinkBase="docs\img" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\docs\img\*.jpg" LinkBase="docs\img" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ComparisonPanel.Telemetry.cs" Link="ComparisonPanel.Telemetry.cs" />
     <Page Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ZoomControlBar.xaml" Link="ZoomControlBar.xaml" />
     <Compile Include="..\..\experiments\VideoQualityAnalyzer.GpuPreview\ZoomControlBar.xaml.cs" Link="ZoomControlBar.xaml.cs" />
