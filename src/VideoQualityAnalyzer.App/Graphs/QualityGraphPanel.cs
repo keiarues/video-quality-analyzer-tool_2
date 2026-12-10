@@ -75,7 +75,7 @@ public sealed partial class QualityGraphPanel : UserControl
         metric.Background = (Brush)FindResource("UiPreviewChromeBrush");
         metric.BorderBrush = (Brush)FindResource("UiPanelBorderBrush");
         metric.BorderThickness = new Thickness(1);
-        foreach (var value in Enum.GetValues<QualityMetric>())
+        foreach (var value in QualityMetricDisplayOrder.All)
             metric.Items.Add(new TabItem
             {
                 Header = new TextBlock { Text = QualityMetricName.Display(value),
@@ -152,7 +152,7 @@ public sealed partial class QualityGraphPanel : UserControl
         {
             rightGraph.Visibility = Visibility.Collapsed;
             grid.ColumnDefinitions[2].Width = new GridLength(0);
-            metric.SelectedIndex = (int)QualityMetric.Ssim;
+            metric.SelectedIndex = QualityMetricDisplayOrder.IndexOf(QualityMetric.Ssim);
         }
         var graphSplitter = new GridSplitter { Width = 10, HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns,
@@ -236,7 +236,7 @@ public sealed partial class QualityGraphPanel : UserControl
     }
     public void SetEvaluationProgress(VideoDescriptor video, QualityMetric value, TimeSpan position)
     {
-        var changed = evaluationVideo?.Id != video.Id || evaluationPosition is null || (int)value != metric.SelectedIndex;
+        var changed = evaluationVideo?.Id != video.Id || evaluationPosition is null || QualityMetricDisplayOrder.IndexOf(value) != metric.SelectedIndex;
         evaluationVideo = video;
         evaluationPosition = position;
         playbackPosition = TimeSpan.FromSeconds(Math.Clamp(position.TotalSeconds, 0, Math.Max(0, video.Duration.TotalSeconds)));
@@ -255,7 +255,7 @@ public sealed partial class QualityGraphPanel : UserControl
     }
 
     public QualityMetric SelectedMetric => (QualityMetric)((TabItem)metric.SelectedItem).Tag;
-    public void SelectMetric(QualityMetric value) => metric.SelectedIndex = (int)value;
+    public void SelectMetric(QualityMetric value) => metric.SelectedIndex = QualityMetricDisplayOrder.IndexOf(value);
     public void SeekToFraction(double fraction)
     {
         var position = TimeSpan.FromSeconds(maximumTime * Math.Clamp(fraction, 0, 1));

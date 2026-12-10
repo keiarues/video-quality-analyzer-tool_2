@@ -45,7 +45,7 @@ public sealed class EvaluationWindow : Window
         var buttons = new WrapPanel();
         DockPanel.SetDock(buttons, Dock.Top);
         panel.Children.Add(buttons);
-        foreach (var metric in Enum.GetValues<QualityMetric>())
+        foreach (var metric in QualityMetricDisplayOrder.All)
         {
             var check = new CheckBox { Content = QualityMetricName.Display(metric),
                 IsChecked = metric == QualityMetric.Ssim, Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Center };
@@ -189,7 +189,7 @@ public sealed class EvaluationWindow : Window
         resultsChanged?.Invoke();
         rows.Clear();
         foreach (var candidate in candidates)
-        foreach (var metric in Enum.GetValues<QualityMetric>())
+        foreach (var metric in QualityMetricDisplayOrder.All)
             if (results.TryGetValue((candidate.Id, metric), out var result))
                 rows.Add(new ResultRow(candidate.Name, QualityMetricName.Display(metric), result.Average, result.Frames.Count));
     }

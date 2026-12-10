@@ -13,7 +13,7 @@ public sealed partial class QualityGraphPanel
         System.Windows.Controls.Primitives.Thumb legendDrag, Button collapseLegend, Button minimizeFrame,
         Button minimizeFile, QualityGraphPaneController paneController, Action clearFileSelection, Action? clearSelection)
     {
-        metric.SelectedIndex = 1;
+        metric.SelectedIndex = QualityMetricDisplayOrder.IndexOf(QualityMetric.Ssim);
         Draw();
         try
         {
@@ -28,6 +28,8 @@ public sealed partial class QualityGraphPanel
             if (metric.Items.Count != Enum.GetValues<QualityMetric>().Length || grid.ColumnDefinitions.Count != 3 ||
                 !timeline.Children.OfType<Polyline>().Any(line => line.Tag is null) || !averages.Children.OfType<Ellipse>().Any())
                 throw new InvalidOperationException("グラフのタブまたは横並び表示が不正です。");
+            if (!metric.Items.OfType<TabItem>().Select(tab => (QualityMetric)tab.Tag).SequenceEqual(QualityMetricDisplayOrder.All))
+                throw new InvalidOperationException("グラフの評価指標タブの順序が不正です。");
             foreach (var canvas in new[] { timeline, averages })
             {
                 if (canvas.Children.OfType<Line>().Count(line => Equals(line.Tag, "グリッド")) != 12 ||
@@ -79,7 +81,7 @@ public sealed partial class QualityGraphPanel
                 Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });
             if (timeline.Children.OfType<Polyline>().Count(line => line.Tag is null) != 1 || selectedIds.Single() != (string)target.Tag)
                 throw new InvalidOperationException("ファイル選択がフレームグラフに反映されません。");
-            metric.SelectedIndex = 2;
+            metric.SelectedIndex = QualityMetricDisplayOrder.IndexOf(QualityMetric.Psnr);
             UpdateLayout();
             if (!timeline.Children.OfType<Polyline>().Any(line => line.Tag is null)) throw new InvalidOperationException("PSNRタブへ切り替わりません。");
             var playbackVideo = (allVideos ?? videos).First(video => playbackResults.ContainsKey((video.Id, QualityMetric.Psnr)));
@@ -129,7 +131,7 @@ public sealed partial class QualityGraphPanel
             SetEvaluationProgress(playbackVideo, QualityMetric.Ssim, TimeSpan.FromSeconds(playbackVideo.Duration.TotalSeconds / 2));
             var progressPosition = PlayheadPosition;
             SetPlaybackPosition(TimeSpan.Zero);
-            if (metric.SelectedIndex != (int)QualityMetric.Ssim || PlayheadPosition != progressPosition ||
+            if (metric.SelectedIndex != QualityMetricDisplayOrder.IndexOf(QualityMetric.Ssim) || PlayheadPosition != progressPosition ||
                 Math.Abs(progressPosition.TotalSeconds - playbackVideo.Duration.TotalSeconds / 2) > 0.001)
                 throw new InvalidOperationException("計算中のタブまたは進捗位置が不正です。");
             EndEvaluationProgress(TimeSpan.Zero);

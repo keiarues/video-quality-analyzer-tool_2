@@ -63,9 +63,9 @@ internal sealed partial class GraphImageSaveWindow
         foreach (var targetIndex in new[] { 0, 1 })
         foreach (var metric in Enum.GetValues<QualityMetric>())
         {
-            metricSelection.SelectedIndex = (int)metric; UpdateLayout();
+            metricSelection.SelectedIndex = QualityMetricDisplayOrder.IndexOf(metric); UpdateLayout();
             target.SelectedIndex = targetIndex; RefreshPreview();
-            if (metricSelection.SelectedIndex != (int)metric)
+            if (metricSelection.SelectedIndex != QualityMetricDisplayOrder.IndexOf(metric))
                 throw new InvalidOperationException("評価方式の選択がプレビューに反映されません。");
             if (graph.FilePointCount != 30 || graph.DisplayedVideoIds.Count != 30)
                 throw new InvalidOperationException("サンプルの表示件数が30件ではありません。");
@@ -75,7 +75,7 @@ internal sealed partial class GraphImageSaveWindow
             using var stream = File.Create(Path.Combine(directory, $"responsive-{metric}-{targetIndex}.png")); encoder.Save(stream);
         }
         var previousMetricImage = preview.Source;
-        metricSelection.SelectedIndex = (int)QualityMetric.Vmaf;
+        metricSelection.SelectedIndex = QualityMetricDisplayOrder.IndexOf(QualityMetric.Vmaf);
         if (graph.SelectedMetric != QualityMetric.Vmaf || preview.Source is null ||
             ReferenceEquals(previousMetricImage, preview.Source))
             throw new InvalidOperationException("プレビューの評価方式選択がグラフと画像に反映されません。");

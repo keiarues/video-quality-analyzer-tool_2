@@ -30,7 +30,7 @@ public partial class MainWindow
         }
         var selectedMetric = qualityGraphPanel?.SelectedMetric ?? QualityMetric.Vmaf;
         if (!results.Keys.Any(key => key.Metric == selectedMetric))
-            selectedMetric = Enum.GetValues<QualityMetric>().First(value => results.Keys.Any(key => key.Metric == value));
+            selectedMetric = QualityMetricDisplayOrder.All.First(value => results.Keys.Any(key => key.Metric == value));
         var source = new GraphImageSaveSource(reference, selectedVideos, allVideos, results,
             videos.ToDictionary(entry => entry.Descriptor.Id, entry => entry.Group), selectedMetric);
         new GraphImageSaveWindow(source) { Owner = this }.ShowDialog();

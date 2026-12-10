@@ -75,7 +75,7 @@ internal sealed partial class GraphImageSaveWindow : Window
         foreach (var text in new[] { "フレームグラフ", "ファイルグラフ" }) target.Items.Add(text);
         target.SelectedIndex = 1;
         saveOptions.Children.Add(Group(Label("保存対象："), target));
-        foreach (var value in Enum.GetValues<QualityMetric>()) metricSelection.Items.Add(QualityMetricName.Display(value));
+        foreach (var value in QualityMetricDisplayOrder.All) metricSelection.Items.Add(QualityMetricName.Display(value));
         metricSelection.SelectedIndex = 0;
         saveOptions.Children.Add(Group(Label("評価方式："), metricSelection));
         imageTheme.Items.Add("ライト"); imageTheme.Items.Add("ダーク");
@@ -125,7 +125,7 @@ internal sealed partial class GraphImageSaveWindow : Window
         {
             SetGraph(source.SelectedVideos, source.AllVideos, source.Results, source.Reference.Name, source.Groups);
             graph.SelectMetric(source.SelectedMetric);
-            metricSelection.SelectedIndex = (int)source.SelectedMetric;
+            metricSelection.SelectedIndex = QualityMetricDisplayOrder.IndexOf(source.SelectedMetric);
         }
         UpdateSizeInputs();
         target.SelectionChanged += (_, _) => RefreshPreview();
@@ -133,7 +133,7 @@ internal sealed partial class GraphImageSaveWindow : Window
         metricSelection.SelectionChanged += (_, _) =>
         {
             if (metricSelection.SelectedIndex < 0) return;
-            graph.SelectMetric((QualityMetric)metricSelection.SelectedIndex);
+            graph.SelectMetric(QualityMetricDisplayOrder.At(metricSelection.SelectedIndex));
             RefreshPreview();
         };
         size.SelectionChanged += (_, _) => { UpdateSizeInputs(); RefreshPreview(); };
@@ -172,7 +172,7 @@ internal sealed partial class GraphImageSaveWindow : Window
                 SetGraph(loadedVideos, loadedVideos,
                     cache.Entries.ToDictionary(entry => (entry.Video.Id, QualityMetric.Ssim), entry => entry.Result),
                     cache.Reference.Name);
-                graph.SelectMetric(QualityMetric.Ssim); metricSelection.SelectedIndex = (int)QualityMetric.Ssim;
+                graph.SelectMetric(QualityMetric.Ssim); metricSelection.SelectedIndex = QualityMetricDisplayOrder.IndexOf(QualityMetric.Ssim);
                 status.Text = "保存済みの実測SSIMデータを表示中です。";
             }
             catch (Exception error) { MessageBox.Show(this, error.Message, "読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error); }

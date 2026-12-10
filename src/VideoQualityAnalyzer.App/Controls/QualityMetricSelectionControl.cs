@@ -13,8 +13,9 @@ namespace VideoQualityAnalyzer.App;
 public sealed class QualityMetricSelectionControl : UserControl
 {
     private readonly Dictionary<QualityMetric, CheckBox> metrics = [];
+    private readonly UniformGrid cards = new() { Columns = 5 };
     private readonly TextBlock selectionText = new() { Margin = new Thickness(4, 8, 4, 4), TextWrapping = TextWrapping.Wrap };
-    public QualityMetric[] SelectedMetrics => metrics.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key).ToArray();
+    public QualityMetric[] SelectedMetrics => QualityMetricDisplayOrder.All.Where(metric => metrics[metric].IsChecked == true).ToArray();
     internal double CardHeight => metrics.Values.First().ActualHeight;
     internal double CardWidth => metrics.Values.First().ActualWidth;
 
@@ -24,29 +25,22 @@ public sealed class QualityMetricSelectionControl : UserControl
         var panel = new StackPanel(); Content = panel;
         panel.Children.Add(new TextBlock { Text = "評価する指標を選択してください（複数選択可）",
             Style = (Style)FindResource("UiSmallTextStyle"), Margin = new Thickness(4, 0, 4, 8) });
-        var cardRow = new Grid();
-        for (var index = 0; index < 8; index++)
-            cardRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var cards = new UniformGrid { Columns = 3 };
-        Grid.SetColumn(cards, 1); Grid.SetColumnSpan(cards, 6);
-        cardRow.Children.Add(cards); panel.Children.Add(cardRow);
-        foreach (var metric in Enum.GetValues<QualityMetric>())
+        panel.Children.Add(cards);
+        foreach (var metric in QualityMetricDisplayOrder.All)
         {
-            var (summary, detail, note) = metric switch
+            var (summary, detail) = metric switch
             {
-                QualityMetric.Vmaf => ("人の見た目に近い画質を推定", "0～100／高いほど良好", "計算に時間がかかる場合がある"),
-                QualityMetric.Ssim => ("明るさ・コントラスト・構造を比較", "1に近いほど類似", "動き・ちらつきは直接評価しない"),
-                QualityMetric.Psnr => ("画素ごとの誤差を比較", "dB／高いほど誤差が小さい", "見た目の印象と異なる場合がある"),
-                QualityMetric.Xpsnr => ("見え方を考慮した画素誤差", "dB／高いほど良好", "Y・U・Vの最小値を表示"),
-                QualityMetric.MsSsim => ("複数の縮尺で構造を比較", "1に近いほど類似", "libvmaf対応FFmpegが必要"),
+                QualityMetric.Vmaf => ("見た目に近い画質を推定", "0～100／高いほど良好"),
+                QualityMetric.Xpsnr => ("見え方を考慮した画素誤差", "dB／高いほど良好"),
+                QualityMetric.MsSsim => ("複数の縮尺で構造を比較", "1に近いほど類似"),
+                QualityMetric.Ssim => ("明るさ・構造を比較", "1に近いほど類似"),
+                QualityMetric.Psnr => ("画素ごとの誤差を比較", "dB／高いほど良好"),
                 _ => throw new ArgumentException("評価指標が不正です。")
             };
             var content = new StackPanel();
             content.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap,
                 Style = (Style)FindResource("UiSectionStyle"), Margin = new Thickness(0, 12, 0, 8) });
             content.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap });
-            if (note.Length > 0) content.Children.Add(new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap,
-                Style = (Style)FindResource("UiSmallTextStyle"), Margin = new Thickness(0, 12, 0, 0) });
             var check = new CheckBox { Content = content, Margin = new Thickness(4),
                 Foreground = (Brush)FindResource("TextBrush"), VerticalContentAlignment = VerticalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = UiTheme.EvaluationCardMinimumHeight,
@@ -116,6 +110,9 @@ public sealed class QualityMetricSelectionControl : UserControl
 
     internal void VerifyMultipleSelection()
     {
+        if (cards.Columns != 5 || cards.Children.Count != QualityMetricDisplayOrder.All.Length ||
+            QualityMetricDisplayOrder.All.Where((metric, index) => !ReferenceEquals(cards.Children[index], metrics[metric])).Any())
+            throw new InvalidOperationException("評価指標カードの並びまたは横一列表示が不正です。");
         void Toggle(QualityMetric metric) => ((IToggleProvider)new CheckBoxAutomationPeer(metrics[metric])
             .GetPattern(PatternInterface.Toggle)).Toggle();
         SetSelectedMetrics([QualityMetric.Ssim]);
