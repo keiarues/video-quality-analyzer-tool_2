@@ -206,11 +206,11 @@
                     </TabItem>
                     <TabItem MinHeight="{StaticResource UiControlMinHeight}" HeaderTemplate="{StaticResource UiPreviewTabHeaderTemplate}" BorderBrush="{StaticResource UiControlBorderBrush}" BorderThickness="1">
                         <TabItem.Header><TextBlock Text="ワイプ" Style="{StaticResource UiPreviewTabHeaderStyle}" /></TabItem.Header>
-                        <TextBlock Text="比較する動画を2本選択してください。" Margin="12" />
+                        <TextBlock Name="WipeUnavailableText" Text="表示する動画を2本選択してください。" TextWrapping="Wrap" Margin="12" />
                     </TabItem>
                     <TabItem MinHeight="{StaticResource UiControlMinHeight}" HeaderTemplate="{StaticResource UiPreviewTabHeaderTemplate}" BorderBrush="{StaticResource UiControlBorderBrush}" BorderThickness="1">
                         <TabItem.Header><TextBlock Text="差分ヒートマップ" Style="{StaticResource UiPreviewTabHeaderStyle}" /></TabItem.Header>
-                        <TextBlock Text="比較する動画を2本選択してください。" Margin="12" />
+                        <TextBlock Name="HeatmapUnavailableText" Text="表示する動画を2本選択してください。" TextWrapping="Wrap" Margin="12" />
                     </TabItem>
                 </TabControl>
                 <ContentControl Grid.Row="0" Name="ComparisonHost" Visibility="Collapsed" Focusable="True" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />

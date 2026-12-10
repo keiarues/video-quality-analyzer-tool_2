@@ -117,6 +117,7 @@ public partial class MainWindow : Window
             else if (Environment.GetCommandLineArgs().Contains("--verify-graph-image-save")) await VerifyGraphImageSaveAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-features")) VerifyMainFeatures();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-comparison")) await VerifyEmbeddedComparisonAsync();
+            else if (Environment.GetCommandLineArgs().Contains("--verify-main-comparison-unavailable")) await VerifyMainComparisonUnavailableAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-graphs")) await VerifyEmbeddedGraphsAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-preview-controls")) await VerifyPreviewControlsAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-refresh")) await VerifyPlaybackRefreshAsync();

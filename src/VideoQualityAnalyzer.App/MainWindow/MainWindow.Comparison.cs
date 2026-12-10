@@ -13,13 +13,13 @@ public partial class MainWindow
     private string? comparisonRightId;
     private long comparisonGeneration;
 
-    private static bool CanCompare(VideoDescriptor? left, VideoDescriptor? right) => left is not null && right is not null &&
-        left.Width == right.Width && left.Height == right.Height && left.AverageFrameRate > 0 &&
-        Math.Abs(left.AverageFrameRate - right.AverageFrameRate) < 0.001 &&
-        !left.IsVariableFrameRate && !right.IsVariableFrameRate;
+    private static bool CanCompare(VideoDescriptor? left, VideoDescriptor? right) =>
+        ComparisonAvailability.UnavailableMessage(left, right) is null;
 
     private void UpdateEmbeddedComparison(VideoDescriptor? leftVideo, VideoDescriptor? rightVideo, TimeSpan position, bool resume)
     {
+        var unavailableMessage = ComparisonAvailability.UnavailableMessage(leftVideo, rightVideo);
+        WipeUnavailableText.Text = HeatmapUnavailableText.Text = unavailableMessage ?? "";
         PreviewZoomControls.Visibility = Visibility.Visible;
         var wasComparisonVisible = ComparisonHost.Visibility == Visibility.Visible;
         InitialPreviewTabs.Visibility = comparisonActive || previewCollapsed ? Visibility.Collapsed : Visibility.Visible;

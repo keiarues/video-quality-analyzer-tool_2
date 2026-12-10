@@ -12,6 +12,8 @@ public partial class App
 
         if (e.Args.Contains("--test-encoding-resolution"))
             createWindow = () => new ResolutionEncodingTestWindow(automatic);
+        else if (e.Args.Contains("--test-comparison-unavailable"))
+            createWindow = () => new ComparisonAvailabilityTestWindow(automatic);
         else if (e.Args.Contains("--test-file-warning-colors"))
             createWindow = () => new FileWarningColorsTestWindow(automatic);
         else if (e.Args.Contains("--test-mixed-frame-rate"))
