@@ -24,6 +24,7 @@ public sealed class MixedFrameRateTestWindow : Window
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1d / FrameRate) };
     private readonly WriteableBitmap bitmap = new(SideWidth * 2, HeightPixels, 96, 96, PixelFormats.Bgra32, null);
     private readonly TextBlock status = new();
+    private readonly TextBlock qualityStatus = new() { Text = "品質指標: 未計算" };
     private readonly TextBox frameBox = new() { Width = 100, Text = "0" };
     private MixedRateReader? reader;
     private long frameNumber = -1;
@@ -54,9 +55,12 @@ public sealed class MixedFrameRateTestWindow : Window
         {
             if (long.TryParse(frameBox.Text, out var number)) await StopAndShowAsync(() => Math.Clamp(number, 0, 1439), restart: true);
         });
+        AddButton(controls, "3秒の品質値を比較", async () => await RunQualityAsync());
         status.Text = "左: 24 fps / 右: 約29.97 fps / 共通時刻軸: 24 fps / 音声なし / 実提示fps: 未測定";
         DockPanel.SetDock(status, Dock.Bottom);
         root.Children.Add(status);
+        DockPanel.SetDock(qualityStatus, Dock.Bottom);
+        root.Children.Add(qualityStatus);
         root.Children.Add(new Image { Source = bitmap, Stretch = Stretch.Uniform });
         timer.Tick += async (_, _) =>
         {
@@ -153,13 +157,29 @@ public sealed class MixedFrameRateTestWindow : Window
         var pausedFrame = frameNumber;
         await Task.Delay(150);
         if (frameNumber != pausedFrame) throw new InvalidDataException("一時停止後にフレームが進みました。");
+        var quality = await RunQualityAsync();
+        if (quality[0].FrameCount != 72 || quality[0].ExactSsimFrames != 72 || quality[0].FinitePsnrFrames != 0 ||
+            quality[0].FinitePsnrMean is not null || !double.IsFinite(quality[0].VmafMean) ||
+            quality[1].FrameCount != 90 || quality[1].ExactSsimFrames != 72 || quality[1].FinitePsnrFrames != 18 ||
+            quality[1].FinitePsnrMean is null || quality[1].SsimMean >= 1 || !double.IsFinite(quality[1].VmafMean))
+            throw new InvalidDataException("共通fpsごとの品質値が期待と異なります。");
         var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/frame-rate-feasibility"));
         Directory.CreateDirectory(output);
         await File.WriteAllTextAsync(Path.Combine(output, "dedicated-screen.json"),
             JsonSerializer.Serialize(new { Checks = checks, NextFrame = true, PreviousFrame = true,
-                PlaybackAdvanced = pausedFrame > 719, PauseHeld = true, PresentedFps = "未測定" },
+                PlaybackAdvanced = pausedFrame > 719, PauseHeld = true, Quality = quality, PresentedFps = "未測定" },
                 new JsonSerializerOptions { WriteIndented = true }));
         Application.Current.Shutdown(0);
+    }
+
+    private async Task<IReadOnlyList<MixedFrameRateQualityExperiment.GridResult>> RunQualityAsync()
+    {
+        qualityStatus.Text = "冒頭3秒の品質値を計算中...";
+        var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/frame-rate-feasibility"));
+        var result = await MixedFrameRateQualityExperiment.RunAsync(ffmpegPath, paths[0], paths[1], output);
+        qualityStatus.Text = $"24 fps基準: SSIM {result[0].SsimMean:F6} / PSNR 全組無限大 / VMAF {result[0].VmafMean:F3}　　" +
+            $"29.97 fps基準: SSIM {result[1].SsimMean:F6} / 有限PSNR {result[1].FinitePsnrFrames}/{result[1].FrameCount}組 / VMAF {result[1].VmafMean:F3}";
+        return result;
     }
 
     private static void Fail(Exception error)
