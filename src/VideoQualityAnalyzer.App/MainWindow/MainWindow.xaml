@@ -69,7 +69,7 @@
                             <Button Name="RemoveVideoButton" Content="動画を削除" Click="Remove_Click" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                         </WrapPanel>
                     <TextBlock Text="基準動画" Style="{StaticResource UiSectionStyle}" Margin="0,0,0,4" />
-                    <DataGrid Name="ReferenceList" Height="58" Margin="0,0,0,4" RowHeight="26" ColumnHeaderHeight="26" SelectionMode="Single" SelectionUnit="FullRow"
+                    <DataGrid Name="ReferenceList" Height="78" Margin="0,0,0,4" RowHeight="26" ColumnHeaderHeight="26" SelectionMode="Single" SelectionUnit="FullRow"
                               SelectionChanged="ReferenceList_SelectionChanged" CanUserSortColumns="False"
                               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                               CanUserDeleteRows="False" CanUserReorderColumns="True" RowHeaderWidth="0"
@@ -84,8 +84,8 @@
                             </Style>
                         </DataGrid.ColumnHeaderStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="ファイル名" Binding="{Binding DisplayName}" SortMemberPath="Name" Width="Auto" MinWidth="20" MaxWidth="200" />
-                            <DataGridTextColumn Header="グループ" Binding="{Binding Source=--}" SortMemberPath="Group" Width="Auto" MinWidth="20" MaxWidth="100" />
+                            <DataGridTextColumn Header="ファイル名" Binding="{Binding DisplayName}" SortMemberPath="Name" Width="Auto" MinWidth="20" MaxWidth="600" />
+                            <DataGridTextColumn Header="グループ" Binding="{Binding Source=--}" SortMemberPath="Group" Width="Auto" MinWidth="20" MaxWidth="300" />
                             <DataGridTextColumn ElementStyle="{StaticResource CenteredFileCellStyle}" HeaderStyle="{StaticResource CenteredFileHeaderStyle}" Header="コーデック" Binding="{Binding Descriptor.Codec}" SortMemberPath="Codec" Width="Auto" MinWidth="20" MaxWidth="100" />
                             <DataGridTextColumn ElementStyle="{StaticResource RightFileCellStyle}" HeaderStyle="{StaticResource RightFileHeaderStyle}" Header="kbps" Binding="{Binding AverageBitrateKbps, StringFormat=N0, TargetNullValue=--}" SortMemberPath="Bitrate" Width="Auto" MinWidth="20" MaxWidth="100" />
                             <DataGridTextColumn ElementStyle="{StaticResource RightFileCellStyle}" HeaderStyle="{StaticResource RightFileHeaderStyle}" Header="VMAF" Binding="{Binding Source=--}" SortMemberPath="Vmaf" Width="Auto" MinWidth="20" MaxWidth="90" />
@@ -132,8 +132,8 @@
                             </Style>
                         </DataGrid.ColumnHeaderStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="ファイル名" Binding="{Binding DisplayName}" SortMemberPath="Name" Width="Auto" MinWidth="20" MaxWidth="200" />
-                            <DataGridTextColumn Header="グループ" Binding="{Binding Group}" SortMemberPath="Group" Width="Auto" MinWidth="20" MaxWidth="100" />
+                            <DataGridTextColumn Header="ファイル名" Binding="{Binding DisplayName}" SortMemberPath="Name" Width="Auto" MinWidth="20" MaxWidth="600" />
+                            <DataGridTextColumn Header="グループ" Binding="{Binding Group}" SortMemberPath="Group" Width="Auto" MinWidth="20" MaxWidth="300" />
                             <DataGridTextColumn ElementStyle="{StaticResource CenteredFileCellStyle}" HeaderStyle="{StaticResource CenteredFileHeaderStyle}" Header="コーデック" Binding="{Binding Descriptor.Codec}" SortMemberPath="Codec" Width="Auto" MinWidth="20" MaxWidth="100" />
                             <DataGridTextColumn ElementStyle="{StaticResource RightFileCellStyle}" HeaderStyle="{StaticResource RightFileHeaderStyle}" Header="kbps" Binding="{Binding AverageBitrateKbps, StringFormat=N0}" SortMemberPath="Bitrate" Width="Auto" MinWidth="20" MaxWidth="100" />
                             <DataGridTextColumn ElementStyle="{StaticResource RightFileCellStyle}" HeaderStyle="{StaticResource RightFileHeaderStyle}" Header="VMAF" Binding="{Binding VmafAverage, StringFormat=F4}" SortMemberPath="Vmaf" Width="Auto" MinWidth="20" MaxWidth="90" />

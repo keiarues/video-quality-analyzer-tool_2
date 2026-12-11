@@ -100,6 +100,7 @@ public partial class MainWindow : Window
         log.Record("session_start", "none", null, "ready", detail: "presented_fps=unmeasured;decode_mode=unknown");
         Loaded += async (_, _) =>
         {
+            FitFileListColumnsToContents();
             if (TryRunStartupVerification()) return;
             var arguments = Environment.GetCommandLineArgs();
             var verifyConcurrentAdd = arguments.Contains("--verify-concurrent-add");

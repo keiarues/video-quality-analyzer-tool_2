@@ -73,6 +73,27 @@ public partial class MainWindow
 
     private string? displayedReferenceId;
 
+    private void FitFileListColumnsToContents()
+    {
+        // 読込時だけ自動幅を制限し、確定後は手動で3倍まで広げられるようにする。
+        foreach (var list in new[] { ReferenceList, VideoList })
+        {
+            foreach (var (name, fitLimit) in new[] { ("Name", 200d), ("Group", 100d) })
+            {
+                var column = list.Columns.Single(item => item.SortMemberPath == name);
+                column.MaxWidth = fitLimit;
+                column.Width = DataGridLength.Auto;
+            }
+            list.UpdateLayout();
+            foreach (var (name, fitLimit) in new[] { ("Name", 200d), ("Group", 100d) })
+            {
+                var column = list.Columns.Single(item => item.SortMemberPath == name);
+                column.Width = new DataGridLength(Math.Min(column.ActualWidth, fitLimit));
+                column.MaxWidth = fitLimit * 3;
+            }
+        }
+    }
+
     private void RefreshLibraryLists()
     {
         WithSelectionSuppressed(() =>

@@ -94,6 +94,7 @@ public partial class MainWindow
             {
                 if (activeSort != VideoSortOrder.Registration) RefreshVideoOrder();
                 else UpdateSelection();
+                FitFileListColumnsToContents();
             }
             var groupCount = videos.Where(entry => !entry.IsReference && !string.IsNullOrWhiteSpace(entry.Group))
                 .Select(entry => entry.Group).Distinct().Count();

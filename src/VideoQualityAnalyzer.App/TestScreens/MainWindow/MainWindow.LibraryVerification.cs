@@ -39,6 +39,24 @@ public partial class MainWindow
                     .Any(column => column.MaxWidth > 115))
                 throw new InvalidOperationException("列の省略名・幅またはソート選択欄の削除が不正です。");
             UpdateLayout();
+            if (ReferenceList.Height < ReferenceList.ColumnHeaderHeight + ReferenceList.RowHeight + 20)
+                throw new InvalidOperationException("横スクロールバー表示時の基準動画行の高さが不足しています。");
+            foreach (var list in new[] { ReferenceList, VideoList })
+            {
+                foreach (var (name, fitLimit) in new[] { ("Name", 200d), ("Group", 100d) })
+                {
+                    var column = list.Columns.Single(item => item.SortMemberPath == name);
+                    if (column.ActualWidth > fitLimit + 1 || column.MaxWidth != fitLimit * 3)
+                        throw new InvalidOperationException("ファイル名・グループ列の自動幅または手動上限が不正です。");
+                    var fittedWidth = column.Width;
+                    column.Width = new System.Windows.Controls.DataGridLength(fitLimit * 3);
+                    list.UpdateLayout();
+                    if (Math.Abs(column.ActualWidth - fitLimit * 3) > 1)
+                        throw new InvalidOperationException("ファイル名・グループ列を手動上限まで広げられません。");
+                    column.Width = fittedWidth;
+                }
+            }
+            UpdateLayout();
             if (ReferenceList.Items.Count != 1 || ReferenceList.Items[0] != original[0] ||
                 VideoList.Items.Count != videos.Count - 1 || VideoList.Items.Contains(original[0]) ||
                 !ReferenceList.Columns.Select(column => column.SortMemberPath).SequenceEqual(VideoList.Columns.Select(column => column.SortMemberPath)))
