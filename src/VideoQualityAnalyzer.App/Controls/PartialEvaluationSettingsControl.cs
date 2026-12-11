@@ -15,9 +15,9 @@ public sealed class PartialEvaluationSettingsControl : UserControl
     internal readonly TextBox period = new() { Text = "15" }, periodicLength = new() { Text = "3" };
     internal readonly TextBox count = new() { Text = "20" }, uniformLength = new() { Text = "3" };
     internal readonly Dictionary<PartialEvaluationMode, RadioButton> modes = [];
-    private readonly UniformGrid cards = new() { Columns = 4, Margin = new Thickness(0, 12, 0, 12) };
+    private readonly UniformGrid cards = new() { Columns = 4, Margin = new Thickness(0, 8, 0, 8) };
     private readonly StackPanel modeSettings = new();
-    private readonly Grid inputArea = new() { MinHeight = 44 };
+    private readonly Grid inputArea = new() { MinHeight = 36 };
     internal readonly Dictionary<PartialEvaluationMode, WrapPanel> modeInputs = [];
     internal readonly Dictionary<PartialEvaluationMode, string> modeTitles = [];
     private readonly TextBlock modeTitle = new() { Margin = new Thickness(4) };

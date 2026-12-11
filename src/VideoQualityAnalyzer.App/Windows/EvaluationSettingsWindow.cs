@@ -33,7 +33,7 @@ public sealed class EvaluationSettingsWindow : Window
         IEnumerable<VideoDescriptor>? comparisonVideos = null)
     {
         Style = (Style)Application.Current.FindResource(typeof(Window));
-        Title = "評価範囲の設定"; Width = 1060; Height = 842; MinWidth = 850; MinHeight = 540;
+        Title = "品質評価の設定"; Width = 1060; Height = 862; MinWidth = 850; MinHeight = 540;
         Selection = selection;
         selectedVideos = (comparisonVideos ?? []).ToArray();
         var root = new DockPanel { Margin = new Thickness(16), Background = (System.Windows.Media.Brush)FindResource("BackgroundBrush") }; Content = root;
@@ -66,8 +66,11 @@ public sealed class EvaluationSettingsWindow : Window
         }
         targetSummaryFrame.Child = summaryContent;
         panel.Children.Add(targetSummaryFrame);
+        panel.Children.Add(SectionDivider());
+        panel.Children.Add(new TextBlock { Text = "評価範囲の設定", Style = (Style)FindResource("UiSectionStyle"), Margin = new Thickness(4, 0, 4, 0) });
         panel.Children.Add(ranges);
-        panel.Children.Add(new TextBlock { Text = "評価指標", Style = (Style)FindResource("UiSectionStyle"), Margin = new Thickness(4, 16, 4, 8) });
+        panel.Children.Add(SectionDivider());
+        panel.Children.Add(new TextBlock { Text = "評価指標", Style = (Style)FindResource("UiSectionStyle"), Margin = new Thickness(4, 0, 4, 8) });
         metricCards.SetSelectedMetrics(selectedMetrics ?? [QualityMetric.Ssim]);
         panel.Children.Add(metricCards);
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = UiTheme.Warning, Margin = new Thickness(4) };
@@ -86,6 +89,13 @@ public sealed class EvaluationSettingsWindow : Window
         };
     }
 
+    private Border SectionDivider() => new()
+    {
+        Height = 1,
+        Background = (System.Windows.Media.Brush)FindResource("UiSeparatorBrush"),
+        Margin = new Thickness(4, 8, 4, 6)
+    };
+
     internal void ApplyForVerification(EvaluationSelection selection, QualityMetric[]? selectedMetrics = null)
     {
         ranges.SetSelection(selection);
@@ -99,6 +109,14 @@ public sealed class EvaluationSettingsWindow : Window
     internal void VerifyStableRangeLayout()
     {
         UpdateLayout();
+        var sections = ((StackPanel)contentScroll.Content).Children;
+        if (sections[2] is not Border { Height: 1 } ||
+            sections[3] is not TextBlock { Text: "評価範囲の設定" } ||
+            !ReferenceEquals(sections[4], ranges) ||
+            sections[5] is not Border { Height: 1 } ||
+            sections[6] is not TextBlock { Text: "評価指標" } ||
+            !ReferenceEquals(sections[7], metricCards))
+            throw new InvalidOperationException("評価範囲・評価指標の見出しと区切り線が不正です。");
         var cancelRight = cancel.TranslatePoint(new Point(cancel.ActualWidth, 0), this).X;
         var startLeft = start.TranslatePoint(new Point(), this).X;
         if (startLeft - cancelRight < 7 ||
