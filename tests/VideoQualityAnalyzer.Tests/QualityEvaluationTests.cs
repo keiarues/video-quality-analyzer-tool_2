@@ -57,18 +57,6 @@ public sealed class QualityEvaluationTests
     }
 
     [TestMethod]
-    public void MsSsimUsesItsOwnPooledMean()
-    {
-        var result = QualityEvaluationService.ParseLibvmaf(QualityMetric.MsSsim, """
-            {"frames":[{"frameNum":0,"metrics":{"vmaf":80,"float_ms_ssim":0.8}},
-                       {"frameNum":1,"metrics":{"vmaf":90,"float_ms_ssim":0.9}}],
-             "pooled_metrics":{"float_ms_ssim":{"mean":0.84}}}
-            """);
-        Assert.AreEqual(0.84, result.Average);
-        Assert.AreEqual(QualityMetric.MsSsim, result.Metric);
-    }
-
-    [TestMethod]
     public void XpsnrUsesLowestFiniteColorPlaneAndReferenceFirst()
     {
         var result = QualityMetricFilter.ParseXpsnr("""

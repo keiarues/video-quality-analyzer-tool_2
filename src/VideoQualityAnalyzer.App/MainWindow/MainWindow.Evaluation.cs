@@ -39,7 +39,7 @@ public partial class MainWindow
     private void ClearEvaluation_Click(object sender, RoutedEventArgs e)
     {
         if (evaluationCancellation is not null) return;
-        if (MessageBox.Show(this, "すべての動画・評価条件の結果（VMAF・SSIM・PSNR・XPSNR・MS-SSIM）をクリアしますか？",
+        if (MessageBox.Show(this, "すべての動画・評価条件の結果（VMAF・XPSNR・SSIM・PSNR）をクリアしますか？",
             "評価クリア", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
         evaluationResults.Clear();

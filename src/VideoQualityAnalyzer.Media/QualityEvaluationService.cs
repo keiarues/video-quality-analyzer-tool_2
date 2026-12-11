@@ -6,7 +6,7 @@ using VideoQualityAnalyzer.Core;
 
 namespace VideoQualityAnalyzer.Media;
 
-public enum QualityMetric { Vmaf, Ssim, Psnr, Xpsnr, MsSsim }
+public enum QualityMetric { Vmaf, Ssim, Psnr, Xpsnr }
 public enum QualityEvaluationMethod { Legacy, Full, PartialContinuous, PartialSequential }
 public sealed record QualityFrame(long Number, double Value);
 public sealed record QualityEvaluationTiming(TimeSpan FfmpegElapsed, TimeSpan AggregationElapsed, TimeSpan FfmpegCpuTime);
@@ -92,8 +92,8 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
             }
             token.ThrowIfCancellationRequested();
             if (process.ExitCode != 0)
-                throw new InvalidOperationException(metric is QualityMetric.Vmaf or QualityMetric.MsSsim
-                    ? "VMAF・MS-SSIM評価に失敗しました。FFmpegのlibvmaf対応と動画を確認してください。"
+                throw new InvalidOperationException(metric == QualityMetric.Vmaf
+                    ? "VMAF評価に失敗しました。FFmpegのlibvmaf対応と動画を確認してください。"
                     : "品質評価に失敗しました。動画とFFmpegを確認してください。");
             ffmpegClock?.Stop();
             var aggregationClock = timing is null ? null : Stopwatch.StartNew();
@@ -137,16 +137,9 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         return new QualityResult(metric, frames.Average(frame => frame.Value), frames);
     }
 
-    public static QualityResult ParseVmaf(string text) => ParseLibvmaf(QualityMetric.Vmaf, text);
-
-    public static QualityResult ParseLibvmaf(QualityMetric metric, string text)
+    public static QualityResult ParseVmaf(string text)
     {
-        var key = metric switch
-        {
-            QualityMetric.Vmaf => "vmaf",
-            QualityMetric.MsSsim => "float_ms_ssim",
-            _ => throw new ArgumentException("libvmafの指標が不正です。")
-        };
+        const string key = "vmaf";
         using var json = JsonDocument.Parse(text);
         var frames = json.RootElement.GetProperty("frames").EnumerateArray().Select(frame =>
             new QualityFrame(frame.GetProperty("frameNum").GetInt64(),
@@ -154,6 +147,6 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         if (frames.Length == 0) throw new InvalidDataException("評価値がありません。");
         var average = json.RootElement.TryGetProperty("pooled_metrics", out var pooled)
             ? pooled.GetProperty(key).GetProperty("mean").GetDouble() : frames.Average(frame => frame.Value);
-        return new QualityResult(metric, average, frames);
+        return new QualityResult(QualityMetric.Vmaf, average, frames);
     }
 }

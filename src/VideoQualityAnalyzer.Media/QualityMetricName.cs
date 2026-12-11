@@ -8,7 +8,6 @@ public static class QualityMetricName
         QualityMetric.Ssim => "SSIM",
         QualityMetric.Psnr => "PSNR",
         QualityMetric.Xpsnr => "XPSNR",
-        QualityMetric.MsSsim => "MS-SSIM",
         _ => throw new ArgumentException("評価指標が不正です。")
     };
 }

@@ -24,18 +24,18 @@ public partial class MainWindow
             sortDescending = false;
             RefreshVideoOrder();
             if (!videos.SequenceEqual(original)) throw new InvalidOperationException("登録順に戻りません。");
-            if (VideoList.Columns.Count != 11 || original.Any(entry => entry.Descriptor.AverageBitrate is not > 0))
+            if (VideoList.Columns.Count != 10 || original.Any(entry => entry.Descriptor.AverageBitrate is not > 0))
                 throw new InvalidOperationException("動画情報の列または平均ビットレートが不足しています。");
             if (!VideoList.Columns.Select(column => column.SortMemberPath).Where(path => path is
-                    "Vmaf" or "Xpsnr" or "MsSsim" or "Ssim" or "Psnr")
-                .SequenceEqual(["Vmaf", "Xpsnr", "MsSsim", "Ssim", "Psnr"]))
+                    "Vmaf" or "Xpsnr" or "Ssim" or "Psnr")
+                .SequenceEqual(["Vmaf", "Xpsnr", "Ssim", "Psnr"]))
                 throw new InvalidOperationException("主画面の評価指標列の順序が不正です。");
             qualityResults[(original[1].Descriptor.Id, QualityMetric.Ssim)] = new QualityResult(QualityMetric.Ssim, 2, [new QualityFrame(0, 2)]);
             qualityResults[(original[2].Descriptor.Id, QualityMetric.Ssim)] = new QualityResult(QualityMetric.Ssim, 10, [new QualityFrame(0, 10)]);
             RefreshQualityValues();
             if (FindName("SortSelect") is not null ||
                 !Equals(VideoList.Columns.Single(column => column.SortMemberPath == "Bitrate").Header, "kbps") ||
-                VideoList.Columns.Where(column => column.SortMemberPath is "Resolution" or "FrameRate" or "Codec" or "Bitrate" or "Vmaf" or "Ssim" or "Psnr" or "Xpsnr" or "MsSsim")
+                VideoList.Columns.Where(column => column.SortMemberPath is "Resolution" or "FrameRate" or "Codec" or "Bitrate" or "Vmaf" or "Ssim" or "Psnr" or "Xpsnr")
                     .Any(column => column.MaxWidth > 115))
                 throw new InvalidOperationException("列の省略名・幅またはソート選択欄の削除が不正です。");
             UpdateLayout();

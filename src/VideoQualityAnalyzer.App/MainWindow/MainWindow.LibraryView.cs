@@ -111,7 +111,6 @@ public partial class MainWindow
             entry.SsimAverage = qualityResults.TryGetValue((entry.Descriptor.Id, QualityMetric.Ssim), out var ssim) ? ssim.Average : null;
             entry.PsnrAverage = qualityResults.TryGetValue((entry.Descriptor.Id, QualityMetric.Psnr), out var psnr) ? psnr.Average : null;
             entry.XpsnrAverage = qualityResults.TryGetValue((entry.Descriptor.Id, QualityMetric.Xpsnr), out var xpsnr) ? xpsnr.Average : null;
-            entry.MsSsimAverage = qualityResults.TryGetValue((entry.Descriptor.Id, QualityMetric.MsSsim), out var msSsim) ? msSsim.Average : null;
         }
         RefreshEmbeddedGraphs();
         RefreshEvaluatedPlayback();

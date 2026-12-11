@@ -10,7 +10,6 @@ internal static class QualityMetricHelp
         QualityMetric.Ssim => "SSIM：元動画と比較動画の明るさ・コントラスト・構造の類似度を評価します。1に近いほど似ています。",
         QualityMetric.Psnr => "PSNR：元動画との画素の誤差を、dB（デシベル）で表します。大きいほど誤差が小さいことを示します。完全一致による無限大は現在の平均集計から除外します。",
         QualityMetric.Xpsnr => "XPSNR：見え方を考慮した画素誤差をdBで表します。フレームごとはY・U・Vの有限値の最小値を表示し、その算術平均を集計します。完全一致の無限大は除外します。",
-        QualityMetric.MsSsim => "MS-SSIM：複数の縮尺で構造の類似度を評価します。1に近いほど似ています。",
         _ => throw new ArgumentException("評価指標が不正です。")
     };
 }

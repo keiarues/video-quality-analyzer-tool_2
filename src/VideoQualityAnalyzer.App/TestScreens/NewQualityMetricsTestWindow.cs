@@ -6,7 +6,7 @@ using VideoQualityAnalyzer.Media;
 
 namespace VideoQualityAnalyzer.App;
 
-// 新しい指標を本体と独立して実動画で検証する画面。
+// XPSNRを本体と独立して実動画で検証する画面。
 public sealed class NewQualityMetricsTestWindow : Window
 {
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
@@ -15,7 +15,7 @@ public sealed class NewQualityMetricsTestWindow : Window
     {
         if (paths.Length != 2) throw new ArgumentException("元動画と比較動画を2本指定してください。");
         Style = (Style)Application.Current.FindResource(typeof(Window));
-        Title = "XPSNR・MS-SSIM検証";
+        Title = "XPSNR検証";
         Width = 700; Height = 230;
         Content = new StackPanel { Margin = new Thickness(16), Children =
         {
@@ -34,7 +34,7 @@ public sealed class NewQualityMetricsTestWindow : Window
                 var fps = Math.Min(reference.AverageFrameRate, candidate.AverageFrameRate);
                 var evaluator = new QualityEvaluationService(executable);
                 var values = new Dictionary<(string VideoId, QualityMetric Metric), QualityResult>();
-                foreach (var metric in new[] { QualityMetric.Xpsnr, QualityMetric.MsSsim })
+                foreach (var metric in new[] { QualityMetric.Xpsnr })
                 {
                     status.Text = $"{QualityMetricName.Display(metric)}を評価中…";
                     var full = await evaluator.EvaluateAsync(reference, candidate, metric, null, CancellationToken.None);
@@ -52,9 +52,10 @@ public sealed class NewQualityMetricsTestWindow : Window
                     };
                 }
                 var csv = QualityCsvExporter.Summary(reference, [new QualityCsvItem(candidate, "検証")], values);
-                if (!csv.Contains("XPSNR,MS-SSIM") || !csv.Contains("XPSNR評価条件") || !csv.Contains("MS-SSIM評価条件"))
+                if (!csv.StartsWith("比較動画番号,元動画名,比較動画名,グループ,幅,高さ,fps,長さ秒,ビットレートkbps,ビットレート取得元,VMAF,SSIM,PSNR,XPSNR," +
+                    "VMAF評価条件", StringComparison.Ordinal) || !csv.Contains("XPSNR評価条件"))
                     throw new InvalidDataException("CSVの新しい指標列が不正です。");
-                status.Text = "合格：XPSNR・MS-SSIMの全編評価、部分評価、CSV列を確認しました。";
+                status.Text = "合格：XPSNRの全編評価、部分評価、CSV列を確認しました。";
                 Console.WriteLine(status.Text);
                 if (automatic) Application.Current.Shutdown(0);
             }

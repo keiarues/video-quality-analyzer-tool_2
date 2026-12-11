@@ -15,21 +15,20 @@ public static class QualityMetricFilter
 
     public static string For(QualityMetric metric, bool singleThread = false) => metric switch
     {
-        QualityMetric.Vmaf => Libvmaf("", singleThread),
-        QualityMetric.MsSsim => Libvmaf("feature=name=float_ms_ssim:", singleThread),
+        QualityMetric.Vmaf => Libvmaf(singleThread),
         QualityMetric.Ssim => "ssim=stats_file=metric.log:shortest=1",
         QualityMetric.Psnr => "psnr=stats_file=metric.log:shortest=1",
         QualityMetric.Xpsnr => "xpsnr=stats_file=metric.log:shortest=1",
         _ => throw new ArgumentException("評価指標が不正です。")
     };
 
-    private static string Libvmaf(string feature, bool singleThread) =>
-        $"libvmaf={feature}log_fmt=json:log_path=metric.json:" + (singleThread ? "n_threads=1:" : "") + "shortest=1";
+    private static string Libvmaf(bool singleThread) =>
+        "libvmaf=log_fmt=json:log_path=metric.json:" + (singleThread ? "n_threads=1:" : "") + "shortest=1";
 
     public static async Task<QualityResult> ReadResultAsync(QualityMetric metric, string directory, CancellationToken token)
     {
-        if (metric is QualityMetric.Vmaf or QualityMetric.MsSsim)
-            return QualityEvaluationService.ParseLibvmaf(metric,
+        if (metric == QualityMetric.Vmaf)
+            return QualityEvaluationService.ParseVmaf(
                 await File.ReadAllTextAsync(Path.Combine(directory, "metric.json"), token));
         var log = await File.ReadAllTextAsync(Path.Combine(directory, "metric.log"), token);
         return metric == QualityMetric.Xpsnr ? ParseXpsnr(log) : QualityEvaluationService.ParseStats(metric, log);

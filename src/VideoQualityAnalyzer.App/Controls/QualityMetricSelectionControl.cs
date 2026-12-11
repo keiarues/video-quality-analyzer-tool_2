@@ -13,7 +13,7 @@ namespace VideoQualityAnalyzer.App;
 public sealed class QualityMetricSelectionControl : UserControl
 {
     private readonly Dictionary<QualityMetric, CheckBox> metrics = [];
-    private readonly UniformGrid cards = new() { Columns = 5 };
+    private readonly UniformGrid cards = new() { Columns = 4 };
     private readonly TextBlock selectionText = new() { Margin = new Thickness(4, 8, 4, 4), TextWrapping = TextWrapping.Wrap };
     public QualityMetric[] SelectedMetrics => QualityMetricDisplayOrder.All.Where(metric => metrics[metric].IsChecked == true).ToArray();
     internal double CardHeight => metrics.Values.First().ActualHeight;
@@ -32,7 +32,6 @@ public sealed class QualityMetricSelectionControl : UserControl
             {
                 QualityMetric.Vmaf => ("見た目に近い画質を推定", "0～100／高いほど良好"),
                 QualityMetric.Xpsnr => ("見え方を考慮した画素誤差", "dB／高いほど良好"),
-                QualityMetric.MsSsim => ("複数の縮尺で構造を比較", "1に近いほど類似"),
                 QualityMetric.Ssim => ("明るさ・構造を比較", "1に近いほど類似"),
                 QualityMetric.Psnr => ("画素ごとの誤差を比較", "dB／高いほど良好"),
                 _ => throw new ArgumentException("評価指標が不正です。")
@@ -110,7 +109,7 @@ public sealed class QualityMetricSelectionControl : UserControl
 
     internal void VerifyMultipleSelection()
     {
-        if (cards.Columns != 5 || cards.Children.Count != QualityMetricDisplayOrder.All.Length ||
+        if (cards.Columns != 4 || cards.Children.Count != QualityMetricDisplayOrder.All.Length ||
             QualityMetricDisplayOrder.All.Where((metric, index) => !ReferenceEquals(cards.Children[index], metrics[metric])).Any())
             throw new InvalidOperationException("評価指標カードの並びまたは横一列表示が不正です。");
         void Toggle(QualityMetric metric) => ((IToggleProvider)new CheckBoxAutomationPeer(metrics[metric])
@@ -124,9 +123,9 @@ public sealed class QualityMetricSelectionControl : UserControl
             throw new InvalidOperationException("1枚の切り替えが他の指標へ影響しています。");
         Toggle(QualityMetric.Vmaf); Toggle(QualityMetric.Psnr);
         if (SelectedMetrics.Length != 0) throw new InvalidOperationException("指標を解除できません。");
-        SetSelectedMetrics([QualityMetric.Xpsnr, QualityMetric.MsSsim]);
-        if (!SelectedMetrics.SequenceEqual([QualityMetric.Xpsnr, QualityMetric.MsSsim]))
-            throw new InvalidOperationException("XPSNR・MS-SSIMを選択できません。");
+        SetSelectedMetrics([QualityMetric.Xpsnr, QualityMetric.Psnr]);
+        if (!SelectedMetrics.SequenceEqual([QualityMetric.Xpsnr, QualityMetric.Psnr]))
+            throw new InvalidOperationException("XPSNR・PSNRを選択できません。");
         SetSelectedMetrics([QualityMetric.Vmaf, QualityMetric.Ssim]);
     }
 }

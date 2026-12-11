@@ -14,7 +14,7 @@
 | MainWindow/MainWindow.StartupVerification.cs | 主画面の高密度寸法、映像とグラフの最小化、一覧幅の復元 | `--verify-main-density` など |
 | GraphPlaybackTestWindow.cs | グラフ表示中の再生 | `--graph-playback-test` |
 | GraphImageSaveWindow.Verification.cs | グラフ画像保存画面のサンプル・画像出力、画像テーマの即時切り替え | `--test-graph-image --auto` |
-| NewQualityMetricsTestWindow.cs | XPSNR・MS-SSIMの全編・部分評価とCSV列。同fps・異fpsの実動画を使用 | `--test-new-quality-metrics --auto 元動画 比較動画` |
+| NewQualityMetricsTestWindow.cs | XPSNRの全編・部分評価とCSV列。同fps・異fpsの実動画を使用 | `--test-new-quality-metrics --auto 元動画 比較動画` |
 | DarkPaletteTestWindow.cs | 共通の暗色配色。実グラフ・操作部品・一覧と、メニュー・選択欄の展開画像を確認 | `--test-dark-palette --auto` |
 | FluentThemeTestWindow.cs | Fluent Darkの標準部品と展開メニュー・コンボボックスの画像を確認 | `--test-fluent-theme --auto` |
 | DisplayStyleTestWindow.cs | 4つのThemeModeと対応パレット、標準部品、タブの選択表示、グラフ色、設定値の保存・読み込みを確認 | `--test-display-style --auto --theme Light` など |
