@@ -68,6 +68,8 @@ public sealed partial class QualityGraphPanel
         var groupEnds = new Dictionary<string, (Point First, Point Last)>();
         var groupOrder = new List<string>();
         var filePoints = new List<Point>();
+        var filePointRadii = new List<double>();
+        var selectedFilePoints = new List<bool>();
         var valueLabels = new List<(TextBlock Label, Point Anchor)>();
         for (var index = 0; index < available.Length; index++)
         {
@@ -95,14 +97,20 @@ public sealed partial class QualityGraphPanel
                     video.Name, timeArea, min, max);
                 displayedVideoIds.Add(video.Id);
             }
-            var point = new Ellipse { Width = 12, Height = 12, Fill = color,
-                Stroke = isSelected ? palette.Selection : null, StrokeThickness = 2,
+            var emphasizePoint = hasExplicitFrameSelection && isSelected;
+            var diameter = emphasizePoint ? FileGraphPointStyle.SelectedDiameter : FileGraphPointStyle.NormalDiameter;
+            var point = new Ellipse { Width = diameter, Height = diameter, Fill = color,
+                Stroke = emphasizePoint ? palette.Selection : null,
+                StrokeThickness = emphasizePoint ? FileGraphPointStyle.SelectedStrokeThickness : 0,
                 Tag = video.Id, ToolTip = $"{video.Name}: {result.Average:F4} / {rates[index]:N0} kbps\n{result.Selection.Description}" +
                     (result.Selection.IsPartial ? "（評価対象のみの平均）" : ""), Cursor = System.Windows.Input.Cursors.Hand };
-            Canvas.SetLeft(point, fileArea.Left + rates[index] / maxRate * fileArea.Width - 6);
-            Canvas.SetTop(point, fileArea.Top + (fileMax - result.Average) / (fileMax - fileMin) * fileArea.Height - 6);
-            var center = new Point(Canvas.GetLeft(point) + 6, Canvas.GetTop(point) + 6);
+            var center = new Point(fileArea.Left + rates[index] / maxRate * fileArea.Width,
+                fileArea.Top + (fileMax - result.Average) / (fileMax - fileMin) * fileArea.Height);
+            Canvas.SetLeft(point, center.X - diameter / 2);
+            Canvas.SetTop(point, center.Y - diameter / 2);
             filePoints.Add(center);
+            filePointRadii.Add(diameter / 2);
+            selectedFilePoints.Add(emphasizePoint);
             point.MouseLeftButtonDown += (_, e) => { SelectVideo(video.Id); e.Handled = true; };
             var group = FileGraphGroup.From(groups is not null && groups.TryGetValue(video.Id, out var assignedGroup)
                 ? assignedGroup : null);
@@ -119,6 +127,7 @@ public sealed partial class QualityGraphPanel
             averages.Children.Add(point);
             var label = new TextBlock { Text = FileGraphText.PointValue(result.Average, rates[index]),
                 FontSize = UiTheme.Small, Foreground = palette.Text, Background = palette.Plot,
+                FontWeight = emphasizePoint ? FontWeights.Bold : FontWeights.Normal,
                 MaxWidth = Math.Max(1, fileArea.Width - 4), TextTrimming = TextTrimming.CharacterEllipsis,
                 IsHitTestVisible = false, Tag = "点の評価値" };
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -150,7 +159,8 @@ public sealed partial class QualityGraphPanel
         }
         var layout = FileGraphLabelLayout.Arrange(fileArea, filePoints,
             groupLabels.Select(item => new FileGraphLabel(item.Anchor, item.Label.DesiredSize)).ToArray(),
-            valueLabels.Select(item => new FileGraphLabel(item.Anchor, item.Label.DesiredSize)).ToArray());
+            valueLabels.Select(item => new FileGraphLabel(item.Anchor, item.Label.DesiredSize)).ToArray(),
+            filePointRadii, selectedFilePoints);
         for (var index = 0; index < valueLabels.Count; index++)
         {
             if (layout.Values[index].IsEmpty) continue;

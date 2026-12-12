@@ -229,6 +229,7 @@ internal sealed partial class GraphImageSaveWindow
         }
         graph.UpdateData([], [], null); RefreshPreview();
         if (preview.Source is null) throw new InvalidOperationException("空のデータを出力できません。");
+        byte[]? unselectedPixels = null;
         var production = new GraphImageSaveWindow(CreateSampleSource());
         try
         {
@@ -254,6 +255,7 @@ internal sealed partial class GraphImageSaveWindow
                     ((SolidColorBrush)GraphPalette.ForExport(GraphImageTheme.Dark).Surface).Color)
                     throw new InvalidOperationException("本体用の保存画像がダーク配色ではありません。");
             }
+            unselectedPixels = Pixels(production.RequirePreview());
             production.imageTheme.SelectedIndex = (int)GraphImageTheme.Light;
             if (FirstPixel(production.RequirePreview()) != Colors.White)
                 throw new InvalidOperationException("本体用の画像保存画面でライト画像に戻せません。");
@@ -267,6 +269,26 @@ internal sealed partial class GraphImageSaveWindow
             productionEncoder.Save(stream);
         }
         finally { production.Close(); }
+        var selectedSource = CreateSampleSource();
+        selectedSource = selectedSource with { SelectedVideos = [selectedSource.AllVideos[15]],
+            ExplicitFrameSelection = true };
+        var selectedWindow = new GraphImageSaveWindow(selectedSource);
+        try
+        {
+            selectedWindow.Show(); selectedWindow.UpdateLayout(); await Task.Delay(150);
+            selectedWindow.imageTheme.SelectedIndex = (int)GraphImageTheme.Dark;
+            selectedWindow.RefreshPreview();
+            var selectedPixels = Pixels(selectedWindow.RequirePreview());
+            if (unselectedPixels is null || unselectedPixels.SequenceEqual(selectedPixels))
+                throw new InvalidOperationException("選択点の強調がPNGプレビューに反映されません。");
+            var selectedPng = Path.Combine(directory, "selected-point.png");
+            selectedWindow.SavePng(selectedPng);
+            using var selectedStream = File.OpenRead(selectedPng);
+            var selectedImage = new PngBitmapDecoder(selectedStream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            if (!selectedPixels.SequenceEqual(Pixels(selectedImage.Frames[0])))
+                throw new InvalidOperationException("選択点を強調したPNGとプレビューが一致しません。");
+        }
+        finally { selectedWindow.Close(); }
         File.WriteAllText(Path.Combine(directory, "result.txt"), "合格：PNGの初期ファイル名、ライト・ダーク画像の即時切り替えと保存、30件、3指標×2対象、評価方式の双方向切り替え、9サイズ選択（1024×768・1600×1200を含む）、初期値1024×768・表示100%、6フォント倍率、通常・最大化・リサイズ時の全画素一致、解像度変更時のタイトル画素一致、1280×960指定、200%・100%・全体表示。サンプルは架空データ。");
         resizeTimer.Stop(); Console.WriteLine("グラフ画像保存テスト：合格");
     }

@@ -9,36 +9,52 @@ internal sealed record FileGraphLabelLayoutResult(IReadOnlyList<Rect> GroupNames
 // 画面とPNGの座標系で同じ候補順・衝突判定を使う。文字の実寸は呼び出し側で測る。
 internal static class FileGraphLabelLayout
 {
-    private const double PointRadius = 6;
     private const double Gap = 8;
 
     public static FileGraphLabelLayoutResult Arrange(Rect plot, IReadOnlyList<Point> points,
-        IReadOnlyList<FileGraphLabel> groupNames, IReadOnlyList<FileGraphLabel> values)
+        IReadOnlyList<FileGraphLabel> groupNames, IReadOnlyList<FileGraphLabel> values,
+        IReadOnlyList<double>? pointRadii = null, IReadOnlyList<bool>? priorityValues = null)
     {
-        var pointBounds = points.Select(point => new Rect(point.X - PointRadius - 2, point.Y - PointRadius - 2,
-            (PointRadius + 2) * 2, (PointRadius + 2) * 2)).ToArray();
+        if (pointRadii is not null && pointRadii.Count != points.Count)
+            throw new ArgumentException("点と半径の件数が異なります。", nameof(pointRadii));
+        if (priorityValues is not null && priorityValues.Count != values.Count)
+            throw new ArgumentException("評価値と優先度の件数が異なります。", nameof(priorityValues));
+        var pointBounds = points.Select((point, index) =>
+        {
+            var radius = (pointRadii?[index] ?? FileGraphPointStyle.NormalDiameter / 2) + 2;
+            return new Rect(point.X - radius, point.Y - radius, radius * 2, radius * 2);
+        }).ToArray();
+        double RadiusAt(Point anchor)
+        {
+            if (pointRadii is null) return FileGraphPointStyle.NormalDiameter / 2;
+            var radius = points.Select((point, index) => point == anchor ? pointRadii[index] : 0)
+                .DefaultIfEmpty(0).Max();
+            return radius > 0 ? radius : FileGraphPointStyle.NormalDiameter / 2;
+        }
         var names = new List<Rect>(groupNames.Count);
         foreach (var label in groupNames)
-            names.Add(Choose(label, plot, pointBounds, names, []));
-        var valueBounds = new List<Rect>(values.Count);
-        foreach (var label in values)
+            names.Add(Choose(label, plot, pointBounds, names, [], RadiusAt(label.Anchor)));
+        var valueBounds = Enumerable.Repeat(Rect.Empty, values.Count).ToArray();
+        foreach (var index in Enumerable.Range(0, values.Count)
+            .OrderByDescending(index => priorityValues?[index] ?? false))
         {
-            var candidate = Choose(label, plot, pointBounds, names, valueBounds);
+            var label = values[index];
+            var candidate = Choose(label, plot, pointBounds, names, valueBounds, RadiusAt(label.Anchor));
             // 密集時は点のツールチップと凡例に値を残し、グラフ内の数値だけを省略する。
-            valueBounds.Add(Overlaps(candidate, pointBounds) || Overlaps(candidate, names) ||
-                Overlaps(candidate, valueBounds) ? Rect.Empty : candidate);
+            valueBounds[index] = Overlaps(candidate, pointBounds) || Overlaps(candidate, names) ||
+                Overlaps(candidate, valueBounds) ? Rect.Empty : candidate;
         }
         return new FileGraphLabelLayoutResult(names, valueBounds);
     }
 
     private static Rect Choose(FileGraphLabel label, Rect plot, IReadOnlyList<Rect> points,
-        IReadOnlyList<Rect> names, IReadOnlyList<Rect> values)
+        IReadOnlyList<Rect> names, IReadOnlyList<Rect> values, double pointRadius)
     {
         var width = label.Size.Width;
         var height = label.Size.Height;
         var x = label.Anchor.X;
         var y = label.Anchor.Y;
-        var offset = PointRadius + Gap;
+        var offset = pointRadius + Gap;
         Rect[] candidates =
         [
             new(x + offset, y - height / 2, width, height),

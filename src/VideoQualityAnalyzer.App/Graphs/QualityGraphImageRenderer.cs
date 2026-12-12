@@ -30,10 +30,12 @@ internal static class QualityGraphImageRenderer
         var medium = MediumFontPixels * fontScale;
         var typeface = new Typeface((FontFamily)Application.Current.FindResource("UiFontFamily"),
             FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        FormattedText Text(string value, double pixels, double maximumWidth = double.PositiveInfinity)
+        var boldTypeface = new Typeface((FontFamily)Application.Current.FindResource("UiFontFamily"),
+            FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        FormattedText Text(string value, double pixels, double maximumWidth = double.PositiveInfinity, bool bold = false)
         {
             var text = new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                typeface, pixels, palette.Text, 1);
+                bold ? boldTypeface : typeface, pixels, palette.Text, 1);
             if (double.IsFinite(maximumWidth))
             {
                 text.MaxTextWidth = Math.Max(1, maximumWidth);
@@ -47,8 +49,8 @@ internal static class QualityGraphImageRenderer
         var series = (target == GraphImageTarget.Frames && !showAllFrameGraphs
             ? allSeries.Where(item => item.Selected) : allSeries).ToArray();
         var partial = series.Any(item => item.Result.Selection.IsPartial);
-        var title = Text((partial ? "部分評価（評価対象のみ） " : "") + QualityMetricName.Display(metric) + (target == GraphImageTarget.Frames
-            ? " フレームグラフ：時刻（秒）と品質" : " " + FileGraphText.Title), medium, width - margin * 2);
+        var title = Text((partial ? "部分評価（評価対象のみ） " : "") +
+            (target == GraphImageTarget.Frames ? "時刻と品質" : FileGraphText.Title), medium, width - margin * 2);
         var legendTexts = series.Select(item => Text(target == GraphImageTarget.Frames ? item.Video.Name :
             $"{item.Video.Name}  {item.Result.Average:F4} / {item.Bitrate:N0} kbps", small)).ToArray();
         var contentWidth = width - margin * 2;
@@ -91,6 +93,12 @@ internal static class QualityGraphImageRenderer
             drawing.DrawRectangle(palette.Surface, null, new Rect(0, 0, width, height));
             drawing.DrawText(title, new Point(margin, margin));
             drawing.DrawText(qualityGuide, new Point(left + 4, top - qualityGuide.Height - 4));
+            if (target == GraphImageTarget.Files)
+            {
+                var guide = Text(FileGraphText.PointGuide, small);
+                drawing.DrawText(guide, new Point(Math.Max(left + qualityGuide.WidthIncludingTrailingWhitespace + 12,
+                    plot.Right - guide.WidthIncludingTrailingWhitespace), top - guide.Height - 4));
+            }
             drawing.DrawRectangle(palette.Plot, null, plot);
             var gridPen = new Pen(palette.Grid, 1);
             for (var index = 0; index <= xDivisions; index++)
@@ -178,6 +186,9 @@ internal static class QualityGraphImageRenderer
             {
                 var files = series.Where(item => double.IsFinite(item.Result.Average)).ToArray();
                 var points = files.Select(item => Position(item.Bitrate, item.Result.Average)).ToArray();
+                var selectedPoints = files.Select(item => item.Selected && explicitFrameSelection).ToArray();
+                var pointRadii = files.Select(item => item.Selected && explicitFrameSelection
+                    ? FileGraphPointStyle.SelectedDiameter / 2 : FileGraphPointStyle.NormalDiameter / 2).ToArray();
                 var nameEntries = files.Select((item, index) => (item, index))
                     .Where(entry => FileGraphGroup.From(entry.item.Group).HasName)
                     .GroupBy(entry => entry.item.Group!)
@@ -187,15 +198,20 @@ internal static class QualityGraphImageRenderer
                             (Group: group.Key, Anchor: points[group.Last().index]) }).ToArray();
                 var groupTexts = nameEntries.Select(entry => Text(entry.Group, small, plot.Width - 4)).ToArray();
                 var valueTexts = files.Select(item => Text(FileGraphText.PointValue(item.Result.Average, item.Bitrate),
-                    small, plot.Width - 4)).ToArray();
+                    small, plot.Width - 4, item.Selected && explicitFrameSelection)).ToArray();
                 var layout = FileGraphLabelLayout.Arrange(plot, points,
                     nameEntries.Select((entry, index) => new FileGraphLabel(entry.Anchor,
                         new Size(groupTexts[index].WidthIncludingTrailingWhitespace, groupTexts[index].Height))).ToArray(),
                     points.Select((point, index) => new FileGraphLabel(point,
-                        new Size(valueTexts[index].WidthIncludingTrailingWhitespace, valueTexts[index].Height))).ToArray());
+                        new Size(valueTexts[index].WidthIncludingTrailingWhitespace, valueTexts[index].Height))).ToArray(),
+                    pointRadii, selectedPoints);
                 for (var index = 0; index < files.Length; index++)
-                    drawing.DrawEllipse(files[index].Color, files[index].Selected ? new Pen(palette.Selection, 2) : null,
-                        points[index], 6, 6);
+                {
+                    var emphasizePoint = files[index].Selected && explicitFrameSelection;
+                    drawing.DrawEllipse(files[index].Color,
+                        emphasizePoint ? new Pen(palette.Selection, FileGraphPointStyle.SelectedStrokeThickness) : null,
+                        points[index], pointRadii[index], pointRadii[index]);
+                }
                 for (var index = 0; index < valueTexts.Length; index++)
                 {
                     if (layout.Values[index].IsEmpty) continue;

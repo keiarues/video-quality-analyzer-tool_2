@@ -11,7 +11,9 @@ namespace VideoQualityAnalyzer.App;
 // グループ端点名と評価値の配置を本体へ組み込む前に確認する専用画面。
 internal sealed class FileGraphGroupLabelsTestWindow : Window
 {
-    private readonly Canvas graph = new() { Background = Brushes.White };
+    private const int SelectedIndex = 7;
+    private readonly Canvas graph = new();
+    private readonly GraphPalette palette = GraphPalette.Screen;
     private readonly Point[] points =
     [
         new(115, 335), new(260, 260), new(400, 215), new(145, 235), new(315, 165),
@@ -25,12 +27,13 @@ internal sealed class FileGraphGroupLabelsTestWindow : Window
         Style = (Style)Application.Current.FindResource(typeof(Window));
         Title = "ファイルグラフ・グループ名配置テスト";
         Width = 900; Height = 570; MinWidth = 850; MinHeight = 530;
+        graph.Background = palette.Plot;
         var root = new DockPanel { Margin = new Thickness(12) };
         Content = root;
         var heading = new TextBlock { Text = "12本の動画・3グループ＋未設定：接続線と点の数値を確認",
             Style = (Style)FindResource("UiTitleStyle"), Margin = new Thickness(4, 2, 4, 8) };
         DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
-        var note = new TextBlock { Text = "グループ未設定の2本も線で結びます。点の数値は評価値（小数2桁） / kbpsです。",
+        var note = new TextBlock { Text = "グループ未設定の2本も線で結びます。点の数値は評価値（小数2桁） / kbpsです。白い太枠が選択点です。",
             Margin = new Thickness(4, 0, 4, 8) };
         DockPanel.SetDock(note, Dock.Top); root.Children.Add(note);
         root.Children.Add(graph);
@@ -58,9 +61,12 @@ internal sealed class FileGraphGroupLabelsTestWindow : Window
                 ? new[] { group.First().index } : new[] { group.First().index, group.Last().index }).ToArray();
         var names = ends.Select(index => new FileGraphLabel(points[index], new Size(58, 20))).ToArray();
         var values = points.Select(point => new FileGraphLabel(point, new Size(104, 17))).ToArray();
-        layout = FileGraphLabelLayout.Arrange(plot, points, names, values);
-        var background = new Rectangle { Width = plot.Width, Height = plot.Height, Fill = Brushes.White,
-            Stroke = Brushes.LightGray };
+        layout = FileGraphLabelLayout.Arrange(plot, points, names, values,
+            points.Select((_, index) => index == SelectedIndex ? FileGraphPointStyle.SelectedDiameter / 2 :
+                FileGraphPointStyle.NormalDiameter / 2).ToArray(),
+            points.Select((_, index) => index == SelectedIndex).ToArray());
+        var background = new Rectangle { Width = plot.Width, Height = plot.Height, Fill = palette.Plot,
+            Stroke = palette.Grid };
         Canvas.SetLeft(background, plot.Left); Canvas.SetTop(background, plot.Top); graph.Children.Add(background);
         foreach (var group in groups.Distinct())
         {
@@ -68,25 +74,32 @@ internal sealed class FileGraphGroupLabelsTestWindow : Window
             for (var index = 1; index < indices.Length; index++)
                 graph.Children.Add(new Line { X1 = points[indices[index - 1]].X, Y1 = points[indices[index - 1]].Y,
                     X2 = points[indices[index]].X, Y2 = points[indices[index]].Y,
-                    Stroke = Brushes.Gray, StrokeThickness = 1,
+                    Stroke = palette.Connection, StrokeThickness = 1,
                     Tag = FileGraphGroup.From(group).HasName ? null : "未設定グループ接続" });
         }
         for (var index = 0; index < points.Length; index++)
         {
-            var point = new Ellipse { Width = 12, Height = 12, Fill = Brushes.RoyalBlue };
-            Canvas.SetLeft(point, points[index].X - 6); Canvas.SetTop(point, points[index].Y - 6);
+            var selected = index == SelectedIndex;
+            var diameter = selected ? FileGraphPointStyle.SelectedDiameter : FileGraphPointStyle.NormalDiameter;
+            var point = new Ellipse { Width = diameter, Height = diameter, Fill = palette.Series[0],
+                Stroke = selected ? palette.Selection : null,
+                StrokeThickness = selected ? FileGraphPointStyle.SelectedStrokeThickness : 0,
+                Tag = selected ? "選択点" : null };
+            Canvas.SetLeft(point, points[index].X - diameter / 2);
+            Canvas.SetTop(point, points[index].Y - diameter / 2);
             graph.Children.Add(point);
             if (!layout.Values[index].IsEmpty)
                 AddLabel(FileGraphText.PointValue(0.91 + index * 0.006, 800 + index * 300),
-                    layout.Values[index], Brushes.DimGray);
+                    layout.Values[index], palette.Text, selected);
         }
         for (var index = 0; index < ends.Length; index++)
-            AddLabel(groups[ends[index]], layout.GroupNames[index], Brushes.DarkBlue);
+            AddLabel(groups[ends[index]], layout.GroupNames[index], palette.Text);
     }
 
-    private void AddLabel(string value, Rect bounds, Brush color)
+    private void AddLabel(string value, Rect bounds, Brush color, bool selected = false)
     {
-        var text = new TextBlock { Text = value, FontSize = 11, Foreground = color, Background = Brushes.White };
+        var text = new TextBlock { Text = value, FontSize = 11, Foreground = color, Background = palette.Plot,
+            FontWeight = selected ? FontWeights.Bold : FontWeights.Normal, Tag = selected ? "選択点の値" : null };
         Canvas.SetLeft(text, bounds.Left); Canvas.SetTop(text, bounds.Top); graph.Children.Add(text);
     }
 
@@ -99,6 +112,9 @@ internal sealed class FileGraphGroupLabelsTestWindow : Window
             FileGraphGroup.From(null) != FileGraphGroup.From(" ") ||
             !pointValue.StartsWith("0.91 / ") || pointValue.Contains("kbps"))
             throw new InvalidOperationException("未設定グループの接続または点の数値表記が不正です。");
+        if (graph.Children.OfType<Ellipse>().Single(point => Equals(point.Tag, "選択点")) is not { Width: 24, StrokeThickness: 4 } ||
+            graph.Children.OfType<TextBlock>().Single(text => Equals(text.Tag, "選択点の値")).FontWeight != FontWeights.Bold)
+            throw new InvalidOperationException("選択点の太枠または数値の太字が不正です。");
         for (var index = 0; index < layout.GroupNames.Count; index++)
         {
             var name = layout.GroupNames[index];

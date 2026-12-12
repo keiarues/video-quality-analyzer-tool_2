@@ -98,7 +98,7 @@ public sealed partial class QualityGraphPanel : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Insert(1, new ColumnDefinition { Width = new GridLength(10) });
-        var leftGraph = MakeGraph("フレームグラフ：時刻（秒）と品質", timeline);
+        var leftGraph = MakeGraph("時刻と品質", timeline);
         if (showFrameControls)
         {
             var title = (TextBlock)leftGraph.Children[0];
@@ -130,6 +130,14 @@ public sealed partial class QualityGraphPanel : UserControl
             leftGraph.Children.Add(layers);
         }
         var rightGraph = MakeGraph(FileGraphText.Title, averages);
+        var fileTitle = (TextBlock)rightGraph.Children[0];
+        rightGraph.Children.RemoveAt(0);
+        var fileHeader = new WrapPanel();
+        fileHeader.Children.Add(fileTitle);
+        fileHeader.Children.Add(new TextBlock { Text = FileGraphText.PointGuide, FontSize = UiTheme.Small,
+            Foreground = palette.Text, Opacity = 0.7, Margin = new Thickness(8, 9, 4, 8) });
+        DockPanel.SetDock(fileHeader, Dock.Top);
+        rightGraph.Children.Insert(0, fileHeader);
         var legendScroll = new ScrollViewer { Content = legend, MaxHeight = 180,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var legendBody = new DockPanel();
@@ -244,8 +252,18 @@ public sealed partial class QualityGraphPanel : UserControl
         .Where(label => Equals(label.Tag, "グループ名")).Select(label => label.Text).ToArray();
     internal IReadOnlyList<string> FileValueLabelTexts => averages.Children.OfType<TextBlock>()
         .Where(label => Equals(label.Tag, "点の評価値")).Select(label => label.Text).ToArray();
+    internal bool SelectedFileValueBold => averages.Children.OfType<TextBlock>()
+        .Any(label => Equals(label.Tag, "点の評価値") && label.FontWeight == FontWeights.Bold);
     internal int UngroupedConnectionCount => averages.Children.OfType<Line>()
         .Count(line => Equals(line.Tag, "未設定グループ接続"));
+    internal (double Diameter, double StrokeThickness)? SelectedFilePointStyle
+    {
+        get
+        {
+            var point = averages.Children.OfType<Ellipse>().FirstOrDefault(item => item.Stroke is not null);
+            return point is null ? null : (point.Width, point.StrokeThickness);
+        }
+    }
     internal int FrameRawOverlayCount { get; private set; }
     public bool ShowFrameAverage => showFrameAverage;
     public bool ShowAllFrameGraphs => showAllFrameGraphs;

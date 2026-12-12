@@ -132,6 +132,7 @@ public partial class MainWindow
             if (QualityGraphHost.Content != qualityGraphPanel || Application.Current.Windows.Count != 1 ||
                 qualityGraphPanel.FilePointCount != 2 ||
                 !qualityGraphPanel.FileGroupLabelTexts.SequenceEqual(["画面確認グループ", "画面確認グループ"]) ||
+                qualityGraphPanel.SelectedFilePointStyle != (24d, 4d) || !qualityGraphPanel.SelectedFileValueBold ||
                 qualityGraphPanel.FileValueLabelTexts.Any(text => text.Contains("kbps") ||
                     !text.StartsWith("0.85 / ") && !text.StartsWith("0.86 / ")) ||
                 !qualityGraphPanel.DisplayedVideoIds.SequenceEqual(new[] { candidates[0].Descriptor.Id }))
@@ -162,6 +163,8 @@ public partial class MainWindow
                 throw new InvalidOperationException("非選択動画を非表示にできません。");
             VideoList.UnselectAll();
             await comparisonChangeTask;
+            if (qualityGraphPanel.SelectedFilePointStyle is not null || qualityGraphPanel.SelectedFileValueBold)
+                throw new InvalidOperationException("選択解除後もファイルグラフの点が強調されています。");
             qualityGraphPanel.FrameAverageCheck.IsChecked = true;
             if (qualityGraphPanel.DisplayedVideoIds.Count != 2 || qualityGraphPanel.FrameRawOverlayCount != 0)
                 throw new InvalidOperationException("選択なしの移動平均に元データが重なっています。");
