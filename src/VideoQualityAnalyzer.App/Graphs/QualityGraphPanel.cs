@@ -240,6 +240,8 @@ public sealed partial class QualityGraphPanel : UserControl
     private readonly HashSet<string> displayedVideoIds = [];
     public IReadOnlyCollection<string> DisplayedVideoIds => displayedVideoIds;
     public int FilePointCount => averages.Children.OfType<Ellipse>().Count();
+    internal IReadOnlyList<string> FileGroupLabelTexts => averages.Children.OfType<TextBlock>()
+        .Where(label => Equals(label.Tag, "グループ名")).Select(label => label.Text).ToArray();
     internal int FrameRawOverlayCount { get; private set; }
     public bool ShowFrameAverage => showFrameAverage;
     public bool ShowAllFrameGraphs => showAllFrameGraphs;

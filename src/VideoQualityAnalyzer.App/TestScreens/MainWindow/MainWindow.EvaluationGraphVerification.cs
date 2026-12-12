@@ -115,9 +115,14 @@ public partial class MainWindow
             await comparisonChangeTask;
             if (Math.Abs(CurrentPosition().TotalSeconds - CommonDuration().TotalSeconds * 0.25) > 0.05)
                 throw new InvalidOperationException("未評価のフレームグラフからシークできません。");
-            foreach (var entry in candidates)
-                qualityResults[(entry.Descriptor.Id, QualityMetric.Ssim)] = new QualityResult(QualityMetric.Ssim, 0.85,
+            for (var index = 0; index < candidates.Length; index++)
+            {
+                var entry = candidates[index];
+                entry.Group = "画面確認グループ";
+                qualityResults[(entry.Descriptor.Id, QualityMetric.Ssim)] = new QualityResult(QualityMetric.Ssim, 0.85 + index * 0.01,
                     [new QualityFrame(0, 0.8), new QualityFrame(10, 0.9), new QualityFrame(20, 0.85)]);
+            }
+            RefreshEmbeddedGraphs();
             RefreshQualityValues();
             VideoList.SelectedItems.Clear();
             VideoList.SelectedItem = candidates[0];
@@ -125,7 +130,9 @@ public partial class MainWindow
             qualityGraphPanel.SelectMetric(QualityMetric.Ssim);
             UpdateLayout();
             if (QualityGraphHost.Content != qualityGraphPanel || Application.Current.Windows.Count != 1 ||
-                qualityGraphPanel.FilePointCount != 2 || !qualityGraphPanel.DisplayedVideoIds.SequenceEqual(new[] { candidates[0].Descriptor.Id }))
+                qualityGraphPanel.FilePointCount != 2 ||
+                !qualityGraphPanel.FileGroupLabelTexts.SequenceEqual(["画面確認グループ", "画面確認グループ"]) ||
+                !qualityGraphPanel.DisplayedVideoIds.SequenceEqual(new[] { candidates[0].Descriptor.Id }))
                 throw new InvalidOperationException("主画面の評価結果または選択がグラフに反映されません。");
             if (qualityGraphPanel.FrameAverageCheck?.IsChecked != false ||
                 qualityGraphPanel.AllFrameGraphsCheck?.IsChecked != false)
