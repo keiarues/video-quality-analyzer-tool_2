@@ -17,7 +17,7 @@
 | NewQualityMetricsTestWindow.cs | XPSNRの全編・部分評価とCSV列。同fps・異fpsの実動画を使用 | `--test-new-quality-metrics --auto 元動画 比較動画` |
 | DarkPaletteTestWindow.cs | 共通の暗色配色。実グラフ・操作部品・一覧と、メニュー・選択欄の展開画像を確認 | `--test-dark-palette --auto` |
 | FrameGraphSmoothingTestWindow.cs | 模擬SSIMの10系列を使い、移動平均線と全グラフ表示を独立に切り替える。個別選択時は全グラフ表示オフで他系列を非表示、オンで薄く表示 | `--test-frame-graph-smoothing`、`--test-frame-graph-smoothing --auto` |
-| FileGraphGroupLabelsTestWindow.cs | 10点・3グループの端点名と評価値の配置、長い名前と密集時の数値省略 | `--test-file-graph-groups`、`--test-file-graph-groups --auto` |
+| FileGraphGroupLabelsTestWindow.cs | 12点・3グループと未設定の接続、端点名と評価値の配置、小数2桁の数値表記、密集時の数値省略 | `--test-file-graph-groups`、`--test-file-graph-groups --auto` |
 | FluentThemeTestWindow.cs | Fluent Darkの標準部品と展開メニュー・コンボボックスの画像を確認 | `--test-fluent-theme --auto` |
 | DisplayStyleTestWindow.cs | 4つのThemeModeと対応パレット、標準部品、タブの選択表示、グラフ色、設定値の保存・読み込みを確認 | `--test-display-style --auto --theme Light` など |
 | UiSizingTestWindow.cs | Windows 11基準の文字サイズ・標準部品の最小高さ・標準テンプレートを4テーマで確認 | `--test-ui-sizing --auto --theme Light` など |

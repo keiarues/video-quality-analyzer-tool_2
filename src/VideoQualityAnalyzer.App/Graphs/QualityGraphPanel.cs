@@ -129,7 +129,7 @@ public sealed partial class QualityGraphPanel : UserControl
             layers.Children.Add(playbackOverlay);
             leftGraph.Children.Add(layers);
         }
-        var rightGraph = MakeGraph("ファイルグラフ：平均ビットレート（kbps）と平均品質", averages);
+        var rightGraph = MakeGraph(FileGraphText.Title, averages);
         var legendScroll = new ScrollViewer { Content = legend, MaxHeight = 180,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var legendBody = new DockPanel();
@@ -242,6 +242,10 @@ public sealed partial class QualityGraphPanel : UserControl
     public int FilePointCount => averages.Children.OfType<Ellipse>().Count();
     internal IReadOnlyList<string> FileGroupLabelTexts => averages.Children.OfType<TextBlock>()
         .Where(label => Equals(label.Tag, "グループ名")).Select(label => label.Text).ToArray();
+    internal IReadOnlyList<string> FileValueLabelTexts => averages.Children.OfType<TextBlock>()
+        .Where(label => Equals(label.Tag, "点の評価値")).Select(label => label.Text).ToArray();
+    internal int UngroupedConnectionCount => averages.Children.OfType<Line>()
+        .Count(line => Equals(line.Tag, "未設定グループ接続"));
     internal int FrameRawOverlayCount { get; private set; }
     public bool ShowFrameAverage => showFrameAverage;
     public bool ShowAllFrameGraphs => showAllFrameGraphs;

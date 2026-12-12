@@ -48,7 +48,7 @@ internal static class QualityGraphImageRenderer
             ? allSeries.Where(item => item.Selected) : allSeries).ToArray();
         var partial = series.Any(item => item.Result.Selection.IsPartial);
         var title = Text((partial ? "部分評価（評価対象のみ） " : "") + QualityMetricName.Display(metric) + (target == GraphImageTarget.Frames
-            ? " フレームグラフ：時刻（秒）と品質" : " ファイルグラフ：平均ビットレート（kbps）と平均品質"), medium, width - margin * 2);
+            ? " フレームグラフ：時刻（秒）と品質" : " " + FileGraphText.Title), medium, width - margin * 2);
         var legendTexts = series.Select(item => Text(target == GraphImageTarget.Frames ? item.Video.Name :
             $"{item.Video.Name}  {item.Result.Average:F4} / {item.Bitrate:N0} kbps", small)).ToArray();
         var contentWidth = width - margin * 2;
@@ -140,15 +140,13 @@ internal static class QualityGraphImageRenderer
             }
             else
             {
-                var previous = new Dictionary<string, Point>();
+                var previous = new Dictionary<FileGraphGroup, Point>();
                 foreach (var item in series.Where(item => double.IsFinite(item.Result.Average)))
                 {
                     var point = Position(item.Bitrate, item.Result.Average);
-                    if (item.Group is { } group && !string.IsNullOrWhiteSpace(group))
-                    {
-                        if (previous.TryGetValue(group, out var last)) drawing.DrawLine(new Pen(palette.Connection, 1), last, point);
-                        previous[group] = point;
-                    }
+                    var group = FileGraphGroup.From(item.Group);
+                    if (previous.TryGetValue(group, out var last)) drawing.DrawLine(new Pen(palette.Connection, 1), last, point);
+                    previous[group] = point;
                 }
             }
             drawing.Pop();
@@ -181,14 +179,14 @@ internal static class QualityGraphImageRenderer
                 var files = series.Where(item => double.IsFinite(item.Result.Average)).ToArray();
                 var points = files.Select(item => Position(item.Bitrate, item.Result.Average)).ToArray();
                 var nameEntries = files.Select((item, index) => (item, index))
-                    .Where(entry => !string.IsNullOrWhiteSpace(entry.item.Group))
+                    .Where(entry => FileGraphGroup.From(entry.item.Group).HasName)
                     .GroupBy(entry => entry.item.Group!)
                     .SelectMany(group => group.First().index == group.Last().index
                         ? new[] { (Group: group.Key, Anchor: points[group.First().index]) }
                         : new[] { (Group: group.Key, Anchor: points[group.First().index]),
                             (Group: group.Key, Anchor: points[group.Last().index]) }).ToArray();
                 var groupTexts = nameEntries.Select(entry => Text(entry.Group, small, plot.Width - 4)).ToArray();
-                var valueTexts = files.Select(item => Text($"{item.Result.Average:F4} / {item.Bitrate:N0} kbps",
+                var valueTexts = files.Select(item => Text(FileGraphText.PointValue(item.Result.Average, item.Bitrate),
                     small, plot.Width - 4)).ToArray();
                 var layout = FileGraphLabelLayout.Arrange(plot, points,
                     nameEntries.Select((entry, index) => new FileGraphLabel(entry.Anchor,

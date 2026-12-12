@@ -132,8 +132,16 @@ public partial class MainWindow
             if (QualityGraphHost.Content != qualityGraphPanel || Application.Current.Windows.Count != 1 ||
                 qualityGraphPanel.FilePointCount != 2 ||
                 !qualityGraphPanel.FileGroupLabelTexts.SequenceEqual(["画面確認グループ", "画面確認グループ"]) ||
+                qualityGraphPanel.FileValueLabelTexts.Any(text => text.Contains("kbps") ||
+                    !text.StartsWith("0.85 / ") && !text.StartsWith("0.86 / ")) ||
                 !qualityGraphPanel.DisplayedVideoIds.SequenceEqual(new[] { candidates[0].Descriptor.Id }))
                 throw new InvalidOperationException("主画面の評価結果または選択がグラフに反映されません。");
+            foreach (var entry in candidates) entry.Group = "";
+            RefreshEmbeddedGraphs();
+            if (qualityGraphPanel.UngroupedConnectionCount != 1 || qualityGraphPanel.FileGroupLabelTexts.Count != 0)
+                throw new InvalidOperationException("グループ未設定の2点が接続されません。");
+            foreach (var entry in candidates) entry.Group = "画面確認グループ";
+            RefreshEmbeddedGraphs();
             if (qualityGraphPanel.FrameAverageCheck?.IsChecked != false ||
                 qualityGraphPanel.AllFrameGraphsCheck?.IsChecked != false)
                 throw new InvalidOperationException("フレームグラフのチェック初期値がオフではありません。");

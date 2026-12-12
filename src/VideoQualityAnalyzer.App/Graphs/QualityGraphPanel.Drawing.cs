@@ -64,7 +64,7 @@ public sealed partial class QualityGraphPanel
         var fileArea = PlotArea(averages);
         DrawAxes(timeline, timeArea, maximumTime, min, max, "秒", selected);
         DrawAxes(averages, fileArea, maxRate, fileMin, fileMax, "kbps", selected);
-        var previousPoints = new Dictionary<string, Point>();
+        var previousPoints = new Dictionary<FileGraphGroup, Point>();
         var groupEnds = new Dictionary<string, (Point First, Point Last)>();
         var groupOrder = new List<string>();
         var filePoints = new List<Point>();
@@ -104,17 +104,20 @@ public sealed partial class QualityGraphPanel
             var center = new Point(Canvas.GetLeft(point) + 6, Canvas.GetTop(point) + 6);
             filePoints.Add(center);
             point.MouseLeftButtonDown += (_, e) => { SelectVideo(video.Id); e.Handled = true; };
-            if (groups is not null && groups.TryGetValue(video.Id, out var group) && !string.IsNullOrWhiteSpace(group))
+            var group = FileGraphGroup.From(groups is not null && groups.TryGetValue(video.Id, out var assignedGroup)
+                ? assignedGroup : null);
+            if (previousPoints.TryGetValue(group, out var previous))
+                averages.Children.Add(new Line { X1 = previous.X, Y1 = previous.Y,
+                    X2 = center.X, Y2 = center.Y, Stroke = palette.Connection, StrokeThickness = 1,
+                    IsHitTestVisible = false, Tag = group.HasName ? null : "未設定グループ接続" });
+            previousPoints[group] = center;
+            if (group.HasName)
             {
-                if (previousPoints.TryGetValue(group, out var previous))
-                    averages.Children.Add(new Line { X1 = previous.X, Y1 = previous.Y,
-                        X2 = center.X, Y2 = center.Y, Stroke = palette.Connection, StrokeThickness = 1, IsHitTestVisible = false });
-                previousPoints[group] = center;
-                if (groupEnds.TryGetValue(group, out var ends)) groupEnds[group] = (ends.First, center);
-                else { groupOrder.Add(group); groupEnds[group] = (center, center); }
+                if (groupEnds.TryGetValue(group.Name, out var ends)) groupEnds[group.Name] = (ends.First, center);
+                else { groupOrder.Add(group.Name); groupEnds[group.Name] = (center, center); }
             }
             averages.Children.Add(point);
-            var label = new TextBlock { Text = $"{result.Average:F4} / {rates[index]:N0} kbps",
+            var label = new TextBlock { Text = FileGraphText.PointValue(result.Average, rates[index]),
                 FontSize = UiTheme.Small, Foreground = palette.Text, Background = palette.Plot,
                 MaxWidth = Math.Max(1, fileArea.Width - 4), TextTrimming = TextTrimming.CharacterEllipsis,
                 IsHitTestVisible = false, Tag = "点の評価値" };
