@@ -11,7 +11,7 @@ public sealed class GroupWindow : Window
         Style = (Style)Application.Current.FindResource(typeof(Window));
         Title = "グループ設定";
         Width = 420;
-        Height = 190;
+        Height = 235;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         var panel = new StackPanel { Margin = new Thickness(16) };
@@ -29,6 +29,21 @@ public sealed class GroupWindow : Window
         };
         UiTheme.ApplyStandardSizing(name);
         panel.Children.Add(name);
+        var hint = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(10, 8, 10, 8),
+            Margin = new Thickness(0, 10, 0, 10),
+            Child = new TextBlock
+            {
+                Text = "ヒント: フォルダごとドラッグ＆ドロップして登録すると、フォルダ名がグループ名になります。",
+                TextWrapping = TextWrapping.Wrap,
+                Style = (Style)Application.Current.FindResource("UiSmallTextStyle")
+            }
+        };
+        hint.SetResourceReference(Border.BorderBrushProperty, "UiPanelBorderBrush");
+        panel.Children.Add(hint);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         panel.Children.Add(buttons);
         var apply = new Button { Content = "適用", IsDefault = true,
@@ -47,6 +62,9 @@ public sealed class GroupWindow : Window
             if (name.Template.FindName("PART_EditableTextBox", name) is TextBox editor) editor.SelectAll();
             if (!verify) return;
             UpdateLayout();
+            if (hint.Child is not TextBlock { Text: var hintText } ||
+                !hintText.Contains("フォルダ名がグループ名になります。", StringComparison.Ordinal))
+                throw new InvalidOperationException("グループ設定のヒント表示が不正です。");
             var applyRight = apply.TranslatePoint(new Point(apply.ActualWidth, 0), this).X;
             var cancelLeft = cancel.TranslatePoint(new Point(), this).X;
             if (cancelLeft - applyRight < 7 ||
