@@ -101,19 +101,22 @@ public sealed partial class QualityGraphPanel : UserControl
         var leftGraph = MakeGraph("フレームグラフ：時刻（秒）と品質", timeline);
         if (showFrameControls)
         {
-            var options = new WrapPanel { Margin = new Thickness(4, 0, 4, 5) };
+            var title = (TextBlock)leftGraph.Children[0];
+            leftGraph.Children.RemoveAt(0);
+            var header = new WrapPanel { Margin = new Thickness(4, 0, 4, 5) };
             frameAverageCheck = new CheckBox { Content = "移動平均線", Margin = new Thickness(4, 0, 12, 0),
                 VerticalAlignment = VerticalAlignment.Center, ToolTip = "約1秒の移動平均と、選択動画の薄い元データを表示" };
-            allFrameGraphsCheck = new CheckBox { Content = "常にすべてのグラフを表示",
+            allFrameGraphsCheck = new CheckBox { Content = "全グラフ表示",
                 VerticalAlignment = VerticalAlignment.Center, ToolTip = "非選択の動画も薄い線で表示" };
             frameAverageCheck.Checked += (_, _) => SetFrameDisplayOptions(true, showAllFrameGraphs);
             frameAverageCheck.Unchecked += (_, _) => SetFrameDisplayOptions(false, showAllFrameGraphs);
             allFrameGraphsCheck.Checked += (_, _) => SetFrameDisplayOptions(showFrameAverage, true);
             allFrameGraphsCheck.Unchecked += (_, _) => SetFrameDisplayOptions(showFrameAverage, false);
-            options.Children.Add(frameAverageCheck);
-            options.Children.Add(allFrameGraphsCheck);
-            DockPanel.SetDock(options, Dock.Top);
-            leftGraph.Children.Insert(1, options);
+            header.Children.Add(title);
+            header.Children.Add(frameAverageCheck);
+            header.Children.Add(allFrameGraphsCheck);
+            DockPanel.SetDock(header, Dock.Top);
+            leftGraph.Children.Insert(0, header);
         }
         playbackCanvas = separatePlaybackLayer ? playbackOverlay : timeline;
         if (separatePlaybackLayer)

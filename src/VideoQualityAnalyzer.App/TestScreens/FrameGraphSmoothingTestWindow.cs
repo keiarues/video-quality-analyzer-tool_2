@@ -12,7 +12,7 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
 {
     private readonly CheckBox showAverage = new() { Content = "移動平均線", Margin = new Thickness(6),
         VerticalAlignment = VerticalAlignment.Center };
-    private readonly CheckBox showAllGraphs = new() { Content = "常にすべてのグラフを表示",
+    private readonly CheckBox showAllGraphs = new() { Content = "全グラフ表示",
         Margin = new Thickness(6), VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox selectedVideo = new() { Width = 150, Margin = new Thickness(6) };
     private readonly FrameGraphSmoothingPlot plot = new();
@@ -36,7 +36,7 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
         for (var index = 0; index < 10; index++) selectedVideo.Items.Add($"比較動画 {index + 1:00}");
         toolbar.Children.Add(selectedVideo);
         DockPanel.SetDock(toolbar, Dock.Top); root.Children.Add(toolbar);
-        var note = new TextBlock { Text = "動画を選ぶとその線だけを表示します。『常にすべて』をオンにすると他の9本も薄く表示します。移動平均をオンにした場合、選択動画の元データを薄く重ねます。",
+        var note = new TextBlock { Text = "動画を選ぶとその線だけを表示します。『全グラフ表示』をオンにすると他の9本も薄く表示します。移動平均をオンにした場合、選択動画の元データを薄く重ねます。",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 10),
             Foreground = (Brush)FindResource("UiMutedBrush") };
         DockPanel.SetDock(note, Dock.Top); root.Children.Add(note);
