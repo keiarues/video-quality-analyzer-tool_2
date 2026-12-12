@@ -11,9 +11,10 @@ public sealed class GroupWindow : Window
         Style = (Style)Application.Current.FindResource(typeof(Window));
         Title = "グループ設定";
         Width = 420;
-        Height = 235;
+        Height = 255;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
+        AllowDrop = true;
         var panel = new StackPanel { Margin = new Thickness(16) };
         Content = panel;
         panel.Children.Add(new TextBlock { Text = "グループ名（空欄で解除）", Margin = new Thickness(0, 0, 0, 8) });
@@ -35,15 +36,33 @@ public sealed class GroupWindow : Window
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(10, 8, 10, 8),
             Margin = new Thickness(0, 10, 0, 10),
-            Child = new TextBlock
+            Child = new StackPanel
             {
-                Text = "ヒント: フォルダごとドラッグ＆ドロップして登録すると、フォルダ名がグループ名になります。",
-                TextWrapping = TextWrapping.Wrap,
-                Style = (Style)Application.Current.FindResource("UiSmallTextStyle")
+                Children =
+                {
+                    new TextBlock { Text = "ファイル登録時のヒント", FontWeight = FontWeights.SemiBold },
+                    new TextBlock
+                    {
+                        Text = "ファイルを登録するとき、フォルダごとドラッグ＆ドロップすると、フォルダ名がグループ名になります。",
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 4, 0, 0),
+                        Style = (Style)Application.Current.FindResource("UiSmallTextStyle")
+                    }
+                }
             }
         };
         hint.SetResourceReference(Border.BorderBrushProperty, "UiPanelBorderBrush");
         panel.Children.Add(hint);
+        PreviewDragOver += (sender, e) =>
+        {
+            e.Effects = GroupFolderDrop.TryGetName(e.Data, out _) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        PreviewDrop += (_, e) =>
+        {
+            if (GroupFolderDrop.TryGetName(e.Data, out var groupName)) name.Text = groupName;
+            e.Handled = true;
+        };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         panel.Children.Add(buttons);
         var apply = new Button { Content = "適用", IsDefault = true,
@@ -62,7 +81,9 @@ public sealed class GroupWindow : Window
             if (name.Template.FindName("PART_EditableTextBox", name) is TextBox editor) editor.SelectAll();
             if (!verify) return;
             UpdateLayout();
-            if (hint.Child is not TextBlock { Text: var hintText } ||
+            if (hint.Child is not StackPanel { Children.Count: 2 } hintContent ||
+                hintContent.Children[0] is not TextBlock { Text: "ファイル登録時のヒント" } ||
+                hintContent.Children[1] is not TextBlock { Text: var hintText } ||
                 !hintText.Contains("フォルダ名がグループ名になります。", StringComparison.Ordinal))
                 throw new InvalidOperationException("グループ設定のヒント表示が不正です。");
             var applyRight = apply.TranslatePoint(new Point(apply.ActualWidth, 0), this).X;

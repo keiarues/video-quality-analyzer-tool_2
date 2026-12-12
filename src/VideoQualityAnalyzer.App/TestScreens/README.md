@@ -5,6 +5,7 @@
 | ファイル | 検証対象 | 起動引数 |
 |---|---|---|
 | FolderDropTestWindow.cs | フォルダー登録 | `--test-folder-drop` |
+| GroupFolderDropTestWindow.cs | グループ名への単一フォルダ入力と不正なドロップの拒否 | `--test-group-folder-drop --auto` |
 | FfmpegDownloadTestWindow.cs | FFmpegの取得 | `--test-ffmpeg-download` |
 | SettingsWindow.Verification.cs | 設定画面の無効な入力・保存拒否・自動検出・バージョン表示とダウンロード検証 | `--verify-settings-detection`、`--verify-ffmpeg-settings` |
 | CsvExportTestWindow.cs | 品質CSVの保存・読み戻し | `--test-csv-export --auto` |
