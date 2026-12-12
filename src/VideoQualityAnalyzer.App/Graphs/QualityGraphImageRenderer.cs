@@ -144,7 +144,7 @@ internal static class QualityGraphImageRenderer
                 foreach (var item in series.Where(item => double.IsFinite(item.Result.Average)))
                 {
                     var point = Position(item.Bitrate, item.Result.Average);
-                    if (item.Group is { } group)
+                    if (item.Group is { } group && !string.IsNullOrWhiteSpace(group))
                     {
                         if (previous.TryGetValue(group, out var last)) drawing.DrawLine(new Pen(palette.Connection, 1), last, point);
                         previous[group] = point;
@@ -177,18 +177,39 @@ internal static class QualityGraphImageRenderer
                 drawing.Pop();
             }
             if (target == GraphImageTarget.Files)
-                foreach (var item in series.Where(item => double.IsFinite(item.Result.Average)))
+            {
+                var files = series.Where(item => double.IsFinite(item.Result.Average)).ToArray();
+                var points = files.Select(item => Position(item.Bitrate, item.Result.Average)).ToArray();
+                var nameEntries = files.Select((item, index) => (item, index))
+                    .Where(entry => !string.IsNullOrWhiteSpace(entry.item.Group))
+                    .GroupBy(entry => entry.item.Group!)
+                    .SelectMany(group => group.First().index == group.Last().index
+                        ? new[] { (Group: group.Key, Anchor: points[group.First().index]) }
+                        : new[] { (Group: group.Key, Anchor: points[group.First().index]),
+                            (Group: group.Key, Anchor: points[group.Last().index]) }).ToArray();
+                var groupTexts = nameEntries.Select(entry => Text(entry.Group, small, plot.Width - 4)).ToArray();
+                var valueTexts = files.Select(item => Text($"{item.Result.Average:F4} / {item.Bitrate:N0} kbps",
+                    small, plot.Width - 4)).ToArray();
+                var layout = FileGraphLabelLayout.Arrange(plot, points,
+                    nameEntries.Select((entry, index) => new FileGraphLabel(entry.Anchor,
+                        new Size(groupTexts[index].WidthIncludingTrailingWhitespace, groupTexts[index].Height))).ToArray(),
+                    points.Select((point, index) => new FileGraphLabel(point,
+                        new Size(valueTexts[index].WidthIncludingTrailingWhitespace, valueTexts[index].Height))).ToArray());
+                for (var index = 0; index < files.Length; index++)
+                    drawing.DrawEllipse(files[index].Color, files[index].Selected ? new Pen(palette.Selection, 2) : null,
+                        points[index], 6, 6);
+                for (var index = 0; index < valueTexts.Length; index++)
                 {
-                    var point = Position(item.Bitrate, item.Result.Average);
-                    drawing.DrawEllipse(item.Color, item.Selected ? new Pen(palette.Selection, 2) : null, point, 6, 6);
-                    var label = Text($"{item.Result.Average:F4} / {item.Bitrate:N0} kbps", small, plot.Width);
-                    var labelY = point.Y - label.Height - 8;
-                    if (labelY < plot.Top) labelY = point.Y + 10;
-                    var location = new Point(Math.Clamp(point.X + 10, plot.Left, Math.Max(plot.Left, plot.Right - label.Width)),
-                        Math.Clamp(labelY, plot.Top, Math.Max(plot.Top, plot.Bottom - label.Height)));
-                    drawing.DrawRectangle(palette.Plot, null, new Rect(location, new Size(label.Width, label.Height)));
-                    drawing.DrawText(label, location);
+                    if (layout.Values[index].IsEmpty) continue;
+                    drawing.DrawRectangle(palette.Plot, null, layout.Values[index]);
+                    drawing.DrawText(valueTexts[index], layout.Values[index].TopLeft);
                 }
+                for (var index = 0; index < groupTexts.Length; index++)
+                {
+                    drawing.DrawRectangle(palette.Plot, null, layout.GroupNames[index]);
+                    drawing.DrawText(groupTexts[index], layout.GroupNames[index].TopLeft);
+                }
+            }
             if (series.Length == 0)
                 drawing.DrawText(Text("評価結果がありません。", small, plot.Width), new Point(plot.Left + 8, plot.Top + 8));
             // 凡例は出力サイズに合わせて折り返し、グラフを覆わないよう下部に配置する。

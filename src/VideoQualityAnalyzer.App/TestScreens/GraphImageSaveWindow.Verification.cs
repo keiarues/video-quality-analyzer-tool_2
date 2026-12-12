@@ -300,5 +300,6 @@ internal sealed partial class GraphImageSaveWindow
         var reference = new VideoDescriptor("sample-reference", "サンプル基準動画.mkv", 1920, 1080,
             "av1", 30, 30, TimeSpan.FromSeconds(30), false, 900, 1);
         return new GraphImageSaveSource(reference, videos, videos, results,
-            new Dictionary<string, string>(), QualityMetric.Vmaf);
+            videos.Select((video, index) => (video.Id, Group: new[] { "AV1", "H.265", "H.264" }[index / 10]))
+                .ToDictionary(item => item.Id, item => item.Group), QualityMetric.Vmaf);
     }}

@@ -76,13 +76,13 @@ internal sealed class QualityGraphLegendController
                         if (bounds.Contains(new Point(line.X1 + (line.X2 - line.X1) * step / 24,
                             line.Y1 + (line.Y2 - line.Y1) * step / 24))) score += 2;
                 }
-                else if (child is Ellipse || child is TextBlock { Tag: "点の評価値" })
+                else if (child is Ellipse || child is TextBlock { Tag: "点の評価値" or "グループ名" })
                 {
                     child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     var childBounds = new Rect(Canvas.GetLeft(child), Canvas.GetTop(child), child.DesiredSize.Width, child.DesiredSize.Height);
                     if (!bounds.IntersectsWith(childBounds)) continue;
                     var overlap = Rect.Intersect(bounds, childBounds);
-                    score += overlap.Width * overlap.Height + (child is Ellipse ? 1000 : 100);
+                    score += overlap.Width * overlap.Height + (child is Ellipse or TextBlock { Tag: "グループ名" } ? 1000 : 100);
                 }
             }
             return score;

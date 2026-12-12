@@ -65,6 +65,10 @@ public sealed partial class QualityGraphPanel
         DrawAxes(timeline, timeArea, maximumTime, min, max, "秒", selected);
         DrawAxes(averages, fileArea, maxRate, fileMin, fileMax, "kbps", selected);
         var previousPoints = new Dictionary<string, Point>();
+        var groupEnds = new Dictionary<string, (Point First, Point Last)>();
+        var groupOrder = new List<string>();
+        var filePoints = new List<Point>();
+        var valueLabels = new List<(TextBlock Label, Point Anchor)>();
         for (var index = 0; index < available.Length; index++)
         {
             var video = available[index];
@@ -97,25 +101,25 @@ public sealed partial class QualityGraphPanel
                     (result.Selection.IsPartial ? "（評価対象のみの平均）" : ""), Cursor = System.Windows.Input.Cursors.Hand };
             Canvas.SetLeft(point, fileArea.Left + rates[index] / maxRate * fileArea.Width - 6);
             Canvas.SetTop(point, fileArea.Top + (fileMax - result.Average) / (fileMax - fileMin) * fileArea.Height - 6);
+            var center = new Point(Canvas.GetLeft(point) + 6, Canvas.GetTop(point) + 6);
+            filePoints.Add(center);
             point.MouseLeftButtonDown += (_, e) => { SelectVideo(video.Id); e.Handled = true; };
-            if (groups is not null && groups.TryGetValue(video.Id, out var group))
+            if (groups is not null && groups.TryGetValue(video.Id, out var group) && !string.IsNullOrWhiteSpace(group))
             {
-                var center = new Point(Canvas.GetLeft(point) + 6, Canvas.GetTop(point) + 6);
                 if (previousPoints.TryGetValue(group, out var previous))
                     averages.Children.Add(new Line { X1 = previous.X, Y1 = previous.Y,
                         X2 = center.X, Y2 = center.Y, Stroke = palette.Connection, StrokeThickness = 1, IsHitTestVisible = false });
                 previousPoints[group] = center;
+                if (groupEnds.TryGetValue(group, out var ends)) groupEnds[group] = (ends.First, center);
+                else { groupOrder.Add(group); groupEnds[group] = (center, center); }
             }
             averages.Children.Add(point);
             var label = new TextBlock { Text = $"{result.Average:F4} / {rates[index]:N0} kbps",
                 FontSize = UiTheme.Small, Foreground = palette.Text, Background = palette.Plot,
+                MaxWidth = Math.Max(1, fileArea.Width - 4), TextTrimming = TextTrimming.CharacterEllipsis,
                 IsHitTestVisible = false, Tag = "点の評価値" };
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Canvas.SetLeft(label, Math.Clamp(Canvas.GetLeft(point) + 14, fileArea.Left,
-                Math.Max(fileArea.Left, averages.ActualWidth - label.DesiredSize.Width - 4)));
-            Canvas.SetTop(label, Math.Clamp(Canvas.GetTop(point) - label.DesiredSize.Height,
-                0, Math.Max(0, averages.ActualHeight - label.DesiredSize.Height)));
-            averages.Children.Add(label);
+            valueLabels.Add((label, center));
             var legendItem = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 2, 10, 2),
                 ToolTip = $"{video.Name} / {result.Average:F4} / {rates[index]:N0} kbps" };
             legendItem.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = color, Margin = new Thickness(0, 0, 5, 0) });
@@ -127,6 +131,35 @@ public sealed partial class QualityGraphPanel
             legendItem.Cursor = System.Windows.Input.Cursors.Hand;
             legendItem.MouseLeftButtonDown += (_, e) => { SelectVideo(video.Id); e.Handled = true; };
             legend.Children.Add(legendItem);
+        }
+        var groupLabels = new List<(TextBlock Label, Point Anchor)>();
+        foreach (var group in groupOrder)
+        {
+            var ends = groupEnds[group];
+            foreach (var anchor in ends.First == ends.Last ? new[] { ends.First } : new[] { ends.First, ends.Last })
+            {
+                var label = new TextBlock { Text = group, FontSize = UiTheme.Small, FontWeight = FontWeights.SemiBold,
+                    Foreground = palette.Text, Background = palette.Plot, MaxWidth = Math.Max(1, fileArea.Width - 4),
+                    TextTrimming = TextTrimming.CharacterEllipsis, IsHitTestVisible = false, Tag = "グループ名" };
+                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                groupLabels.Add((label, anchor));
+            }
+        }
+        var layout = FileGraphLabelLayout.Arrange(fileArea, filePoints,
+            groupLabels.Select(item => new FileGraphLabel(item.Anchor, item.Label.DesiredSize)).ToArray(),
+            valueLabels.Select(item => new FileGraphLabel(item.Anchor, item.Label.DesiredSize)).ToArray());
+        for (var index = 0; index < valueLabels.Count; index++)
+        {
+            if (layout.Values[index].IsEmpty) continue;
+            Canvas.SetLeft(valueLabels[index].Label, layout.Values[index].Left);
+            Canvas.SetTop(valueLabels[index].Label, layout.Values[index].Top);
+            averages.Children.Add(valueLabels[index].Label);
+        }
+        for (var index = 0; index < groupLabels.Count; index++)
+        {
+            Canvas.SetLeft(groupLabels[index].Label, layout.GroupNames[index].Left);
+            Canvas.SetTop(groupLabels[index].Label, layout.GroupNames[index].Top);
+            averages.Children.Add(groupLabels[index].Label);
         }
         legendController.Place();
         AttachPlaybackVisuals();

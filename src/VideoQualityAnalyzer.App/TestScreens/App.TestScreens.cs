@@ -40,6 +40,8 @@ public partial class App
             createWindow = () => new DarkPaletteTestWindow(automatic);
         else if (e.Args.Contains("--test-frame-graph-smoothing"))
             createWindow = () => new FrameGraphSmoothingTestWindow(automatic);
+        else if (e.Args.Contains("--test-file-graph-groups"))
+            createWindow = () => new FileGraphGroupLabelsTestWindow(automatic);
         else if (e.Args.Contains("--test-display-style"))
             createWindow = () => new DisplayStyleTestWindow(automatic);
         else if (e.Args.Contains("--test-ui-sizing"))
