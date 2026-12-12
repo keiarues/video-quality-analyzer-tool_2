@@ -38,6 +38,8 @@ public partial class App
             createWindow = () => new FluentThemeTestWindow(automatic);
         else if (e.Args.Contains("--test-dark-palette"))
             createWindow = () => new DarkPaletteTestWindow(automatic);
+        else if (e.Args.Contains("--test-frame-graph-smoothing"))
+            createWindow = () => new FrameGraphSmoothingTestWindow(automatic);
         else if (e.Args.Contains("--test-display-style"))
             createWindow = () => new DisplayStyleTestWindow(automatic);
         else if (e.Args.Contains("--test-ui-sizing"))
