@@ -8,7 +8,7 @@ namespace VideoQualityAnalyzer.App;
 
 public partial class MainWindow
 {
-    private double expandedSidebarWidth = 700;
+    private double expandedSidebarWidth = 420;
     private bool sidebarCollapsed;
 
     private void SidebarToggle_Click(object sender, RoutedEventArgs e)

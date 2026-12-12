@@ -64,6 +64,9 @@ public partial class MainWindow
         {
             try
             {
+                UpdateLayout();
+                if (Math.Abs(SidebarColumn.ActualWidth - 420) > 1)
+                    throw new InvalidOperationException("一覧の初期幅が420ではありません。");
                 SidebarColumn.Width = new GridLength(580);
                 UpdateLayout();
                 var width = SidebarColumn.ActualWidth;

@@ -55,7 +55,7 @@
         </Grid.RowDefinitions>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Name="SidebarColumn" Width="700" MinWidth="300" />
+                <ColumnDefinition Name="SidebarColumn" Width="420" MinWidth="300" />
                 <ColumnDefinition Name="SidebarSplitterColumn" Width="20" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
