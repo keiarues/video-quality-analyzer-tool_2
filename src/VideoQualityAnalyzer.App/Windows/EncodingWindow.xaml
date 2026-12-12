@@ -65,6 +65,23 @@
                 </StackPanel>
             </Grid>
             <Grid Margin="0,2,0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <TextBlock Text="レート制御" Style="{StaticResource EncodingLabelStyle}" />
+                    <ComboBox x:Name="rateControl" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                    <TextBlock Text="ビットレート（kbps）" Style="{StaticResource EncodingLabelStyle}" />
+                    <TextBox x:Name="bitrate" Width="105" HorizontalAlignment="Left" Text="4000" Style="{StaticResource EncodingInputStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="品質値（整数）" Style="{StaticResource EncodingLabelStyle}" />
+                    <TextBox x:Name="quality" Width="105" HorizontalAlignment="Left" Text="23" Style="{StaticResource EncodingInputStyle}" />
+                </StackPanel>
+            </Grid>
+            <TextBlock x:Name="qualityHint" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
+            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
+            <Grid Margin="0,2,0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="105"/><ColumnDefinition Width="22"/><ColumnDefinition Width="105"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
                     <TextBlock Text="出力解像度" Style="{StaticResource EncodingLabelStyle}" />
@@ -92,22 +109,7 @@
                     <TextBox x:Name="resolutionHeight" Style="{StaticResource EncodingInputStyle}" />
                 </StackPanel>
             </Grid>
-            <Grid Margin="0,2,0,2">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="145"/><ColumnDefinition Width="145"/></Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                    <TextBlock Text="レート制御" Style="{StaticResource EncodingLabelStyle}" />
-                    <ComboBox x:Name="rateControl" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiInputPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                    <TextBlock Text="ビットレート（kbps）" Style="{StaticResource EncodingLabelStyle}" />
-                    <TextBox x:Name="bitrate" Width="105" HorizontalAlignment="Left" Text="4000" Style="{StaticResource EncodingInputStyle}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="品質値（整数）" Style="{StaticResource EncodingLabelStyle}" />
-                    <TextBox x:Name="quality" Width="105" HorizontalAlignment="Left" Text="23" Style="{StaticResource EncodingInputStyle}" />
-                </StackPanel>
-            </Grid>
-            <TextBlock x:Name="qualityHint" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" />
+            <Border Height="1" Background="{StaticResource UiPanelBorderBrush}" Margin="0,8,0,4" />
             <Grid Margin="0,2,0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="100"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
