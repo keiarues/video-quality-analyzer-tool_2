@@ -16,7 +16,7 @@
 | GraphImageSaveWindow.Verification.cs | グラフ画像保存画面のサンプル・画像出力、画像テーマの即時切り替え | `--test-graph-image --auto` |
 | NewQualityMetricsTestWindow.cs | XPSNRの全編・部分評価とCSV列。同fps・異fpsの実動画を使用 | `--test-new-quality-metrics --auto 元動画 比較動画` |
 | DarkPaletteTestWindow.cs | 共通の暗色配色。実グラフ・操作部品・一覧と、メニュー・選択欄の展開画像を確認 | `--test-dark-palette --auto` |
-| FrameGraphSmoothingTestWindow.cs | 模擬SSIMの10系列を使い、元データ・約1秒の移動平均・重ね表示など6方式を切り替えて比較 | `--test-frame-graph-smoothing`、`--test-frame-graph-smoothing --auto` |
+| FrameGraphSmoothingTestWindow.cs | 模擬SSIMの10系列を使い、移動平均線と全動画の移動平均表示をチェックボックスで切り替えて比較 | `--test-frame-graph-smoothing`、`--test-frame-graph-smoothing --auto` |
 | FluentThemeTestWindow.cs | Fluent Darkの標準部品と展開メニュー・コンボボックスの画像を確認 | `--test-fluent-theme --auto` |
 | DisplayStyleTestWindow.cs | 4つのThemeModeと対応パレット、標準部品、タブの選択表示、グラフ色、設定値の保存・読み込みを確認 | `--test-display-style --auto --theme Light` など |
 | UiSizingTestWindow.cs | Windows 11基準の文字サイズ・標準部品の最小高さ・標準テンプレートを4テーマで確認 | `--test-ui-sizing --auto --theme Light` など |

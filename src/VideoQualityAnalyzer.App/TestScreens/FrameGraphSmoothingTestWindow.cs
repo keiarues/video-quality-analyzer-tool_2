@@ -7,30 +7,13 @@ using System.Windows.Media.Imaging;
 
 namespace VideoQualityAnalyzer.App;
 
-internal enum FrameGraphDisplayMode
-{
-    Original,
-    Average,
-    AllOverlay,
-    SelectedOverlay,
-    SelectedEmphasis,
-    SelectedOnly
-}
-
 // 主画面には接続せず、10系列を同じ条件で見比べるための専用画面。
 internal sealed class FrameGraphSmoothingTestWindow : Window
 {
-    private static readonly string[] ModeNames =
-    [
-        "通常表示（元データのみ）",
-        "移動平均のみ",
-        "10本すべて：移動平均＋薄い元データ",
-        "10本の移動平均＋選択動画の薄い元データ",
-        "選択動画を強調＋他9本は薄い移動平均",
-        "選択動画のみ：移動平均＋薄い元データ"
-    ];
-
-    private readonly ComboBox mode = new() { Width = 380, Margin = new Thickness(6) };
+    private readonly CheckBox showAverage = new() { Content = "移動平均線", Margin = new Thickness(6),
+        VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox showAllAverages = new() { Content = "常にすべての動画の移動平均グラフを表示",
+        Margin = new Thickness(6), VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox selectedVideo = new() { Width = 150, Margin = new Thickness(6) };
     private readonly FrameGraphSmoothingPlot plot = new();
 
@@ -46,14 +29,13 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
             Style = (Style)FindResource("UiTitleStyle"), Margin = new Thickness(4, 2, 4, 8) };
         DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
         var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        toolbar.Children.Add(new TextBlock { Text = "表示方法", VerticalAlignment = VerticalAlignment.Center });
-        foreach (var name in ModeNames) mode.Items.Add(name);
-        toolbar.Children.Add(mode);
+        toolbar.Children.Add(showAverage);
+        toolbar.Children.Add(showAllAverages);
         toolbar.Children.Add(new TextBlock { Text = "選択動画", VerticalAlignment = VerticalAlignment.Center });
         for (var index = 0; index < 10; index++) selectedVideo.Items.Add($"比較動画 {index + 1:00}");
         toolbar.Children.Add(selectedVideo);
         DockPanel.SetDock(toolbar, Dock.Top); root.Children.Add(toolbar);
-        var note = new TextBlock { Text = "中央31フレーム（約1秒）の移動平均。端は存在するフレームだけで計算。縦軸は全モードで固定。評価値・CSVは変更しません。",
+        var note = new TextBlock { Text = "移動平均をオンにすると選択動画の元データを薄く重ねます。2つ目をオンにすると全10本の移動平均を表示します。中央31フレーム（約1秒）で計算し、縦軸は固定です。",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 10),
             Foreground = (Brush)FindResource("UiMutedBrush") };
         DockPanel.SetDock(note, Dock.Top); root.Children.Add(note);
@@ -70,10 +52,18 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
         }
         DockPanel.SetDock(legend, Dock.Bottom); root.Children.Add(legend);
         root.Children.Add(plot);
-        mode.SelectionChanged += (_, _) => plot.Mode = (FrameGraphDisplayMode)mode.SelectedIndex;
+        showAverage.Checked += (_, _) => { plot.ShowAverage = true; showAllAverages.IsEnabled = true; };
+        showAverage.Unchecked += (_, _) =>
+        {
+            showAllAverages.IsChecked = false;
+            showAllAverages.IsEnabled = false;
+            plot.ShowAverage = false;
+        };
+        showAllAverages.Checked += (_, _) => plot.ShowAllAverages = true;
+        showAllAverages.Unchecked += (_, _) => plot.ShowAllAverages = false;
         selectedVideo.SelectionChanged += (_, _) => plot.SelectedIndex = selectedVideo.SelectedIndex;
         selectedVideo.SelectedIndex = 0;
-        mode.SelectedIndex = 0;
+        showAllAverages.IsEnabled = false;
 
         if (automatic) Loaded += (_, _) => Dispatcher.BeginInvoke(VerifyAndCapture,
             System.Windows.Threading.DispatcherPriority.Loaded);
@@ -85,11 +75,12 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
         {
             plot.VerifyData();
             var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-                "../../../../../measurement-results/frame-graph-smoothing"));
+                "../../../../../measurement-results/frame-graph-smoothing/checkbox"));
             Directory.CreateDirectory(output);
-            for (var index = 0; index < ModeNames.Length; index++)
+            for (var index = 0; index < 3; index++)
             {
-                mode.SelectedIndex = index;
+                showAverage.IsChecked = index != 0;
+                showAllAverages.IsChecked = index == 2;
                 UpdateLayout();
                 plot.VerifyMode();
                 var bitmap = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
@@ -99,7 +90,9 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
                 using var stream = File.Create(Path.Combine(output, $"mode-{index + 1:00}.png"));
                 encoder.Save(stream);
             }
-            Console.WriteLine($"フレームグラフ平滑化：10本・6モードの描画と31フレーム平均を確認。画像保存先: {output}");
+            selectedVideo.SelectedIndex = 7;
+            plot.VerifyMode();
+            Console.WriteLine($"フレームグラフ平滑化：10本・チェック状態3通りの描画と31フレーム平均を確認。画像保存先: {output}");
             Application.Current.Shutdown(0);
         }
         catch (Exception error) { Console.Error.WriteLine(error); Application.Current.Shutdown(1); }
@@ -112,7 +105,8 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
     private const int WindowRadius = 15;
     private readonly double[][] original = Enumerable.Range(0, 10).Select(CreateSeries).ToArray();
     private readonly double[][] average;
-    private FrameGraphDisplayMode mode;
+    private bool showAverage;
+    private bool showAllAverages;
     private int selectedIndex;
 
     public FrameGraphSmoothingPlot()
@@ -121,7 +115,8 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
         ClipToBounds = true;
     }
 
-    public FrameGraphDisplayMode Mode { get => mode; set { mode = value; InvalidateVisual(); } }
+    public bool ShowAverage { get => showAverage; set { showAverage = value; InvalidateVisual(); } }
+    public bool ShowAllAverages { get => showAllAverages; set { showAllAverages = value; InvalidateVisual(); } }
     public int SelectedIndex { get => selectedIndex; set { selectedIndex = value; InvalidateVisual(); } }
 
     private static double[] CreateSeries(int series)
@@ -150,16 +145,9 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
         }).ToArray();
     }
 
-    private (bool Raw, bool Mean, bool FaintMean) Layers(int series) => Mode switch
-    {
-        FrameGraphDisplayMode.Original => (true, false, false),
-        FrameGraphDisplayMode.Average => (false, true, false),
-        FrameGraphDisplayMode.AllOverlay => (true, true, false),
-        FrameGraphDisplayMode.SelectedOverlay => (series == SelectedIndex, true, false),
-        FrameGraphDisplayMode.SelectedEmphasis => (series == SelectedIndex, series == SelectedIndex, series != SelectedIndex),
-        FrameGraphDisplayMode.SelectedOnly => (series == SelectedIndex, series == SelectedIndex, false),
-        _ => throw new ArgumentOutOfRangeException(nameof(Mode))
-    };
+    private (bool Raw, bool Mean) Layers(int series) => ShowAverage
+        ? (series == SelectedIndex, series == SelectedIndex || ShowAllAverages)
+        : (true, false);
 
     internal void VerifyData()
     {
@@ -175,16 +163,14 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
     {
         var layers = Enumerable.Range(0, 10).Select(Layers).ToArray();
         var raw = layers.Count(layer => layer.Raw);
-        var mean = layers.Count(layer => layer.Mean || layer.FaintMean);
-        var expectedRaw = Mode switch
-        {
-            FrameGraphDisplayMode.Original or FrameGraphDisplayMode.AllOverlay => 10,
-            FrameGraphDisplayMode.SelectedOverlay or FrameGraphDisplayMode.SelectedEmphasis or FrameGraphDisplayMode.SelectedOnly => 1,
-            _ => 0
-        };
-        var expectedMean = Mode is FrameGraphDisplayMode.Original ? 0 : Mode is FrameGraphDisplayMode.SelectedOnly ? 1 : 10;
-        if (raw != expectedRaw || mean != expectedMean || ActualWidth < 100 || ActualHeight < 100)
-            throw new InvalidOperationException($"表示方法 {Mode} の系列数または配置が正しくありません。");
+        var mean = layers.Count(layer => layer.Mean);
+        var expectedRaw = ShowAverage ? 1 : 10;
+        var expectedMean = !ShowAverage ? 0 : ShowAllAverages ? 10 : 1;
+        if (raw != expectedRaw || mean != expectedMean ||
+            (ShowAverage && (!layers[SelectedIndex].Raw || !layers[SelectedIndex].Mean ||
+                layers.Where((_, index) => index != SelectedIndex).Any(layer => layer.Raw))) ||
+            ActualWidth < 100 || ActualHeight < 100)
+            throw new InvalidOperationException("チェック状態の系列数または配置が正しくありません。");
     }
 
     protected override void OnRender(DrawingContext drawing)
@@ -211,9 +197,8 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
         {
             var layers = Layers(series);
             var color = ((SolidColorBrush)palette.Series[series % palette.Series.Length]).Color;
-            if (layers.Raw) DrawLine(original[series], Color.FromArgb(Mode == FrameGraphDisplayMode.Original ? (byte)220 : (byte)45,
+            if (layers.Raw) DrawLine(original[series], Color.FromArgb(ShowAverage ? (byte)45 : (byte)220,
                 color.R, color.G, color.B), 1);
-            if (layers.FaintMean) DrawLine(average[series], Color.FromArgb(65, color.R, color.G, color.B), 1.5);
             if (layers.Mean) DrawLine(average[series], Color.FromArgb(230, color.R, color.G, color.B),
                 series == SelectedIndex ? 3 : 2.5);
         }
