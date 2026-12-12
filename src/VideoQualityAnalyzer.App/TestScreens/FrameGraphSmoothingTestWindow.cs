@@ -32,10 +32,11 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
         toolbar.Children.Add(showAverage);
         toolbar.Children.Add(showAllAverages);
         toolbar.Children.Add(new TextBlock { Text = "選択動画", VerticalAlignment = VerticalAlignment.Center });
+        selectedVideo.Items.Add("すべて表示");
         for (var index = 0; index < 10; index++) selectedVideo.Items.Add($"比較動画 {index + 1:00}");
         toolbar.Children.Add(selectedVideo);
         DockPanel.SetDock(toolbar, Dock.Top); root.Children.Add(toolbar);
-        var note = new TextBlock { Text = "移動平均をオンにすると選択動画の元データを薄く重ねます。2つ目をオンにすると全10本の移動平均を表示します。中央31フレーム（約1秒）で計算し、縦軸は固定です。",
+        var note = new TextBlock { Text = "動画を選ぶと他の線を薄く表示します。移動平均をオンにすると選択動画の元データを薄く重ねます。2つ目をオンにすると全10本の移動平均を表示します。すべて表示では10本の線を表示します。",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 10),
             Foreground = (Brush)FindResource("UiMutedBrush") };
         DockPanel.SetDock(note, Dock.Top); root.Children.Add(note);
@@ -61,7 +62,7 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
         };
         showAllAverages.Checked += (_, _) => plot.ShowAllAverages = true;
         showAllAverages.Unchecked += (_, _) => plot.ShowAllAverages = false;
-        selectedVideo.SelectionChanged += (_, _) => plot.SelectedIndex = selectedVideo.SelectedIndex;
+        selectedVideo.SelectionChanged += (_, _) => plot.SelectedIndex = selectedVideo.SelectedIndex - 1;
         selectedVideo.SelectedIndex = 0;
         showAllAverages.IsEnabled = false;
 
@@ -75,24 +76,26 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
         {
             plot.VerifyData();
             var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-                "../../../../../measurement-results/frame-graph-smoothing/checkbox"));
+                "../../../../../measurement-results/frame-graph-smoothing/selection"));
             Directory.CreateDirectory(output);
-            for (var index = 0; index < 3; index++)
+            for (var selection = 0; selection < 2; selection++)
             {
-                showAverage.IsChecked = index != 0;
-                showAllAverages.IsChecked = index == 2;
-                UpdateLayout();
-                plot.VerifyMode();
-                var bitmap = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(this);
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using var stream = File.Create(Path.Combine(output, $"mode-{index + 1:00}.png"));
-                encoder.Save(stream);
+                selectedVideo.SelectedIndex = selection == 0 ? 0 : 8;
+                for (var mode = 0; mode < 3; mode++)
+                {
+                    showAverage.IsChecked = mode != 0;
+                    showAllAverages.IsChecked = mode == 2;
+                    UpdateLayout();
+                    plot.VerifyMode();
+                    var bitmap = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render(this);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var stream = File.Create(Path.Combine(output, $"{(selection == 0 ? "all" : "selected")}-mode-{mode + 1:00}.png"));
+                    encoder.Save(stream);
+                }
             }
-            selectedVideo.SelectedIndex = 7;
-            plot.VerifyMode();
-            Console.WriteLine($"フレームグラフ平滑化：10本・チェック状態3通りの描画と31フレーム平均を確認。画像保存先: {output}");
+            Console.WriteLine($"フレームグラフ平滑化：10本・選択2状態×チェック3状態の描画と31フレーム平均を確認。画像保存先: {output}");
             Application.Current.Shutdown(0);
         }
         catch (Exception error) { Console.Error.WriteLine(error); Application.Current.Shutdown(1); }
@@ -107,7 +110,7 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
     private readonly double[][] average;
     private bool showAverage;
     private bool showAllAverages;
-    private int selectedIndex;
+    private int selectedIndex = -1;
 
     public FrameGraphSmoothingPlot()
     {
@@ -146,8 +149,14 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
     }
 
     private (bool Raw, bool Mean) Layers(int series) => ShowAverage
-        ? (series == SelectedIndex, series == SelectedIndex || ShowAllAverages)
+        ? (series == SelectedIndex, SelectedIndex < 0 || series == SelectedIndex || ShowAllAverages)
         : (true, false);
+
+    private byte LineAlpha(int series, bool raw) => SelectedIndex < 0
+        ? (raw && ShowAverage ? (byte)45 : (byte)220)
+        : series == SelectedIndex
+            ? (raw && ShowAverage ? (byte)45 : (byte)230)
+            : (byte)65;
 
     internal void VerifyData()
     {
@@ -164,11 +173,13 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
         var layers = Enumerable.Range(0, 10).Select(Layers).ToArray();
         var raw = layers.Count(layer => layer.Raw);
         var mean = layers.Count(layer => layer.Mean);
-        var expectedRaw = ShowAverage ? 1 : 10;
-        var expectedMean = !ShowAverage ? 0 : ShowAllAverages ? 10 : 1;
+        var expectedRaw = ShowAverage ? (SelectedIndex < 0 ? 0 : 1) : 10;
+        var expectedMean = !ShowAverage ? 0 : (SelectedIndex < 0 || ShowAllAverages ? 10 : 1);
         if (raw != expectedRaw || mean != expectedMean ||
-            (ShowAverage && (!layers[SelectedIndex].Raw || !layers[SelectedIndex].Mean ||
-                layers.Where((_, index) => index != SelectedIndex).Any(layer => layer.Raw))) ||
+            (SelectedIndex >= 0 &&
+                (LineAlpha(SelectedIndex, !ShowAverage) <= LineAlpha((SelectedIndex + 1) % 10, !ShowAverage) ||
+                 (ShowAverage && (!layers[SelectedIndex].Raw || !layers[SelectedIndex].Mean ||
+                     layers.Where((_, index) => index != SelectedIndex).Any(layer => layer.Raw))))) ||
             ActualWidth < 100 || ActualHeight < 100)
             throw new InvalidOperationException("チェック状態の系列数または配置が正しくありません。");
     }
@@ -197,9 +208,9 @@ internal sealed class FrameGraphSmoothingPlot : FrameworkElement
         {
             var layers = Layers(series);
             var color = ((SolidColorBrush)palette.Series[series % palette.Series.Length]).Color;
-            if (layers.Raw) DrawLine(original[series], Color.FromArgb(ShowAverage ? (byte)45 : (byte)220,
+            if (layers.Raw) DrawLine(original[series], Color.FromArgb(LineAlpha(series, true),
                 color.R, color.G, color.B), 1);
-            if (layers.Mean) DrawLine(average[series], Color.FromArgb(230, color.R, color.G, color.B),
+            if (layers.Mean) DrawLine(average[series], Color.FromArgb(LineAlpha(series, false), color.R, color.G, color.B),
                 series == SelectedIndex ? 3 : 2.5);
         }
         drawing.Pop();
