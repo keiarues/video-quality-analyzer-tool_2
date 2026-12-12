@@ -12,7 +12,7 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
 {
     private readonly CheckBox showAverage = new() { Content = "移動平均線", Margin = new Thickness(6),
         VerticalAlignment = VerticalAlignment.Center };
-    private readonly CheckBox showAllAverages = new() { Content = "常にすべての動画の移動平均グラフを表示",
+    private readonly CheckBox showAllAverages = new() { Content = "常にすべてのグラフを表示",
         Margin = new Thickness(6), VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox selectedVideo = new() { Width = 150, Margin = new Thickness(6) };
     private readonly FrameGraphSmoothingPlot plot = new();
