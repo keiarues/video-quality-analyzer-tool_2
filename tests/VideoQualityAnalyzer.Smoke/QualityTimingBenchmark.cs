@@ -61,11 +61,12 @@ internal static class QualityTimingBenchmark
             arguments.AddRange(["-filter_complex", $"[0:v:0]{filter}[dist];[1:v:0]{filter}[ref]", "-map", "[dist]", "-map", "[ref]", "-an", "-f", "null", "-"]);
             return arguments;
         }
-        async Task<(double Wall, double Cpu, long Frames)> RawAsync(IReadOnlyList<string> arguments, string workingDirectory)
+        async Task<(double Wall, double Cpu, long Frames, string Output)> RawAsync(IReadOnlyList<string> arguments,
+            string workingDirectory, bool capturePsnr = false)
         {
             var info = new ProcessStartInfo(ffmpeg) { UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = workingDirectory };
-            foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-progress", "pipe:1" }.Concat(arguments))
+            foreach (var argument in new[] { "-hide_banner", "-loglevel", capturePsnr ? "info" : "error", "-nostats", "-progress", "pipe:1" }.Concat(arguments))
                 info.ArgumentList.Add(argument);
             var clock = Stopwatch.StartNew();
             using var process = Process.Start(info)!;
@@ -76,7 +77,7 @@ internal static class QualityTimingBenchmark
             await process.WaitForExitAsync(); await errors;
             clock.Stop();
             if (process.ExitCode != 0) throw new InvalidOperationException($"診断用FFmpegが失敗しました（終了コード{process.ExitCode}）。");
-            return (clock.Elapsed.TotalSeconds, process.TotalProcessorTime.TotalSeconds, frames);
+            return (clock.Elapsed.TotalSeconds, process.TotalProcessorTime.TotalSeconds, frames, await errors);
         }
         async Task<QualityResult> ActualAsync(string name, int repeat, EvaluationSelection selection, QualityMetric? overrideMetric = null)
         {
@@ -151,10 +152,11 @@ internal static class QualityTimingBenchmark
                     "[ds][rs]ssim=stats_file=ssim.log:shortest=1[s];[dp][rp]psnr=stats_file=psnr.log:shortest=1[p]",
                     "-map", "[s]", "-map", "[p]", "-an", "-f", "null", "-"]);
                 var clock = Stopwatch.StartNew();
-                var measured = await RawAsync(arguments, directory);
+                var measured = await RawAsync(arguments, directory, capturePsnr: true);
                 var aggregation = Stopwatch.StartNew();
                 var ssimResult = QualityEvaluationService.ParseStats(QualityMetric.Ssim, await File.ReadAllTextAsync(Path.Combine(directory, "ssim.log")));
-                var psnrResult = QualityEvaluationService.ParseStats(QualityMetric.Psnr, await File.ReadAllTextAsync(Path.Combine(directory, "psnr.log")));
+                var psnrResult = QualityEvaluationService.ParseStats(QualityMetric.Psnr,
+                    await File.ReadAllTextAsync(Path.Combine(directory, "psnr.log")), measured.Output);
                 int mismatches = 0; double maximum = 0;
                 foreach (var (expected, actual) in new[] { (ssim, ssimResult), (psnr, psnrResult) })
                 {

@@ -13,6 +13,7 @@ public sealed record QualityEvaluationTiming(TimeSpan FfmpegElapsed, TimeSpan Ag
 public sealed record QualityResult(QualityMetric Metric, double Average, IReadOnlyList<QualityFrame> Frames)
 {
     public const int CurrentPartialVersion = 2;
+    public int EvaluatedFrameCount { get; init; }
     public EvaluationSelection Selection { get; init; } = EvaluationSelection.Full;
     public int PartialVersion { get; init; }
     public QualityEvaluationMethod Method { get; init; }
@@ -69,14 +70,14 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         {
             var filter = QualityMetricFilter.For(metric);
             const string selection = "setpts=PTS-STARTPTS";
-            var arguments = new[] { "-hide_banner", "-loglevel", "error", "-i", Path.GetFullPath(candidate.Path),
+            var arguments = new[] { "-hide_banner", "-loglevel", metric == QualityMetric.Psnr ? "info" : "error", "-nostats", "-i", Path.GetFullPath(candidate.Path),
                 "-i", Path.GetFullPath(reference.Path), "-filter_complex",
                 $"[0:v:0]{selection}[dist];[1:v:0]{selection}[ref];{QualityMetricFilter.Inputs(metric)}" + filter,
                 "-an", "-progress", "pipe:1", "-f", "null", "-" };
             var ffmpegClock = timing is null ? null : Stopwatch.StartNew();
             using var process = EvaluationProcess.Start(executable, arguments, directory, "FFmpegを起動できません。");
             using var registration = token.Register(() => EvaluationProcess.Kill(process));
-            var errors = DrainErrorsAsync(process.StandardError);
+            var errors = process.StandardError.ReadToEndAsync();
             try
             {
                 while (await process.StandardOutput.ReadLineAsync(token) is { } line)
@@ -103,22 +104,17 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
                 if (timing is not null)
                     timing(new(ffmpegClock!.Elapsed, aggregationClock!.Elapsed, process.TotalProcessorTime));
             }
-            var result = await QualityMetricFilter.ReadResultAsync(metric, directory, token);
+            var result = await QualityMetricFilter.ReadResultAsync(metric, directory, token, await errors);
             ReportTiming();
             return result with { Method = QualityEvaluationMethod.Full };
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-    private static async Task DrainErrorsAsync(StreamReader reader)
-    {
-        var buffer = new char[4096];
-        while (await reader.ReadAsync(buffer) > 0) { }
-    }
-
-    public static QualityResult ParseStats(QualityMetric metric, string text)
+    public static QualityResult ParseStats(QualityMetric metric, string text, string? ffmpegOutput = null)
     {
         var frames = new List<QualityFrame>();
+        var evaluatedFrames = 0;
         var key = metric switch
         {
             QualityMetric.Ssim => "All",
@@ -129,12 +125,26 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         {
             var number = Regex.Match(line, @"n:\s*(\d+)");
             var value = Regex.Match(line, key + @":\s*([^\s]+)");
-            if (number.Success && value.Success && double.TryParse(value.Groups[1].Value,
-                NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed))
+            if (!number.Success || !value.Success) continue;
+            evaluatedFrames++;
+            if (double.TryParse(value.Groups[1].Value, NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed))
                 frames.Add(new QualityFrame(long.Parse(number.Groups[1].Value, CultureInfo.InvariantCulture) - 1, parsed));
         }
-        if (frames.Count == 0) throw new InvalidDataException("集計可能な評価値がありません（PSNR無限大は集計対象外です）。");
-        return new QualityResult(metric, frames.Average(frame => frame.Value), frames);
+        if (evaluatedFrames == 0) throw new InvalidDataException("評価フレームがありません。");
+        var average = metric == QualityMetric.Psnr ? ParsePsnrSummary(ffmpegOutput) : frames.Average(frame => frame.Value);
+        return new QualityResult(metric, average, frames) { EvaluatedFrameCount = evaluatedFrames };
+    }
+
+    private static double ParsePsnrSummary(string? output)
+    {
+        var match = Regex.Match(output ?? "", @"\bPSNR\s+[^\r\n]*\baverage:\s*([^\s]+)");
+        if (!match.Success) throw new InvalidDataException("PSNRの全体集計値を取得できません。");
+        if (match.Groups[1].Value.Equals("inf", StringComparison.OrdinalIgnoreCase)) return double.PositiveInfinity;
+        if (!double.TryParse(match.Groups[1].Value, NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var average) || !double.IsFinite(average))
+            throw new InvalidDataException("PSNRの全体集計値を取得できません。");
+        return average;
     }
 
     public static QualityResult ParseVmaf(string text)
@@ -147,6 +157,6 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
         if (frames.Length == 0) throw new InvalidDataException("評価値がありません。");
         var average = json.RootElement.TryGetProperty("pooled_metrics", out var pooled)
             ? pooled.GetProperty(key).GetProperty("mean").GetDouble() : frames.Average(frame => frame.Value);
-        return new QualityResult(QualityMetric.Vmaf, average, frames);
+        return new QualityResult(QualityMetric.Vmaf, average, frames) { EvaluatedFrameCount = frames.Length };
     }
 }

@@ -36,7 +36,8 @@ public sealed partial class QualityGraphPanel
         averages.Children.Clear();
         legend.Children.Clear();
         if (metric.SelectedItem is not TabItem { Tag: QualityMetric selected }) return;
-        var available = (allVideos ?? videos).Where(video => playbackResults.ContainsKey((video.Id, selected))).ToArray();
+        var available = (allVideos ?? videos).Where(video =>
+            playbackResults.TryGetValue((video.Id, selected), out var result) && double.IsFinite(result.Average)).ToArray();
         if (available.Length == 0)
         {
             var durations = new[] { playbackLeft, playbackRight }.OfType<VideoDescriptor>()
@@ -48,7 +49,7 @@ public sealed partial class QualityGraphPanel
             legendController.Place();
             return;
         }
-        // フレーム値とファイル平均値は変動幅が異なるため、表示対象ごとに軸を求める。
+        // フレーム値とファイル全体値は変動幅が異なるため、表示対象ごとに軸を求める。
         var frameVideos = available.Where(video => showAllFrameGraphs || selectedIds.Contains(video.Id)).ToArray();
         var (min, max) = QualityGraphScale.VerticalRange(frameVideos.SelectMany(video =>
             playbackResults[(video.Id, selected)].Frames.Select(frame => frame.Value)));
@@ -103,7 +104,7 @@ public sealed partial class QualityGraphPanel
                 Stroke = emphasizePoint ? palette.Selection : null,
                 StrokeThickness = emphasizePoint ? FileGraphPointStyle.SelectedStrokeThickness : 0,
                 Tag = video.Id, ToolTip = $"{video.Name}: {result.Average:F4} / {rates[index]:N0} kbps\n{result.Selection.Description}" +
-                    (result.Selection.IsPartial ? "（評価対象のみの平均）" : ""), Cursor = System.Windows.Input.Cursors.Hand };
+                    (result.Selection.IsPartial ? "（評価対象のみの集計）" : ""), Cursor = System.Windows.Input.Cursors.Hand };
             var center = new Point(fileArea.Left + rates[index] / maxRate * fileArea.Width,
                 fileArea.Top + (fileMax - result.Average) / (fileMax - fileMin) * fileArea.Height);
             Canvas.SetLeft(point, center.X - diameter / 2);

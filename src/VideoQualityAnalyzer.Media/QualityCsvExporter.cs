@@ -39,8 +39,8 @@ public static class QualityCsvExporter
                 foreach (var metric in Enum.GetValues<QualityMetric>())
                 {
                     var found = results.TryGetValue((video.Id, metric), out var result);
-                    values.Add(found ? Escape(result!.Selection.Description + "（評価対象のみの平均）") : "");
-                    values.Add(found ? Integer(result!.Frames.Count) : "");
+                    values.Add(found ? Escape(result!.Selection.Description + "（評価対象のみの集計）") : "");
+                    values.Add(found ? Integer(result!.EvaluatedFrameCount > 0 ? result.EvaluatedFrameCount : result.Frames.Count) : "");
                 }
             if (partial)
                 foreach (var metric in Enum.GetValues<QualityMetric>())
@@ -113,8 +113,8 @@ public static class QualityCsvExporter
         _ => ""
     };
 
-    private static string Number(double? value) => value is { } number && double.IsFinite(number)
-        ? number.ToString("G17", CultureInfo.InvariantCulture) : "";
+    private static string Number(double? value) => value == double.PositiveInfinity ? "inf" :
+        value is { } number && double.IsFinite(number) ? number.ToString("G17", CultureInfo.InvariantCulture) : "";
     private static string Integer(long value) => value.ToString(CultureInfo.InvariantCulture);
     private static string Escape(string value)
     {

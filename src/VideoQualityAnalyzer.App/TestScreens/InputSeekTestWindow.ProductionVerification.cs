@@ -22,6 +22,8 @@ public sealed partial class InputSeekTestWindow
                 throw new InvalidDataException("実評価APIの元番号が基準と一致しません。");
             var difference = expected.Frames.Zip(actual.Frames).Max(pair => Math.Abs(pair.First.Value - pair.Second.Value));
             if (difference > 0.000001) throw new InvalidDataException("実評価APIの評価値が基準と一致しません。");
+            if (Math.Abs(expected.Average - actual.Average) > 0.0001)
+                throw new InvalidDataException("実評価APIの全体集計値が基準と一致しません。");
             return difference;
         }
         foreach (var metric in Enum.GetValues<QualityMetric>())

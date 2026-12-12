@@ -88,7 +88,13 @@ if (args.Contains("--quality-test"))
     var evaluator = new QualityEvaluationService(executable);
     var identical = await evaluator.EvaluateAsync(samples[0], samples[0], QualityMetric.Ssim, null, CancellationToken.None);
     Check(identical.Frames.Count == 30 && Math.Abs(identical.Average - 1) < 0.000001, "同一動画SSIM");
-    foreach (var metric in new[] { QualityMetric.Ssim, QualityMetric.Psnr, QualityMetric.Vmaf })
+    foreach (var metric in new[] { QualityMetric.Psnr, QualityMetric.Xpsnr })
+    {
+        var perfect = await evaluator.EvaluateAsync(samples[0], samples[0], metric, null, CancellationToken.None);
+        Check(double.IsPositiveInfinity(perfect.Average) && perfect.EvaluatedFrameCount == 30,
+            $"同一動画{metric}の全体値");
+    }
+    foreach (var metric in new[] { QualityMetric.Ssim, QualityMetric.Psnr, QualityMetric.Xpsnr, QualityMetric.Vmaf })
     {
         var result = await evaluator.EvaluateAsync(samples[0], samples[1], metric, null, CancellationToken.None);
         Check(result.Frames.Count == 30 && double.IsFinite(result.Average), "異なる動画の全フレーム評価");

@@ -70,7 +70,7 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
             Exception? failure = null;
             try
             {
-                var arguments = new List<string> { "-hide_banner", "-loglevel", "error", "-stats_period", "0.1" };
+                var arguments = new List<string> { "-hide_banner", "-loglevel", metric == QualityMetric.Psnr ? "info" : "error", "-nostats", "-stats_period", "0.1" };
                 InputByName(candidateName); InputByName(referenceName);
                 void InputByName(string name) => arguments.AddRange(["-thread_queue_size", "2", "-f", "rawvideo", "-pixel_format", "yuv420p",
                     "-video_size", $"{reference.Width}x{reference.Height}", "-framerate", fps, "-probesize", "32", "-analyzeduration", "0", "-i", @"\\.\pipe\" + name]);
@@ -90,13 +90,14 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
                         linked.Cancel(); throw;
                     }
                 }
+                string ffmpegOutput = "";
                 await Task.WhenAll(
-                    Task.Run(() => Guard(() => EvaluateAsync(arguments, directory, Report, linked.Token, cpu => Interlocked.Add(ref cpuTicks, cpu.Ticks)))),
+                    Task.Run(() => Guard(async () => { ffmpegOutput = await EvaluateAsync(arguments, directory, Report, linked.Token, cpu => Interlocked.Add(ref cpuTicks, cpu.Ticks)); })),
                     Task.Run(() => Guard(() => FeedAsync(reference, referenceRaster, referencePipe, referenceHashes, linked.Token))),
                     Task.Run(() => Guard(() => FeedAsync(candidate, candidateRaster, candidatePipe, candidateHashes, linked.Token))));
                 token.ThrowIfCancellationRequested();
                 var aggregation = Stopwatch.StartNew();
-                var result = await ReadResultAsync(directory, numbers, metric, token);
+                var result = await ReadResultAsync(directory, numbers, metric, token, ffmpegOutput);
                 aggregation.Stop();
                 Report(numbers.LongLength); clock.Stop();
                 if (!compare) timing?.Invoke(new(clock.Elapsed - aggregation.Elapsed, aggregation.Elapsed, TimeSpan.FromTicks(cpuTicks)));
@@ -167,14 +168,14 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
             {
                 var selection = EvaluationFrameSelector.Sequential(snapshot) + $",settb=AVTB,setpts=N/({fps}*TB)";
                 var filter = QualityMetricFilter.For(metric, singleThread: true);
-                var arguments = new[] { "-hide_banner", "-loglevel", "error", "-stats_period", "0.1", "-i", Path.GetFullPath(candidate.Path), "-i", Path.GetFullPath(reference.Path),
+                var arguments = new[] { "-hide_banner", "-loglevel", metric == QualityMetric.Psnr ? "info" : "error", "-nostats", "-stats_period", "0.1", "-i", Path.GetFullPath(candidate.Path), "-i", Path.GetFullPath(reference.Path),
                     "-filter_complex", $"[0:v:0]{selection}[d];[1:v:0]{selection}[r];{QualityMetricFilter.Inputs(metric, true)}{filter}", "-an", "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-" };
                 void Report(long count) => progress?.Report(PartialEvaluationProgress.FromCompletedFrames(
                     "直接復号基準", snapshot, reference.AverageFrameRate, count, numbers.LongLength));
                 Report(0);
-                await Task.Run(() => EvaluateAsync(arguments, directory, Report, token, cpu => Interlocked.Add(ref cpuTicks, cpu.Ticks)));
+                var ffmpegOutput = await Task.Run(() => EvaluateAsync(arguments, directory, Report, token, cpu => Interlocked.Add(ref cpuTicks, cpu.Ticks)));
                 var aggregation = Stopwatch.StartNew();
-                var result = await ReadResultAsync(directory, numbers, metric, token);
+                var result = await ReadResultAsync(directory, numbers, metric, token, ffmpegOutput);
                 aggregation.Stop();
                 Report(numbers.LongLength); clock.Stop();
                 if (!compare) timing?.Invoke(new(clock.Elapsed - aggregation.Elapsed, aggregation.Elapsed, TimeSpan.FromTicks(cpuTicks)));
@@ -184,9 +185,10 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
         }
     }
 
-    private static async Task<QualityResult> ReadResultAsync(string directory, long[] numbers, QualityMetric metric, CancellationToken token)
+    private static async Task<QualityResult> ReadResultAsync(string directory, long[] numbers, QualityMetric metric,
+        CancellationToken token, string ffmpegOutput)
     {
-        var parsed = await QualityMetricFilter.ReadResultAsync(metric, directory, token);
+        var parsed = await QualityMetricFilter.ReadResultAsync(metric, directory, token, ffmpegOutput);
         if (parsed.Frames.Any(frame => frame.Number < 0 || frame.Number >= numbers.LongLength || !double.IsFinite(frame.Value)) ||
             parsed.Frames.Select(frame => frame.Number).Distinct().Count() != parsed.Frames.Count ||
             metric is not (QualityMetric.Psnr or QualityMetric.Xpsnr) && !parsed.Frames.Select(frame => frame.Number).SequenceEqual(Enumerable.Range(0, numbers.Length).Select(number => (long)number)))
@@ -194,7 +196,7 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
         return parsed with { Frames = parsed.Frames.Select(frame => frame with { Number = numbers[checked((int)frame.Number)] }).ToArray() };
     }
 
-    private async Task EvaluateAsync(IReadOnlyList<string> arguments, string directory, Action<long> report, CancellationToken token, Action<TimeSpan>? cpu = null)
+    private async Task<string> EvaluateAsync(IReadOnlyList<string> arguments, string directory, Action<long> report, CancellationToken token, Action<TimeSpan>? cpu = null)
     {
         using var process = EvaluationProcess.Start(executable, arguments, directory, "連続入力用FFmpegを起動できません。");
         using var registration = token.Register(() => EvaluationProcess.Kill(process));
@@ -208,5 +210,6 @@ public sealed class ContinuousInputEvaluationService(string executable, string p
             if (process.ExitCode != 0) throw new InvalidOperationException($"連続評価に失敗しました（終了コード{process.ExitCode}）。");
         }
         finally { EvaluationProcess.Kill(process); await process.WaitForExitAsync(CancellationToken.None); await errors; cpu?.Invoke(process.TotalProcessorTime); }
+        return await errors;
     }
 }

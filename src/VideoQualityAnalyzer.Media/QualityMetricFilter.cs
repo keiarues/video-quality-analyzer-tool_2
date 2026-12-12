@@ -25,22 +25,25 @@ public static class QualityMetricFilter
     private static string Libvmaf(bool singleThread) =>
         "libvmaf=log_fmt=json:log_path=metric.json:" + (singleThread ? "n_threads=1:" : "") + "shortest=1";
 
-    public static async Task<QualityResult> ReadResultAsync(QualityMetric metric, string directory, CancellationToken token)
+    public static async Task<QualityResult> ReadResultAsync(QualityMetric metric, string directory, CancellationToken token,
+        string? ffmpegOutput = null)
     {
         if (metric == QualityMetric.Vmaf)
             return QualityEvaluationService.ParseVmaf(
                 await File.ReadAllTextAsync(Path.Combine(directory, "metric.json"), token));
         var log = await File.ReadAllTextAsync(Path.Combine(directory, "metric.log"), token);
-        return metric == QualityMetric.Xpsnr ? ParseXpsnr(log) : QualityEvaluationService.ParseStats(metric, log);
+        return metric == QualityMetric.Xpsnr ? ParseXpsnr(log) : QualityEvaluationService.ParseStats(metric, log, ffmpegOutput);
     }
 
     public static QualityResult ParseXpsnr(string text)
     {
         var frames = new List<QualityFrame>();
+        var evaluatedFrames = 0;
         foreach (var line in text.Split('\n'))
         {
             var number = Regex.Match(line, @"n:\s*(\d+)");
             if (!number.Success) continue;
+            evaluatedFrames++;
             var values = Regex.Matches(line, @"XPSNR\s+[yuvrgb]:\s*([^\s]+)")
                 .Select(match => double.TryParse(match.Groups[1].Value, NumberStyles.Float,
                     CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? (double?)value : null)
@@ -50,7 +53,14 @@ public static class QualityMetricFilter
                 frames.Add(new(long.Parse(number.Groups[1].Value, CultureInfo.InvariantCulture) - 1,
                     values.Where(value => value.HasValue).Min(value => value!.Value)));
         }
-        if (frames.Count == 0) throw new InvalidDataException("集計可能なXPSNR値がありません（完全一致の無限大は集計対象外です）。");
-        return new(QualityMetric.Xpsnr, frames.Average(frame => frame.Value), frames);
+        if (evaluatedFrames == 0) throw new InvalidDataException("XPSNRの評価フレームがありません。");
+        var summary = Regex.Match(text, @"XPSNR average,\s*\d+ frames[^\r\n]*\(minimum:\s*([^\s)]+)");
+        if (!summary.Success) throw new InvalidDataException("XPSNRの全体集計値を取得できません。");
+        if (summary.Groups[1].Value.Equals("inf", StringComparison.OrdinalIgnoreCase))
+            return new(QualityMetric.Xpsnr, double.PositiveInfinity, frames) { EvaluatedFrameCount = evaluatedFrames };
+        if (!double.TryParse(summary.Groups[1].Value, NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var average) || !double.IsFinite(average))
+            throw new InvalidDataException("XPSNRの全体集計値を取得できません。");
+        return new(QualityMetric.Xpsnr, average, frames) { EvaluatedFrameCount = evaluatedFrames };
     }
 }

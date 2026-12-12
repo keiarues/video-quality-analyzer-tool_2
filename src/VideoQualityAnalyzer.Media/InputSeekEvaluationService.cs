@@ -30,6 +30,7 @@ public sealed class InputSeekEvaluationService(string executable, string probeEx
                 var referenceFrames = new List<EvaluationFrameDigest>();
                 var candidateFrames = new List<EvaluationFrameDigest>();
                 var values = new List<QualityFrame>();
+                var psnrBatches = new List<(double Score, int Frames)>();
                 var total = snapshot.Sum(range => range.End - range.Start);
                 var batches = useSeek ? snapshot.Select(range => new[] { range }).ToArray() : [snapshot];
                 long completed = 0;
@@ -48,12 +49,14 @@ public sealed class InputSeekEvaluationService(string executable, string probeEx
                     }
                     Report(0);
                     var arguments = BuildArguments(reference, candidate, batch, metric, useSeek, referenceStart, candidateStart);
-                    await ExecuteAsync(arguments, directory, Report, token);
+                    var ffmpegOutput = await ExecuteAsync(arguments, directory, Report, token);
                     token.ThrowIfCancellationRequested();
                     var referenceHashes = ParseFrameHashes(await File.ReadAllTextAsync(Path.Combine(directory, "reference.sha256"), token), numbers);
                     var candidateHashes = ParseFrameHashes(await File.ReadAllTextAsync(Path.Combine(directory, "candidate.sha256"), token), numbers);
                     referenceFrames.AddRange(referenceHashes); candidateFrames.AddRange(candidateHashes);
-                    var result = QualityEvaluationService.ParseStats(metric, await File.ReadAllTextAsync(Path.Combine(directory, "metric.log"), token));
+                    var result = QualityEvaluationService.ParseStats(metric,
+                        await File.ReadAllTextAsync(Path.Combine(directory, "metric.log"), token), ffmpegOutput);
+                    if (metric == QualityMetric.Psnr) psnrBatches.Add((result.Average, result.EvaluatedFrameCount));
                     foreach (var frame in result.Frames)
                     {
                         if (frame.Number < 0 || frame.Number >= numbers.Length)
@@ -64,7 +67,12 @@ public sealed class InputSeekEvaluationService(string executable, string probeEx
                     Report(0);
                 }
                 clock.Stop();
-                return new(new(metric, values.Average(frame => frame.Value), values), referenceFrames, candidateFrames, clock.Elapsed);
+                var average = metric == QualityMetric.Psnr
+                    ? -10 * Math.Log10(psnrBatches.Sum(batch => batch.Frames * Math.Pow(10, -batch.Score / 10)) /
+                        psnrBatches.Sum(batch => batch.Frames))
+                    : values.Average(frame => frame.Value);
+                return new(new(metric, average, values) { EvaluatedFrameCount = checked((int)total) },
+                    referenceFrames, candidateFrames, clock.Elapsed);
             }
         }
         finally { Directory.Delete(directory, recursive: true); }
@@ -81,7 +89,7 @@ public sealed class InputSeekEvaluationService(string executable, string probeEx
         IReadOnlyList<EvaluationFrameRange> ranges, QualityMetric metric, bool useSeek, TimeSpan referenceStart, TimeSpan candidateStart)
     {
         var fps = reference.AverageFrameRate.ToString("R", CultureInfo.InvariantCulture);
-        var arguments = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-copyts" };
+        var arguments = new List<string> { "-hide_banner", "-loglevel", metric == QualityMetric.Psnr ? "info" : "error", "-nostats", "-y", "-copyts" };
         void Input(VideoDescriptor video, TimeSpan streamStart)
         {
             if (useSeek)
@@ -109,7 +117,7 @@ public sealed class InputSeekEvaluationService(string executable, string probeEx
         return arguments;
     }
 
-    private async Task ExecuteAsync(IReadOnlyList<string> arguments, string directory, Action<long> report, CancellationToken token)
+    private async Task<string> ExecuteAsync(IReadOnlyList<string> arguments, string directory, Action<long> report, CancellationToken token)
     {
         using var process = EvaluationProcess.Start(executable, arguments, directory, "検証用FFmpegを起動できません。");
         using var registration = token.Register(() => EvaluationProcess.Kill(process));
@@ -133,6 +141,7 @@ public sealed class InputSeekEvaluationService(string executable, string probeEx
                 if (arguments[index] == "-i") message = message.Replace(arguments[index + 1], "[入力動画]");
             throw new InvalidOperationException($"検証用FFmpegの処理に失敗しました（終了コード{process.ExitCode}）。\n{message}");
         }
+        return await errors;
     }
 
     public static IReadOnlyList<EvaluationFrameDigest> ParseFrameHashes(string text, IReadOnlyList<long> sourceNumbers)

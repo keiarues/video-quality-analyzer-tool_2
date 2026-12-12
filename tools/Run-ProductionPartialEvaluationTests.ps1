@@ -33,4 +33,4 @@ if ($Real) {
     & $dotnet $app --verify-main-continuous-evaluation --expect-sequential $reference10 $candidate10
     if ($LASTEXITCODE -ne 0) { throw '通常画面の10bit評価に失敗しました。' }
 }
-Write-Output '実評価API：3指標・比較処理なし・10bitの先頭復号・中止・再実行が合格しました。'
+Write-Output '実評価API：4指標・比較処理なし・10bitの先頭復号・中止・再実行が合格しました。'

@@ -102,7 +102,7 @@ public sealed class EvaluationWindow : Window
             {
                 new DataGridTextColumn { Header = "動画", Binding = new System.Windows.Data.Binding("Name"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) },
                 new DataGridTextColumn { Header = "指標", Binding = new System.Windows.Data.Binding("Metric") },
-                new DataGridTextColumn { Header = "平均値", Binding = new System.Windows.Data.Binding("Average") { StringFormat = "F4" } },
+                new DataGridTextColumn { Header = "全体値", Binding = new System.Windows.Data.Binding("Average") { StringFormat = "F4" } },
                 new DataGridTextColumn { Header = "集計フレーム数", Binding = new System.Windows.Data.Binding("Frames") }
             } });
         RefreshRows();
@@ -191,7 +191,8 @@ public sealed class EvaluationWindow : Window
         foreach (var candidate in candidates)
         foreach (var metric in QualityMetricDisplayOrder.All)
             if (results.TryGetValue((candidate.Id, metric), out var result))
-                rows.Add(new ResultRow(candidate.Name, QualityMetricName.Display(metric), result.Average, result.Frames.Count));
+                rows.Add(new ResultRow(candidate.Name, QualityMetricName.Display(metric), result.Average,
+                    result.EvaluatedFrameCount > 0 ? result.EvaluatedFrameCount : result.Frames.Count));
     }
 
     private sealed record ResultRow(string Name, string Metric, double Average, int Frames);

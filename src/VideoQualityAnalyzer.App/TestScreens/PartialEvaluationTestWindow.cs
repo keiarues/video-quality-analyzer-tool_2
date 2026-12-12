@@ -60,7 +60,7 @@ public sealed class PartialEvaluationTestWindow : Window
         preview.Click += async (_, _) => await RunAsync(false);
         execute.Click += async (_, _) => await RunAsync(true);
         DockPanel.SetDock(status, Dock.Bottom); root.Children.Add(status); root.Children.Add(output);
-        status.Text = "CFR・同解像度・同fps用。平均値は評価対象のみ。区間外の復号も必要なため、計算時間の短縮率は未測定です。";
+        status.Text = "CFR・同解像度・同fps用。全体値は評価対象のみ。区間外の復号も必要なため、計算時間の短縮率は未測定です。";
         Closing += (_, e) => { if (cancellation is not null) { e.Cancel = true; cancellation.Cancel(); } };
         Closed += (_, _) => referenceProbeCancellation?.Cancel();
         referencePath.TextChanged += (_, _) => referenceLoading = LoadPreviewReferenceAsync();

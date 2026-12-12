@@ -160,7 +160,7 @@ public sealed class PartialEvaluationTests
         var summary = QualityCsvExporter.Summary(video, [new(video, "")], results);
         var frames = QualityCsvExporter.Frames(video, [new(video, "")], results);
         StringAssert.Contains(summary, "SSIM評価条件,SSIM集計フレーム数");
-        StringAssert.Contains(summary, selection.Description + "（評価対象のみの平均）");
+        StringAssert.Contains(summary, selection.Description + "（評価対象のみの集計）");
         StringAssert.Contains(frames, "評価条件");
         StringAssert.Contains(frames, "SSIM,150,5,");
         StringAssert.Contains(frames, selection.Description);

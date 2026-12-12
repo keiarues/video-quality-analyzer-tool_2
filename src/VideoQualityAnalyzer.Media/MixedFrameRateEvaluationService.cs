@@ -37,7 +37,7 @@ public sealed class MixedFrameRateEvaluationService(string executable, Action<Qu
         Directory.CreateDirectory(directory);
         try
         {
-            var arguments = new[] { "-hide_banner", "-loglevel", "error", "-i", Path.GetFullPath(candidate.Path),
+            var arguments = new[] { "-hide_banner", "-loglevel", metric == QualityMetric.Psnr ? "info" : "error", "-nostats", "-i", Path.GetFullPath(candidate.Path),
                 "-i", Path.GetFullPath(reference.Path), "-filter_complex",
                 $"[0:v:0]{preparation}[d];[1:v:0]{preparation}[r];{QualityMetricFilter.Inputs(metric, true)}{metricFilter}",
                 "-an", "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-" };
@@ -63,7 +63,7 @@ public sealed class MixedFrameRateEvaluationService(string executable, Action<Qu
             token.ThrowIfCancellationRequested();
             clock.Stop();
             var aggregation = Stopwatch.StartNew();
-            var parsed = await QualityMetricFilter.ReadResultAsync(metric, directory, token);
+            var parsed = await QualityMetricFilter.ReadResultAsync(metric, directory, token, await errors);
             long[]? numbers = null;
             if (ranges is not null)
             {
