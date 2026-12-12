@@ -21,6 +21,7 @@ public sealed partial class QualityGraphPanel
     {
         selectedIds.Clear();
         selectedIds.Add(id);
+        hasExplicitFrameSelection = true;
         selectVideoRequested?.Invoke(id);
         Draw();
     }
@@ -28,6 +29,7 @@ public sealed partial class QualityGraphPanel
     private void Draw()
     {
         displayedVideoIds.Clear();
+        FrameRawOverlayCount = 0;
         videoColors.Clear();
         timeline.Children.Clear();
         playbackOverlay.Children.Clear();
@@ -47,7 +49,7 @@ public sealed partial class QualityGraphPanel
             return;
         }
         // フレーム値とファイル平均値は変動幅が異なるため、表示対象ごとに軸を求める。
-        var frameVideos = available.Where(video => selectedIds.Contains(video.Id)).ToArray();
+        var frameVideos = available.Where(video => showAllFrameGraphs || selectedIds.Contains(video.Id)).ToArray();
         var (min, max) = QualityGraphScale.VerticalRange(frameVideos.SelectMany(video =>
             playbackResults[(video.Id, selected)].Frames.Select(frame => frame.Value)));
         var (fileMin, fileMax) = QualityGraphScale.VerticalRange(available.Select(video => playbackResults[(video.Id, selected)].Average));
@@ -69,21 +71,26 @@ public sealed partial class QualityGraphPanel
             var result = playbackResults[(video.Id, selected)];
             var color = colors[index % colors.Length];
             videoColors[video.Id] = color;
-            var line = new Polyline { Stroke = color, StrokeThickness = 1, ToolTip = video.Name };
             var isSelected = selectedIds.Contains(video.Id);
-            long? previousNumber = null;
-            foreach (var frame in result.Frames)
+            var showFrame = isSelected || showAllFrameGraphs;
+            if (showFrame)
             {
-                if (result.Selection.IsPartial && previousNumber is { } previous && frame.Number != previous + 1)
+                var frameRate = result.FrameRateFor(video);
+                if (showFrameAverage)
                 {
-                    if (isSelected) timeline.Children.Add(line);
-                    line = new Polyline { Stroke = color, StrokeThickness = 1, ToolTip = video.Name };
+                    if (isSelected && hasExplicitFrameSelection)
+                    {
+                        DrawFrameSeries(result.Frames, frameRate, color, 1, 0.18, video.Name,
+                            timeArea, min, max);
+                        FrameRawOverlayCount++;
+                    }
+                    DrawFrameSeries(FrameGraphSmoothing.Average(result.Frames, frameRate), frameRate, color,
+                        isSelected ? 2.5 : 2, isSelected ? 1 : 0.28, video.Name, timeArea, min, max);
                 }
-                line.Points.Add(new Point(timeArea.Left + frame.Number / result.FrameRateFor(video) / Math.Max(0.001, maximumTime) * timeArea.Width,
-                    timeArea.Top + (max - frame.Value) / (max - min) * timeArea.Height));
-                previousNumber = frame.Number;
+                else DrawFrameSeries(result.Frames, frameRate, color, 1, isSelected ? 1 : 0.28,
+                    video.Name, timeArea, min, max);
+                displayedVideoIds.Add(video.Id);
             }
-            if (isSelected) { timeline.Children.Add(line); displayedVideoIds.Add(video.Id); }
             var point = new Ellipse { Width = 12, Height = 12, Fill = color,
                 Stroke = isSelected ? palette.Selection : null, StrokeThickness = 2,
                 Tag = video.Id, ToolTip = $"{video.Name}: {result.Average:F4} / {rates[index]:N0} kbps\n{result.Selection.Description}" +
@@ -124,5 +131,26 @@ public sealed partial class QualityGraphPanel
         legendController.Place();
         AttachPlaybackVisuals();
         UpdatePlayhead();
+    }
+
+    private void DrawFrameSeries(IReadOnlyList<QualityFrame> frames, double frameRate, Brush color,
+        double thickness, double opacity, string name, Rect area, double minimum, double maximum)
+    {
+        if (frameRate <= 0) return;
+        Polyline? line = null;
+        long? previousNumber = null;
+        foreach (var frame in frames)
+        {
+            if (!double.IsFinite(frame.Value)) { line = null; previousNumber = null; continue; }
+            if (line is null || previousNumber is { } previous && frame.Number != previous + 1)
+            {
+                line = new Polyline { Stroke = color, StrokeThickness = thickness, Opacity = opacity,
+                    ToolTip = name };
+                timeline.Children.Add(line);
+            }
+            line.Points.Add(new Point(area.Left + frame.Number / frameRate / Math.Max(0.001, maximumTime) * area.Width,
+                area.Top + (maximum - frame.Value) / (maximum - minimum) * area.Height));
+            previousNumber = frame.Number;
+        }
     }
 }

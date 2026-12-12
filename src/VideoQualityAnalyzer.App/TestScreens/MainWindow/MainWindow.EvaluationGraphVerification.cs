@@ -127,6 +127,32 @@ public partial class MainWindow
             if (QualityGraphHost.Content != qualityGraphPanel || Application.Current.Windows.Count != 1 ||
                 qualityGraphPanel.FilePointCount != 2 || !qualityGraphPanel.DisplayedVideoIds.SequenceEqual(new[] { candidates[0].Descriptor.Id }))
                 throw new InvalidOperationException("主画面の評価結果または選択がグラフに反映されません。");
+            if (qualityGraphPanel.FrameAverageCheck?.IsChecked != false ||
+                qualityGraphPanel.AllFrameGraphsCheck?.IsChecked != false)
+                throw new InvalidOperationException("フレームグラフのチェック初期値がオフではありません。");
+            qualityGraphPanel.FrameAverageCheck.IsChecked = true;
+            if (!qualityGraphPanel.ShowFrameAverage || qualityGraphPanel.ShowAllFrameGraphs ||
+                qualityGraphPanel.DisplayedVideoIds.Count != 1 || qualityGraphPanel.FrameRawOverlayCount != 1)
+                throw new InvalidOperationException("移動平均だけの切り替えが不正です。");
+            qualityGraphPanel.AllFrameGraphsCheck.IsChecked = true;
+            if (!qualityGraphPanel.ShowFrameAverage || !qualityGraphPanel.ShowAllFrameGraphs ||
+                qualityGraphPanel.DisplayedVideoIds.Count != 2)
+                throw new InvalidOperationException("全系列の移動平均表示が不正です。");
+            qualityGraphPanel.FrameAverageCheck.IsChecked = false;
+            if (qualityGraphPanel.ShowFrameAverage || !qualityGraphPanel.ShowAllFrameGraphs ||
+                qualityGraphPanel.DisplayedVideoIds.Count != 2)
+                throw new InvalidOperationException("通常線への切り替えが全系列設定を変更しました。");
+            qualityGraphPanel.AllFrameGraphsCheck.IsChecked = false;
+            if (qualityGraphPanel.DisplayedVideoIds.Count != 1)
+                throw new InvalidOperationException("非選択動画を非表示にできません。");
+            VideoList.UnselectAll();
+            await comparisonChangeTask;
+            qualityGraphPanel.FrameAverageCheck.IsChecked = true;
+            if (qualityGraphPanel.DisplayedVideoIds.Count != 2 || qualityGraphPanel.FrameRawOverlayCount != 0)
+                throw new InvalidOperationException("選択なしの移動平均に元データが重なっています。");
+            qualityGraphPanel.FrameAverageCheck.IsChecked = false;
+            VideoList.SelectedItem = candidates[0];
+            await comparisonChangeTask;
             if (QualityGraphHost.TranslatePoint(new Point(0, 0), this).Y <
                 PlaybackControls.TranslatePoint(new Point(0, PlaybackControls.ActualHeight), this).Y)
                 throw new InvalidOperationException("品質グラフが再生制御の下にありません。");

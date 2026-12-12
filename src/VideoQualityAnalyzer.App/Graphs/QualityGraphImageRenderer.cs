@@ -17,7 +17,8 @@ internal static class QualityGraphImageRenderer
     internal const double MediumFontPixels = 22;
 
     public static BitmapSource Render(GraphImageTarget target, int width, int height, double fontScale,
-        QualityMetric metric, IReadOnlyList<QualityGraphImageSeries> allSeries, GraphPalette? imagePalette = null)
+        QualityMetric metric, IReadOnlyList<QualityGraphImageSeries> allSeries, GraphPalette? imagePalette = null,
+        bool showFrameAverage = false, bool showAllFrameGraphs = false, bool explicitFrameSelection = false)
     {
         var palette = imagePalette ?? GraphPalette.Export;
         if (!Enum.IsDefined(target)) throw new ArgumentOutOfRangeException(nameof(target));
@@ -43,7 +44,8 @@ internal static class QualityGraphImageRenderer
         }
         const double margin = 12;
         if (width <= margin * 2) throw new InvalidOperationException("指定の文字サイズで描画するには画像の幅が不足しています。");
-        var series = (target == GraphImageTarget.Frames ? allSeries.Where(item => item.Selected) : allSeries).ToArray();
+        var series = (target == GraphImageTarget.Frames && !showAllFrameGraphs
+            ? allSeries.Where(item => item.Selected) : allSeries).ToArray();
         var partial = series.Any(item => item.Result.Selection.IsPartial);
         var title = Text((partial ? "部分評価（評価対象のみ） " : "") + QualityMetricName.Display(metric) + (target == GraphImageTarget.Frames
             ? " フレームグラフ：時刻（秒）と品質" : " ファイルグラフ：平均ビットレート（kbps）と平均品質"), medium, width - margin * 2);
@@ -125,21 +127,15 @@ internal static class QualityGraphImageRenderer
             {
                 foreach (var item in series.Where(item => item.Result.FrameRateFor(item.Video) > 0))
                 {
-                    var geometry = new StreamGeometry();
-                    using (var context = geometry.Open())
+                    var frameRate = item.Result.FrameRateFor(item.Video);
+                    if (showFrameAverage)
                     {
-                        var first = true;
-                        long? previousNumber = null;
-                        foreach (var frame in item.Result.Frames.Where(frame => double.IsFinite(frame.Value)))
-                        {
-                            var point = Position(frame.Number / item.Result.FrameRateFor(item.Video), frame.Value);
-                            if (first || (item.Result.Selection.IsPartial && previousNumber is { } previous && frame.Number != previous + 1))
-                            { context.BeginFigure(point, false, false); first = false; }
-                            else context.LineTo(point, true, false);
-                            previousNumber = frame.Number;
-                        }
+                        if (item.Selected && explicitFrameSelection)
+                            DrawFrameLine(item.Result.Frames, frameRate, item.Color, 1, 0.18);
+                        DrawFrameLine(FrameGraphSmoothing.Average(item.Result.Frames, frameRate), frameRate,
+                            item.Color, item.Selected ? 2.5 : 2, item.Selected ? 1 : 0.28);
                     }
-                    geometry.Freeze(); drawing.DrawGeometry(null, new Pen(item.Color, 1), geometry);
+                    else DrawFrameLine(item.Result.Frames, frameRate, item.Color, 1, item.Selected ? 1 : 0.28);
                 }
             }
             else
@@ -156,6 +152,30 @@ internal static class QualityGraphImageRenderer
                 }
             }
             drawing.Pop();
+
+            void DrawFrameLine(IReadOnlyList<QualityFrame> frames, double frameRate, Brush color,
+                double thickness, double opacity)
+            {
+                var geometry = new StreamGeometry();
+                using (var context = geometry.Open())
+                {
+                    var first = true;
+                    long? previousNumber = null;
+                    foreach (var frame in frames)
+                    {
+                        if (!double.IsFinite(frame.Value)) { first = true; previousNumber = null; continue; }
+                        var point = Position(frame.Number / frameRate, frame.Value);
+                        if (first || previousNumber is { } previous && frame.Number != previous + 1)
+                        { context.BeginFigure(point, false, false); first = false; }
+                        else context.LineTo(point, true, false);
+                        previousNumber = frame.Number;
+                    }
+                }
+                geometry.Freeze();
+                drawing.PushOpacity(opacity);
+                drawing.DrawGeometry(null, new Pen(color, thickness), geometry);
+                drawing.Pop();
+            }
             if (target == GraphImageTarget.Files)
                 foreach (var item in series.Where(item => double.IsFinite(item.Result.Average)))
                 {

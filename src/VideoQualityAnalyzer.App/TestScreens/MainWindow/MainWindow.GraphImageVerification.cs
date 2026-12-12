@@ -16,6 +16,7 @@ public partial class MainWindow
                 [new QualityFrame(0, 0.8), new QualityFrame(1, 0.9)]);
             RefreshQualityValues();
             qualityGraphPanel!.SelectMetric(QualityMetric.Ssim);
+            qualityGraphPanel.SetFrameDisplayOptions(true, true);
             Exception? windowError = null;
             var checkedWindow = false;
             _ = Dispatcher.BeginInvoke(async () =>
@@ -28,8 +29,12 @@ public partial class MainWindow
                     window.UpdateLayout();
                     if (window.CurrentPreviewImage is not { PixelWidth: 1024, PixelHeight: 768 } ||
                         window.ReferenceFileName != reference.Name || window.CurrentMetric != QualityMetric.Ssim ||
-                        window.FilePointCount != 1 || window.SelectedVideoCount != 1)
+                        window.FilePointCount != 1 || window.SelectedVideoCount != 1 ||
+                        !window.FrameAverageEnabled || !window.AllFrameGraphsEnabled)
                         throw new InvalidOperationException("基準動画・評価結果・選択が保存画面に反映されません。");
+                    window.SelectFrameTargetForVerification();
+                    if (window.CurrentPreviewImage is not { PixelWidth: 1024, PixelHeight: 768 })
+                        throw new InvalidOperationException("移動平均を反映したフレームグラフ画像をプレビューできません。");
                     checkedWindow = true;
                 }
                 catch (Exception error) { windowError = error; }

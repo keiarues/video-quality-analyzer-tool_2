@@ -13,7 +13,8 @@ namespace VideoQualityAnalyzer.App;
 
 internal sealed record GraphImageSaveSource(VideoDescriptor Reference, VideoDescriptor[] SelectedVideos,
     VideoDescriptor[] AllVideos, Dictionary<(string VideoId, QualityMetric Metric), QualityResult> Results,
-    IReadOnlyDictionary<string, string> Groups, QualityMetric SelectedMetric);
+    IReadOnlyDictionary<string, string> Groups, QualityMetric SelectedMetric,
+    bool ShowFrameAverage = false, bool ShowAllFrameGraphs = false, bool ExplicitFrameSelection = false);
 
 // 専用テスト画面で確認した画像生成とプレビュー操作を本体の保存画面でも使用する。
 internal sealed partial class GraphImageSaveWindow : Window
@@ -52,6 +53,9 @@ internal sealed partial class GraphImageSaveWindow : Window
     internal GraphImageTheme CurrentImageTheme => (GraphImageTheme)imageTheme.SelectedIndex;
     internal int FilePointCount => graph.FilePointCount;
     internal int SelectedVideoCount => graph.DisplayedVideoIds.Count;
+    internal bool FrameAverageEnabled => graph.ShowFrameAverage;
+    internal bool AllFrameGraphsEnabled => graph.ShowAllFrameGraphs;
+    internal void SelectFrameTargetForVerification() => target.SelectedIndex = (int)GraphImageTarget.Frames;
 
     public GraphImageSaveWindow(GraphImageSaveSource source) : this(false, "", source) { }
 
@@ -123,7 +127,9 @@ internal sealed partial class GraphImageSaveWindow : Window
         if (source is null) SetSample();
         else
         {
-            SetGraph(source.SelectedVideos, source.AllVideos, source.Results, source.Reference.Name, source.Groups);
+            SetGraph(source.SelectedVideos, source.AllVideos, source.Results, source.Reference.Name, source.Groups,
+                source.ExplicitFrameSelection);
+            graph.SetFrameDisplayOptions(source.ShowFrameAverage, source.ShowAllFrameGraphs);
             graph.SelectMetric(source.SelectedMetric);
             metricSelection.SelectedIndex = QualityMetricDisplayOrder.IndexOf(source.SelectedMetric);
         }
@@ -205,11 +211,11 @@ internal sealed partial class GraphImageSaveWindow : Window
     };
     private void SetGraph(VideoDescriptor[] selectedVideos, VideoDescriptor[] allVideos,
         Dictionary<(string VideoId, QualityMetric Metric), QualityResult> results, string referenceName,
-        IReadOnlyDictionary<string, string>? groups = null)
+        IReadOnlyDictionary<string, string>? groups = null, bool explicitFrameSelection = false)
     {
         referenceFileName = referenceName;
         graph = new QualityGraphPanel(selectedVideos, results, allVideos: allVideos,
-            groups: groups, separatePlaybackLayer: true);
+            groups: groups, separatePlaybackLayer: true, explicitFrameSelection: explicitFrameSelection);
         graphHost.Content = graph;
     }
 

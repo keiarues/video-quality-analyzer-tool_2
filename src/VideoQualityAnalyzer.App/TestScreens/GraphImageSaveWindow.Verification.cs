@@ -206,6 +206,27 @@ internal sealed partial class GraphImageSaveWindow
         size.SelectedIndex = 4; RefreshPreview();
         graph.SelectFile("sample-1"); RefreshPreview();
         if (!graph.DisplayedVideoIds.SequenceEqual(new[] { "sample-1" })) throw new InvalidOperationException("動画選択が反映されません。");
+        target.SelectedIndex = (int)GraphImageTarget.Frames;
+        RefreshPreview();
+        var rawPixels = Pixels(RequirePreview());
+        graph.SetFrameDisplayOptions(true, false);
+        RefreshPreview();
+        if (graph.DisplayedVideoIds.Count != 1 || graph.FrameRawOverlayCount != 1 ||
+            rawPixels.SequenceEqual(Pixels(RequirePreview())))
+            throw new InvalidOperationException("PNGプレビューに移動平均と選択動画の元データが反映されません。");
+        graph.SetFrameDisplayOptions(true, true);
+        RefreshPreview();
+        if (graph.DisplayedVideoIds.Count != 30)
+            throw new InvalidOperationException("PNGプレビューに非選択動画が反映されません。");
+        var smoothingPng = Path.Combine(directory, "smoothing-all-graphs.png");
+        var previewPixels = Pixels(RequirePreview());
+        SavePng(smoothingPng);
+        using (var savedStream = File.OpenRead(smoothingPng))
+        {
+            var savedImage = new PngBitmapDecoder(savedStream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            if (!previewPixels.SequenceEqual(Pixels(savedImage.Frames[0])))
+                throw new InvalidOperationException("移動平均のPNG画像がプレビューと一致しません。");
+        }
         graph.UpdateData([], [], null); RefreshPreview();
         if (preview.Source is null) throw new InvalidOperationException("空のデータを出力できません。");
         var production = new GraphImageSaveWindow(CreateSampleSource());

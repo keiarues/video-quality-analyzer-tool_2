@@ -32,7 +32,9 @@ public partial class MainWindow
         if (!results.Keys.Any(key => key.Metric == selectedMetric))
             selectedMetric = QualityMetricDisplayOrder.All.First(value => results.Keys.Any(key => key.Metric == value));
         var source = new GraphImageSaveSource(reference, selectedVideos, allVideos, results,
-            videos.ToDictionary(entry => entry.Descriptor.Id, entry => entry.Group), selectedMetric);
+            videos.ToDictionary(entry => entry.Descriptor.Id, entry => entry.Group), selectedMetric,
+            qualityGraphPanel?.ShowFrameAverage ?? false, qualityGraphPanel?.ShowAllFrameGraphs ?? false,
+            VideoList.SelectedItems.Count > 0);
         new GraphImageSaveWindow(source) { Owner = this }.ShowDialog();
     }
 
@@ -44,7 +46,7 @@ public partial class MainWindow
             if (entry is null) return;
             VideoList.SelectedItems.Clear();
             VideoList.SelectedItem = entry;
-        }, separatePlaybackLayer: true, cacheStaticGraph: true, clearSelection: () =>
+        }, separatePlaybackLayer: true, cacheStaticGraph: true, showFrameControls: true, clearSelection: () =>
         {
             VideoList.UnselectAll();
             RefreshEmbeddedGraphs();
@@ -131,6 +133,7 @@ public partial class MainWindow
         qualityGraphPanel?.UpdateData(SelectedOrAllVideoEntries()
             .Where(entry => !entry.IsReference).Select(entry => entry.Descriptor).ToArray(),
             videos.Where(entry => !entry.IsReference).Select(entry => entry.Descriptor).ToArray(),
-            videos.ToDictionary(entry => entry.Descriptor.Id, entry => entry.Group));
+            videos.ToDictionary(entry => entry.Descriptor.Id, entry => entry.Group),
+            VideoList.SelectedItems.Count > 0);
     }
 }

@@ -69,6 +69,7 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
         try
         {
             plot.VerifyData();
+            VerifyProductionAverage();
             var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
                 "../../../../../measurement-results/frame-graph-smoothing/independent"));
             Directory.CreateDirectory(output);
@@ -93,6 +94,27 @@ internal sealed class FrameGraphSmoothingTestWindow : Window
             Application.Current.Shutdown(0);
         }
         catch (Exception error) { Console.Error.WriteLine(error); Application.Current.Shutdown(1); }
+    }
+
+    private static void VerifyProductionAverage()
+    {
+        var frames = Enumerable.Range(0, 40).Select(index => new VideoQualityAnalyzer.Media.QualityFrame(index,
+            index == 15 ? 1 : 0)).ToArray();
+        var averaged = FrameGraphSmoothing.Average(frames, 30);
+        if (averaged.Length != frames.Length || Math.Abs(averaged[15].Value - 1d / 31) > 1e-12 ||
+            averaged[31].Value != 0 || frames[15].Value != 1)
+            throw new InvalidOperationException("本体用の31フレーム移動平均が正しくありません。");
+        var slower = FrameGraphSmoothing.Average(frames, 24);
+        if (Math.Abs(slower[15].Value - 1d / 25) > 1e-12)
+            throw new InvalidOperationException("評価fpsに応じた移動平均の窓幅が正しくありません。");
+        var partial = new[] { new VideoQualityAnalyzer.Media.QualityFrame(0, .8),
+            new VideoQualityAnalyzer.Media.QualityFrame(1, 1),
+            new VideoQualityAnalyzer.Media.QualityFrame(10, .2),
+            new VideoQualityAnalyzer.Media.QualityFrame(11, .4) };
+        var segments = FrameGraphSmoothing.Average(partial, 2);
+        if (Math.Abs(segments[1].Value - .9) > 1e-12 ||
+            Math.Abs(segments[2].Value - .3) > 1e-12)
+            throw new InvalidOperationException("部分評価の区間をまたいで平均しています。");
     }
 }
 

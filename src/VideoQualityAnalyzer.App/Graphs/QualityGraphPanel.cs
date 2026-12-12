@@ -15,6 +15,11 @@ public sealed partial class QualityGraphPanel : UserControl
     private VideoDescriptor[]? allVideos;
     private IReadOnlyDictionary<string, string>? groups;
     private readonly HashSet<string> selectedIds;
+    private bool showFrameAverage;
+    private bool showAllFrameGraphs;
+    private bool hasExplicitFrameSelection;
+    private CheckBox? frameAverageCheck;
+    private CheckBox? allFrameGraphsCheck;
     private readonly GraphPalette palette;
     private readonly StackPanel legend = new();
     private readonly Canvas playbackCanvas;
@@ -48,7 +53,7 @@ public sealed partial class QualityGraphPanel : UserControl
         Action<TimeSpan>? seek = null, Action<string>? select = null, bool verify = false,
         VideoDescriptor[]? allVideos = null, IReadOnlyDictionary<string, string>? groups = null,
         bool frameOnly = false, bool separatePlaybackLayer = false, bool cacheStaticGraph = false, Action? clearSelection = null,
-        bool useDarkPalette = true)
+        bool useDarkPalette = true, bool showFrameControls = false, bool explicitFrameSelection = false)
     {
         palette = useDarkPalette ? GraphPalette.Screen : GraphPalette.Export;
         colors = palette.Series;
@@ -67,6 +72,7 @@ public sealed partial class QualityGraphPanel : UserControl
         this.allVideos = allVideos;
         this.groups = groups;
         selectedIds = videos.Select(video => video.Id).ToHashSet();
+        hasExplicitFrameSelection = explicitFrameSelection;
         Style = (Style)Application.Current.FindResource(typeof(UserControl));
         Background = palette.Surface;
         Foreground = palette.Text;
@@ -93,6 +99,22 @@ public sealed partial class QualityGraphPanel : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Insert(1, new ColumnDefinition { Width = new GridLength(10) });
         var leftGraph = MakeGraph("フレームグラフ：時刻（秒）と品質", timeline);
+        if (showFrameControls)
+        {
+            var options = new WrapPanel { Margin = new Thickness(4, 0, 4, 5) };
+            frameAverageCheck = new CheckBox { Content = "移動平均線", Margin = new Thickness(4, 0, 12, 0),
+                VerticalAlignment = VerticalAlignment.Center, ToolTip = "約1秒の移動平均と、選択動画の薄い元データを表示" };
+            allFrameGraphsCheck = new CheckBox { Content = "常にすべてのグラフを表示",
+                VerticalAlignment = VerticalAlignment.Center, ToolTip = "非選択の動画も薄い線で表示" };
+            frameAverageCheck.Checked += (_, _) => SetFrameDisplayOptions(true, showAllFrameGraphs);
+            frameAverageCheck.Unchecked += (_, _) => SetFrameDisplayOptions(false, showAllFrameGraphs);
+            allFrameGraphsCheck.Checked += (_, _) => SetFrameDisplayOptions(showFrameAverage, true);
+            allFrameGraphsCheck.Unchecked += (_, _) => SetFrameDisplayOptions(showFrameAverage, false);
+            options.Children.Add(frameAverageCheck);
+            options.Children.Add(allFrameGraphsCheck);
+            DockPanel.SetDock(options, Dock.Top);
+            leftGraph.Children.Insert(1, options);
+        }
         playbackCanvas = separatePlaybackLayer ? playbackOverlay : timeline;
         if (separatePlaybackLayer)
         {
@@ -141,7 +163,8 @@ public sealed partial class QualityGraphPanel : UserControl
             var series = available.Select((video, index) => new QualityGraphImageSeries(video,
                 playbackResults[(video.Id, selectedMetric)], exportColors[index % exportColors.Length], selectedIds.Contains(video.Id),
                 Bitrate(video), this.groups is not null && this.groups.TryGetValue(video.Id, out var group) ? group : null)).ToArray();
-            return QualityGraphImageRenderer.Render(target, width, height, fontScale, selectedMetric, series, exportPalette);
+            return QualityGraphImageRenderer.Render(target, width, height, fontScale, selectedMetric, series, exportPalette,
+                showFrameAverage, showAllFrameGraphs, hasExplicitFrameSelection);
         };
         legendController = new QualityGraphLegendController(legendBox, legendScroll, overlay, averages,
             legendDrag, collapseLegend, () => PlotArea(averages));
@@ -166,6 +189,7 @@ public sealed partial class QualityGraphPanel : UserControl
         void ClearFileSelection()
         {
             selectedIds.Clear();
+            hasExplicitFrameSelection = false;
             // 主画面では未選択を全動画表示として扱う。
             clearSelection?.Invoke();
             Draw();
@@ -213,6 +237,21 @@ public sealed partial class QualityGraphPanel : UserControl
     private readonly HashSet<string> displayedVideoIds = [];
     public IReadOnlyCollection<string> DisplayedVideoIds => displayedVideoIds;
     public int FilePointCount => averages.Children.OfType<Ellipse>().Count();
+    internal int FrameRawOverlayCount { get; private set; }
+    public bool ShowFrameAverage => showFrameAverage;
+    public bool ShowAllFrameGraphs => showAllFrameGraphs;
+    internal CheckBox? FrameAverageCheck => frameAverageCheck;
+    internal CheckBox? AllFrameGraphsCheck => allFrameGraphsCheck;
+
+    public void SetFrameDisplayOptions(bool average, bool allGraphs)
+    {
+        if (showFrameAverage == average && showAllFrameGraphs == allGraphs) return;
+        showFrameAverage = average;
+        showAllFrameGraphs = allGraphs;
+        if (frameAverageCheck is not null) frameAverageCheck.IsChecked = average;
+        if (allFrameGraphsCheck is not null) allFrameGraphsCheck.IsChecked = allGraphs;
+        Draw();
+    }
     internal void VerifyScreenPalette()
     {
         static bool SameColor(Brush actual, Brush expected) => actual is SolidColorBrush a &&
@@ -225,11 +264,13 @@ public sealed partial class QualityGraphPanel : UserControl
             throw new InvalidOperationException("画面内グラフの背景・文字・グリッドがパレットと一致しません。");
     }
     internal int FrameSegmentCount => timeline.Children.OfType<Polyline>().Count(line => line.Tag is null);
-    public void UpdateData(VideoDescriptor[] selected, VideoDescriptor[] all, IReadOnlyDictionary<string, string>? groups)
+    public void UpdateData(VideoDescriptor[] selected, VideoDescriptor[] all, IReadOnlyDictionary<string, string>? groups,
+        bool explicitFrameSelection = false)
     {
         videos = selected;
         allVideos = all;
         this.groups = groups;
+        hasExplicitFrameSelection = explicitFrameSelection;
         selectedIds.Clear();
         selectedIds.UnionWith(videos.Select(video => video.Id));
         Draw();
