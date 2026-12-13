@@ -24,6 +24,8 @@ public partial class App
             createWindow = () => new MixedCodecEvaluationTestWindow(automatic, Files());
         else if (e.Args.Contains("--test-display-raster-evaluation"))
             createWindow = () => new DisplayRasterEvaluationTestWindow(automatic, Files());
+        else if (e.Args.Contains("--test-evaluation-start-warning"))
+            createWindow = () => new EvaluationStartWarningTestWindow(automatic);
         else if (e.Args.Contains("--test-shortcuts"))
             createWindow = () => new ShortcutTestWindow(automatic);
         else if (e.Args.Contains("--test-encoding"))

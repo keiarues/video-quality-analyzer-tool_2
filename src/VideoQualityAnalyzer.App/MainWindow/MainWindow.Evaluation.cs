@@ -12,6 +12,7 @@ public partial class MainWindow
     private bool evaluationCloseRequested;
     private int pendingVideoLoads;
     private QualityMetric[] evaluationMetrics = [QualityMetric.Ssim];
+    private Func<string, string, MessageBoxButton, MessageBoxImage, MessageBoxResult>? evaluationWarningForVerification;
 
     private void EvaluationRange_Click(object sender, RoutedEventArgs e)
     {
@@ -19,6 +20,14 @@ public partial class MainWindow
         var reference = videos.FirstOrDefault(entry => entry.IsReference)?.Descriptor;
         if (reference is null) { SetWindowStatus("元動画を登録してください。"); return; }
         var candidates = SelectedOrAllVideoEntries().Where(entry => !entry.IsReference).Select(entry => entry.Descriptor).ToArray();
+        var warning = EvaluationStartWarning.Message(reference, candidates);
+        if (warning is not null)
+        {
+            if (evaluationWarningForVerification is { } verify)
+                verify(warning, "品質評価の条件", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else
+                MessageBox.Show(this, warning, "品質評価の条件", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
         var dialog = new EvaluationSettingsWindow(reference, evaluationResults.Selection,
             evaluationMetrics, candidates) { Owner = this };
         if (dialog.ShowDialog() != true) return;

@@ -124,6 +124,7 @@ public partial class MainWindow : Window
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-refresh")) await VerifyPlaybackRefreshAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-seek")) await VerifySeekSliderAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-evaluation")) await VerifyMainEvaluationAsync();
+            else if (Environment.GetCommandLineArgs().Contains("--verify-main-evaluation-warning")) await VerifyMainEvaluationWarningAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-mixed-evaluation")) await VerifyMainMixedEvaluationAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-geometry-evaluation")) await VerifyMainGeometryEvaluationAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-partial-evaluation")) await VerifyMainPartialEvaluationAsync();
