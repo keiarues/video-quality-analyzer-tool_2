@@ -19,6 +19,8 @@ public sealed class MixedComparisonTestWindow : Window
     private readonly bool longVerification;
     private readonly string[] paths;
     private readonly DispatcherTimer timer = new();
+    private readonly Stopwatch playbackClock = new();
+    private readonly HashSet<long> compositionFrames = [];
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock conditions = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Image preview = new() { Stretch = Stretch.Uniform };
@@ -41,7 +43,9 @@ public sealed class MixedComparisonTestWindow : Window
     private double rightStartTime;
     private long limit;
     private long frameNumber = -1;
+    private long playbackStartFrame;
     private bool busy;
+    private bool observeComposition;
 
     public MixedComparisonTestWindow(bool automatic, string[] files, bool longVerification = false)
     {
@@ -58,8 +62,8 @@ public sealed class MixedComparisonTestWindow : Window
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(controls, Dock.Top);
         root.Children.Add(controls);
-        AddButton(controls, "再生", () => { timer.Start(); return Task.CompletedTask; });
-        AddButton(controls, "一時停止", () => { timer.Stop(); return Task.CompletedTask; });
+        AddButton(controls, "再生", () => { StartPlayback(); return Task.CompletedTask; });
+        AddButton(controls, "一時停止", () => { PausePlayback(); return Task.CompletedTask; });
         AddButton(controls, "前の1コマ", () => StopAndShowAsync(Math.Max(0, frameNumber - 1)));
         AddButton(controls, "次の1コマ", () => StopAndShowAsync(frameNumber + 1));
         UiTheme.ApplyStandardSizing(frameBox);
@@ -86,11 +90,14 @@ public sealed class MixedComparisonTestWindow : Window
         timer.Tick += async (_, _) =>
         {
             if (busy) return;
-            if (frameNumber + 1 >= limit) { timer.Stop(); return; }
+            if (frameNumber + 1 >= limit) { PausePlayback(); return; }
+            var dueFrame = playbackStartFrame + (long)Math.Floor(playbackClock.Elapsed.TotalSeconds * frameRate);
+            if (dueFrame <= frameNumber) return;
             await ShowFrameAsync(frameNumber + 1, fromPlayback: true);
         };
         Loaded += async (_, _) =>
         {
+            CompositionTarget.Rendering += ObserveComposition;
             try
             {
                 await InitializeAsync();
@@ -104,7 +111,12 @@ public sealed class MixedComparisonTestWindow : Window
                 if (automatic) Application.Current.Shutdown(1);
             }
         };
-        Closed += (_, _) => { timer.Stop(); reader?.Dispose(); };
+        Closed += (_, _) =>
+        {
+            CompositionTarget.Rendering -= ObserveComposition;
+            PausePlayback();
+            reader?.Dispose();
+        };
     }
 
     private static void AddButton(Panel parent, string label, Func<Task> action)
@@ -146,7 +158,7 @@ public sealed class MixedComparisonTestWindow : Window
         if (height > 640) { height = 640; width = Math.Max(2, (int)Math.Round(displayWidth * (double)height / left.Height / 2) * 2); }
         bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
         preview.Source = bitmap;
-        timer.Interval = TimeSpan.FromSeconds(1 / frameRate);
+        timer.Interval = TimeSpan.FromMilliseconds(10);
         conditions.Text = $"左 {left.Width}×{left.Height}・SAR {left.PixelAspectRatio:0.###}・{left.AverageFrameRate:0.###} fps / " +
             $"右 {right.Width}×{right.Height}・SAR {right.PixelAspectRatio:0.###}・{right.AverageFrameRate:0.###} fps\n" +
             $"表示格子 {width}×{height}・bicubic・左右を共通 {frameRate:0.###} fpsへ整列。音声なし。実提示fpsは未測定。";
@@ -178,7 +190,7 @@ public sealed class MixedComparisonTestWindow : Window
                 reader = CreateReader(target);
             }
             var pixels = await reader.ReadAsync();
-            if (pixels is null) { timer.Stop(); return; }
+            if (pixels is null) { PausePlayback(); return; }
             if (fromPlayback && !timer.IsEnabled)
             {
                 reader.Dispose();
@@ -195,9 +207,23 @@ public sealed class MixedComparisonTestWindow : Window
 
     private async Task StopAndShowAsync(long target)
     {
-        timer.Stop();
+        PausePlayback();
         while (busy) await Task.Delay(10);
         await ShowFrameAsync(target);
+    }
+
+    private void StartPlayback()
+    {
+        if (timer.IsEnabled) return;
+        playbackStartFrame = frameNumber;
+        playbackClock.Restart();
+        timer.Start();
+    }
+
+    private void PausePlayback()
+    {
+        timer.Stop();
+        playbackClock.Stop();
     }
 
     private byte[] Compose(int selectedMode, int boundaryPercent)
@@ -238,6 +264,11 @@ public sealed class MixedComparisonTestWindow : Window
         status.Text = $"共通フレーム {frameNumber} / 時刻 {frameNumber / frameRate:F3} 秒 / " +
             (mode.SelectedIndex == 0 ? $"ワイプ境界 {boundary.Value:F0}%" : "差分ヒートマップ 16倍") +
             " / 伸縮・時刻の微小な不一致は許容";
+    }
+
+    private void ObserveComposition(object? sender, EventArgs e)
+    {
+        if (observeComposition) compositionFrames.Add(frameNumber);
     }
 
     private async Task VerifyAsync()
@@ -282,9 +313,9 @@ public sealed class MixedComparisonTestWindow : Window
         if (frameNumber != 1) throw new InvalidDataException("次の1コマへ進めません。");
         await ShowFrameAsync(0);
         if (frameNumber != 0) throw new InvalidDataException("前の1コマへ戻れません。");
-        timer.Start();
+        StartPlayback();
         await Task.Delay(600);
-        timer.Stop();
+        PausePlayback();
         while (busy) await Task.Delay(10);
         if (frameNumber <= 0) throw new InvalidDataException("再生で共通フレームが進みません。");
         var pausedFrame = frameNumber;
@@ -341,22 +372,30 @@ public sealed class MixedComparisonTestWindow : Window
         }
         await ShowFrameAsync(0);
         var playbackClock = Stopwatch.StartNew();
-        timer.Start();
+        compositionFrames.Clear();
+        observeComposition = true;
+        StartPlayback();
         await Task.Delay(2000);
         mode.SelectedIndex = 1;
         await Task.Delay(2000);
         mode.SelectedIndex = 0;
-        await Task.Delay(4000);
-        timer.Stop();
+        await Task.Delay(28000);
+        PausePlayback();
         while (busy) await Task.Delay(10);
         playbackClock.Stop();
+        observeComposition = false;
         if (frameNumber <= 1) throw new InvalidDataException("長時間再生でフレームが進みません。");
         var shown = frameNumber;
         await Task.Delay(120);
         if (frameNumber != shown) throw new InvalidDataException("長時間再生後の一時停止が保持されません。");
+        var firstMeasured = (long)Math.Ceiling(frameRate * 2);
+        var afterMeasured = (long)Math.Ceiling(frameRate * 32);
+        var observed = compositionFrames.Count(number => number >= firstMeasured && number < afterMeasured);
+        var expectedCount = afterMeasured - firstMeasured;
         return new LongVerificationResult(seekResults, playbackClock.Elapsed.TotalSeconds, shown,
             shown / playbackClock.Elapsed.TotalSeconds, shown / frameRate,
-            playbackClock.Elapsed.TotalSeconds - shown / frameRate, true);
+            playbackClock.Elapsed.TotalSeconds - shown / frameRate, observed, expectedCount,
+            100d * (expectedCount - observed) / expectedCount, true);
     }
 
     private sealed record SeekResult(long FrameNumber, double BaselineMilliseconds,
@@ -364,7 +403,8 @@ public sealed class MixedComparisonTestWindow : Window
 
     private sealed record LongVerificationResult(IReadOnlyList<SeekResult> Seeks,
         double PlaybackSeconds, long AdvancedFrames, double DisplayRequestsPerSecond,
-        double MediaSeconds, double PlaybackLagSeconds, bool PauseHeld);
+        double MediaSeconds, double PlaybackLagSeconds, int CompositionObservedFrames,
+        long CompositionExpectedFrames, double CompositionMissingPercent, bool PauseHeld);
 
     private sealed class FrameReader : IDisposable
     {
