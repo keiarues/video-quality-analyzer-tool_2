@@ -94,7 +94,7 @@ public partial class MainWindow
             {
                 source.Token.ThrowIfCancellationRequested();
                 var key = (candidate.Id, metric);
-                if (qualityResults.TryGetValue(key, out var cached) && cached.IsReusableFor(selection)) continue;
+                if (qualityResults.TryGetValue(key, out var cached) && cached.IsReusableFor(selection, reference, candidate)) continue;
                 qualityResults.Remove(key);
                 var currentProgressGeneration = ++progressGeneration;
                 SetWindowStatus($"{candidate.Name} / {QualityMetricName.Display(metric)} を評価中…", evaluation: true);

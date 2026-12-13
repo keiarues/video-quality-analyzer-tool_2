@@ -63,4 +63,24 @@ public sealed class PartialEvaluationVersionTests
                 PartialEvaluationProgress.ToSourceTime(ranges, fps, TimeSpan.FromSeconds(count / fps)));
         }
     }
+
+    [TestMethod]
+    public void RasterConditionPreventsReuseAfterCandidateGeometryChanges()
+    {
+        var reference = new VideoDescriptor("ref", "ref.mkv", 1440, 1080, "ffv1", 30, 30,
+            TimeSpan.FromSeconds(2), false, 60, 1.3333333333333333);
+        var wide = new VideoDescriptor("candidate", "candidate.mkv", 1280, 720, "hevc", 30, 30,
+            TimeSpan.FromSeconds(2), false, 60, 1);
+        var tall = wide with { Height = 960 };
+        var result = new QualityResult(QualityMetric.Ssim, 0.9, [new(0, 0.9)])
+        {
+            Method = QualityEvaluationMethod.Full,
+            EvaluationRasterDescription = DisplayRasterEvaluationService.RasterDescription(reference, wide)
+        };
+        Assert.IsTrue(result.IsReusableFor(EvaluationSelection.Full, reference, wide));
+        Assert.IsFalse(result.IsReusableFor(EvaluationSelection.Full, reference, tall));
+        StringAssert.Contains(QualityCsvExporter.Summary(reference, [new(wide, "")],
+            new Dictionary<(string VideoId, QualityMetric Metric), QualityResult>
+            { [(wide.Id, QualityMetric.Ssim)] = result }), "比較1280×720");
+    }
 }

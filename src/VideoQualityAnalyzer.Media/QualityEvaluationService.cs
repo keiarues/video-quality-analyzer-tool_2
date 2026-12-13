@@ -18,10 +18,14 @@ public sealed record QualityResult(QualityMetric Metric, double Average, IReadOn
     public int PartialVersion { get; init; }
     public QualityEvaluationMethod Method { get; init; }
     public double? EvaluationFrameRate { get; init; }
+    public string? EvaluationRasterDescription { get; init; }
     public double FrameRateFor(VideoDescriptor video) => EvaluationFrameRate is > 0 ? EvaluationFrameRate.Value : video.AverageFrameRate;
     public bool IsReusableFor(EvaluationSelection selection) => Selection == selection && (selection.IsPartial
         ? PartialVersion == CurrentPartialVersion && Method is QualityEvaluationMethod.PartialContinuous or QualityEvaluationMethod.PartialSequential
         : Method is QualityEvaluationMethod.Legacy or QualityEvaluationMethod.Full);
+    public bool IsReusableFor(EvaluationSelection selection, VideoDescriptor reference, VideoDescriptor candidate) =>
+        IsReusableFor(selection) && EvaluationRasterDescription ==
+        DisplayRasterEvaluationService.RasterDescription(reference, candidate);
     public string MethodDescription => Method switch
     {
         QualityEvaluationMethod.PartialContinuous => $"部分評価v{PartialVersion}・区間シーク連続入力",
@@ -36,20 +40,28 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
 {
     public async Task<QualityResult> EvaluateAsync(VideoDescriptor reference, VideoDescriptor candidate,
         QualityMetric metric, IProgress<TimeSpan>? progress, CancellationToken token)
-        => await EvaluateCoreAsync(reference, candidate, metric, progress, token);
+        => DisplayRasterEvaluationService.RequiresNormalization(reference, candidate)
+            ? await new DisplayRasterEvaluationService(executable, timing).EvaluateAsync(reference, candidate, metric, null, progress, token)
+            : (await EvaluateCoreAsync(reference, candidate, metric, progress, token)) with
+              { EvaluationRasterDescription = DisplayRasterEvaluationService.RasterDescription(reference, candidate) };
 
     public async Task<QualityResult> EvaluatePartialAsync(VideoDescriptor reference, VideoDescriptor candidate,
         QualityMetric metric, IReadOnlyList<EvaluationFrameRange> ranges, IProgress<TimeSpan>? progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (Math.Abs(reference.AverageFrameRate - candidate.AverageFrameRate) > 0.001)
-            return await new MixedFrameRateEvaluationService(executable, timing)
+        if (DisplayRasterEvaluationService.RequiresNormalization(reference, candidate))
+            return await new DisplayRasterEvaluationService(executable, timing)
                 .EvaluateAsync(reference, candidate, metric, ranges, progress, token);
+        if (Math.Abs(reference.AverageFrameRate - candidate.AverageFrameRate) > 0.001)
+            return (await new MixedFrameRateEvaluationService(executable, timing)
+                .EvaluateAsync(reference, candidate, metric, ranges, progress, token)) with
+                { EvaluationRasterDescription = DisplayRasterEvaluationService.RasterDescription(reference, candidate) };
         var probe = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(executable))!, "ffprobe.exe");
         if (!File.Exists(probe)) probe = FfprobeService.FindExecutable() ?? throw new InvalidOperationException("FFprobeが見つかりません。");
         var adapter = progress is null ? null : new EvaluationProgressAdapter(progress, reference.AverageFrameRate);
-        return await new ContinuousInputEvaluationService(executable, probe, timing)
-            .EvaluatePartialAsync(reference, candidate, ranges, metric, adapter, token);
+        return (await new ContinuousInputEvaluationService(executable, probe, timing)
+            .EvaluatePartialAsync(reference, candidate, ranges, metric, adapter, token)) with
+            { EvaluationRasterDescription = DisplayRasterEvaluationService.RasterDescription(reference, candidate) };
     }
 
     private sealed class EvaluationProgressAdapter(IProgress<TimeSpan> progress, double fps) : IProgress<InputSeekProgress>

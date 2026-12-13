@@ -20,6 +20,8 @@ public static class QualityCsvExporter
                 builder.Append(',').Append(QualityMetricName.Display(metric)).Append("評価条件,").Append(QualityMetricName.Display(metric)).Append("集計フレーム数");
             foreach (var metric in Enum.GetValues<QualityMetric>()) builder.Append(',').Append(QualityMetricName.Display(metric)).Append("評価方式");
         }
+        foreach (var metric in Enum.GetValues<QualityMetric>())
+            builder.Append(',').Append(QualityMetricName.Display(metric)).Append("評価格子");
         builder.Append("\r\n");
         var number = 0;
         foreach (var item in videos.Where(item => HasResult(item.Video, results)))
@@ -45,6 +47,9 @@ public static class QualityCsvExporter
             if (partial)
                 foreach (var metric in Enum.GetValues<QualityMetric>())
                     values.Add(results.TryGetValue((video.Id, metric), out var result) ? Escape(result.MethodDescription) : "");
+            foreach (var metric in Enum.GetValues<QualityMetric>())
+                values.Add(results.TryGetValue((video.Id, metric), out var result)
+                    ? Escape(result.EvaluationRasterDescription ?? "条件未記録") : "");
             AppendRow(builder, values);
         }
         return builder.ToString();
@@ -54,7 +59,8 @@ public static class QualityCsvExporter
         IDictionary<(string VideoId, QualityMetric Metric), QualityResult> results)
     {
         var partial = results.Values.Any(result => result.Selection.IsPartial);
-        var builder = new StringBuilder("比較動画番号,元動画名,比較動画名,グループ,指標,フレーム番号,時刻秒,評価値" + (partial ? ",評価条件,評価方式" : "") + "\r\n");
+        var builder = new StringBuilder("比較動画番号,元動画名,比較動画名,グループ,指標,フレーム番号,時刻秒,評価値" +
+            (partial ? ",評価条件,評価方式" : "") + ",評価格子\r\n");
         var number = 0;
         foreach (var item in videos.Where(item => HasResult(item.Video, results)))
         {
@@ -70,6 +76,7 @@ public static class QualityCsvExporter
                         result.FrameRateFor(video) > 0 ? Number(frame.Number / result.FrameRateFor(video)) : "",
                         Number(frame.Value) };
                     if (partial) { values.Add(Escape(result.Selection.Description)); values.Add(Escape(result.MethodDescription)); }
+                    values.Add(Escape(result.EvaluationRasterDescription ?? "条件未記録"));
                     AppendRow(builder, values);
                 }
             }
