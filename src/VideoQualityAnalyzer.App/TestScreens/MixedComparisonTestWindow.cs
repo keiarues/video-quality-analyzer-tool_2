@@ -16,6 +16,7 @@ namespace VideoQualityAnalyzer.App;
 public sealed class MixedComparisonTestWindow : Window
 {
     private readonly bool automatic;
+    private readonly bool longVerification;
     private readonly string[] paths;
     private readonly DispatcherTimer timer = new();
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
@@ -36,14 +37,17 @@ public sealed class MixedComparisonTestWindow : Window
     private int rightHeight;
     private double leftFrameRate;
     private double rightFrameRate;
+    private double leftStartTime;
+    private double rightStartTime;
     private long limit;
     private long frameNumber = -1;
     private bool busy;
 
-    public MixedComparisonTestWindow(bool automatic, string[] files)
+    public MixedComparisonTestWindow(bool automatic, string[] files, bool longVerification = false)
     {
         if (files.Length != 2) throw new ArgumentException("元動画と比較動画を2本指定してください。");
         this.automatic = automatic;
+        this.longVerification = longVerification;
         paths = files;
         Style = (Style)Application.Current.FindResource(typeof(Window));
         Title = "異解像度・異fpsの比較表示検証";
@@ -132,6 +136,8 @@ public sealed class MixedComparisonTestWindow : Window
         rightHeight = right.Height;
         leftFrameRate = left.AverageFrameRate;
         rightFrameRate = right.AverageFrameRate;
+        leftStartTime = await ReadStartTimeOrUnknownAsync(probe, paths[0]);
+        rightStartTime = await ReadStartTimeOrUnknownAsync(probe, paths[1]);
         limit = (long)Math.Ceiling(Math.Min(left.Duration.TotalSeconds, right.Duration.TotalSeconds) * frameRate - 1e-7);
         if (limit < 2) throw new InvalidDataException("比較可能な共通時間が不足しています。");
         var displayWidth = DisplayRasterEvaluationService.TargetWidth(left);
@@ -147,10 +153,17 @@ public sealed class MixedComparisonTestWindow : Window
         reader = CreateReader(0);
     }
 
-    private FrameReader CreateReader(long start)
+    private static async Task<double> ReadStartTimeOrUnknownAsync(FfprobeService probe, string path)
+    {
+        try { return (await probe.ReadVideoStartTimeAsync(path, CancellationToken.None)).TotalSeconds; }
+        catch (InvalidDataException) { return double.NaN; }
+    }
+
+    private FrameReader CreateReader(long start, bool fastSeek = true)
     {
         var ffmpeg = FfmpegRgbReader.FindExecutable() ?? throw new FileNotFoundException("FFmpegが見つかりません。");
-        return new FrameReader(ffmpeg, paths, width, height, frameRate, start);
+        return new FrameReader(ffmpeg, paths, width, height, frameRate, start,
+            leftStartTime, rightStartTime, fastSeek);
     }
 
     private async Task ShowFrameAsync(long target, bool fromPlayback = false)
@@ -166,7 +179,12 @@ public sealed class MixedComparisonTestWindow : Window
             }
             var pixels = await reader.ReadAsync();
             if (pixels is null) { timer.Stop(); return; }
-            if (fromPlayback && !timer.IsEnabled) return;
+            if (fromPlayback && !timer.IsEnabled)
+            {
+                reader.Dispose();
+                reader = null;
+                return;
+            }
             sourcePixels = pixels;
             frameNumber = target;
             frameBox.Text = target.ToString(CultureInfo.InvariantCulture);
@@ -273,6 +291,8 @@ public sealed class MixedComparisonTestWindow : Window
         await Task.Delay(120);
         if (frameNumber != pausedFrame) throw new InvalidDataException("一時停止後にフレームが進みました。");
         await ShowFrameAsync(0);
+        var longResult = longVerification ? await VerifyLongAsync() : null;
+        await ShowFrameAsync(0);
         var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/mixed-comparison"));
         Directory.CreateDirectory(output);
         foreach (var selectedMode in new[] { 0, 1 })
@@ -292,31 +312,100 @@ public sealed class MixedComparisonTestWindow : Window
             MeanAbsoluteRgbDifference = averageDifferences,
             WipeBoundaries = new[] { 0, 35, 50, 100 }, HeatmapGain = 16,
             StepForwardAndBack = true, PlaybackAdvanced = true, PauseHeld = true,
+            LongVerification = longResult,
             PresentedFps = "未測定"
         }, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"異解像度・異fps比較表示検証に合格: {samples.Length}位置、ワイプ4境界、ヒートマップ、前後1コマ");
         Application.Current.Shutdown(0);
     }
 
+    private async Task<LongVerificationResult> VerifyLongAsync()
+    {
+        if (limit / frameRate < 52) throw new InvalidDataException("長時間検証には52秒以上の共通区間が必要です。");
+        var seekResults = new List<SeekResult>();
+        foreach (var target in new[] { (long)Math.Round(frameRate * 5), (long)Math.Round(frameRate * 10),
+            (long)Math.Round(frameRate * 30), (long)Math.Round(frameRate * 50) }.Distinct())
+        {
+            var baselineClock = Stopwatch.StartNew();
+            byte[] expected;
+            using (var baseline = CreateReader(target, fastSeek: false))
+                expected = await baseline.ReadAsync() ?? throw new InvalidDataException("基準フレームを取得できません。");
+            baselineClock.Stop();
+            var seekClock = Stopwatch.StartNew();
+            await ShowFrameAsync(target);
+            seekClock.Stop();
+            if (frameNumber != target || sourcePixels is null || !sourcePixels.AsSpan().SequenceEqual(expected))
+                throw new InvalidDataException($"途中シーク後の{target}番の画素が先頭からの復号結果と一致しません。");
+            seekResults.Add(new SeekResult(target, baselineClock.Elapsed.TotalMilliseconds,
+                seekClock.Elapsed.TotalMilliseconds, true));
+        }
+        await ShowFrameAsync(0);
+        var playbackClock = Stopwatch.StartNew();
+        timer.Start();
+        await Task.Delay(2000);
+        mode.SelectedIndex = 1;
+        await Task.Delay(2000);
+        mode.SelectedIndex = 0;
+        await Task.Delay(4000);
+        timer.Stop();
+        while (busy) await Task.Delay(10);
+        playbackClock.Stop();
+        if (frameNumber <= 1) throw new InvalidDataException("長時間再生でフレームが進みません。");
+        var shown = frameNumber;
+        await Task.Delay(120);
+        if (frameNumber != shown) throw new InvalidDataException("長時間再生後の一時停止が保持されません。");
+        return new LongVerificationResult(seekResults, playbackClock.Elapsed.TotalSeconds, shown,
+            shown / playbackClock.Elapsed.TotalSeconds, shown / frameRate,
+            playbackClock.Elapsed.TotalSeconds - shown / frameRate, true);
+    }
+
+    private sealed record SeekResult(long FrameNumber, double BaselineMilliseconds,
+        double InputSeekMilliseconds, bool MatchingPixels);
+
+    private sealed record LongVerificationResult(IReadOnlyList<SeekResult> Seeks,
+        double PlaybackSeconds, long AdvancedFrames, double DisplayRequestsPerSecond,
+        double MediaSeconds, double PlaybackLagSeconds, bool PauseHeld);
+
     private sealed class FrameReader : IDisposable
     {
         private readonly Process process;
         private readonly int frameBytes;
 
-        public FrameReader(string executable, string[] paths, int width, int height, double fps, long firstFrame)
+        public FrameReader(string executable, string[] paths, int width, int height, double fps, long firstFrame,
+            double leftStartTime, double rightStartTime, bool fastSeek)
         {
             frameBytes = checked(width * height * 8);
             var fpsText = fps.ToString("R", CultureInfo.InvariantCulture);
-            var filter = $"[0:v:0]setpts=PTS-STARTPTS,fps={fpsText},scale={width}:{height}:flags=bicubic,setsar=1,format=bgra[a];" +
-                $"[1:v:0]setpts=PTS-STARTPTS,fps={fpsText},scale={width}:{height}:flags=bicubic,setsar=1,format=bgra[b];" +
-                $"[a][b]hstack=inputs=2,trim=start_frame={firstFrame},setpts=PTS-STARTPTS[v]";
+            var targetSeconds = firstFrame / fps;
+            var seek = fastSeek && targetSeconds >= 5 &&
+                double.IsFinite(leftStartTime) && double.IsFinite(rightStartTime);
+            var anchorSeconds = Math.Max(0, Math.Floor(targetSeconds) - 2);
+            var leftPts = seek ? $"PTS-{leftStartTime.ToString("R", CultureInfo.InvariantCulture)}/TB" : "PTS-STARTPTS";
+            var rightPts = seek ? $"PTS-{rightStartTime.ToString("R", CultureInfo.InvariantCulture)}/TB" : "PTS-STARTPTS";
+            var trim = seek ? $"start={targetSeconds.ToString("F9", CultureInfo.InvariantCulture)}" : $"start_frame={firstFrame}";
+            var filter = $"[0:v:0]setpts={leftPts},fps={fpsText},scale={width}:{height}:flags=bicubic,setsar=1,format=bgra[a];" +
+                $"[1:v:0]setpts={rightPts},fps={fpsText},scale={width}:{height}:flags=bicubic,setsar=1,format=bgra[b];" +
+                $"[a][b]hstack=inputs=2,trim={trim},setpts=PTS-STARTPTS[v]";
             var info = new ProcessStartInfo(executable)
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-i", paths[0], "-i", paths[1],
-                "-filter_complex", filter, "-map", "[v]", "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1" })
+            var arguments = new List<string> { "-hide_banner", "-loglevel", "error" };
+            if (seek) arguments.Add("-copyts");
+            foreach (var path in paths)
+            {
+                if (seek)
+                {
+                    arguments.Add("-ss");
+                    arguments.Add(anchorSeconds.ToString("F9", CultureInfo.InvariantCulture));
+                }
+                arguments.Add("-i");
+                arguments.Add(path);
+            }
+            arguments.AddRange(["-filter_complex", filter, "-map", "[v]", "-an", "-fps_mode", "passthrough",
+                "-f", "rawvideo", "pipe:1"]);
+            foreach (var argument in arguments)
                 info.ArgumentList.Add(argument);
             process = Process.Start(info) ?? throw new InvalidOperationException("FFmpegを起動できません。");
         }

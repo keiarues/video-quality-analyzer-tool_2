@@ -16,7 +16,7 @@ if not exist "%LEFT%" goto missing
 if not exist "%RIGHT%" goto missing
 "%DOTNET_ROOT%\dotnet.exe" build "%~dp0src\VideoQualityAnalyzer.App\VideoQualityAnalyzer.App.csproj" -c Release --no-restore -m:1 -p:UseSharedCompilation=false
 if errorlevel 1 goto failed
-"%DOTNET_ROOT%\dotnet.exe" "%~dp0src\VideoQualityAnalyzer.App\bin\Release\net10.0-windows\VideoQualityAnalyzer.dll" --test-mixed-comparison "%LEFT%" "%RIGHT%" %3
+"%DOTNET_ROOT%\dotnet.exe" "%~dp0src\VideoQualityAnalyzer.App\bin\Release\net10.0-windows\VideoQualityAnalyzer.dll" --test-mixed-comparison "%LEFT%" "%RIGHT%" %3 %4
 if errorlevel 1 goto failed
 exit /b 0
 
