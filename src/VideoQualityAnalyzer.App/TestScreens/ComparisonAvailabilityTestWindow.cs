@@ -23,19 +23,18 @@ internal sealed class ComparisonAvailabilityTestWindow : Window
         } };
         Loaded += (_, _) =>
         {
-            if (!automatic) { Show(Video(), Video() with { AverageFrameRate = 30000d / 1001, NominalFrameRate = 30000d / 1001 }); return; }
+            if (!automatic) { Show(Video(), Video() with { NominalFrameRate = 30 }); return; }
             try
             {
                 var baseVideo = Video();
                 Check(null, baseVideo, "表示する動画を2本選択してください。");
-                Check(baseVideo, baseVideo with { AverageFrameRate = 30000d / 1001, NominalFrameRate = 30000d / 1001 },
-                    "フレームレートが異なります（24 fps／29.97 fps）");
-                Check(baseVideo, baseVideo with { Width = 1280, Height = 720 }, "解像度が異なります（1920×1080／1280×720）");
+                CheckAvailable(baseVideo, baseVideo with { AverageFrameRate = 30000d / 1001, NominalFrameRate = 30000d / 1001 });
+                CheckAvailable(baseVideo, baseVideo with { Width = 1280, Height = 720 });
+                CheckAvailable(baseVideo, baseVideo with { Width = 1280, Height = 720,
+                    AverageFrameRate = 30000d / 1001, NominalFrameRate = 30000d / 1001 });
                 Check(baseVideo, baseVideo with { NominalFrameRate = 30 }, "可変フレームレートの動画には対応していません");
-                var combined = Show(baseVideo, baseVideo with { Width = 1280, Height = 720, NominalFrameRate = 30,
-                    AverageFrameRate = 30000d / 1001 });
-                if (!combined.Contains("解像度が異なります") || !combined.Contains("可変フレームレート") ||
-                    !combined.Contains("フレームレートが異なります")) throw new InvalidDataException("複数理由が表示されません。");
+                Check(baseVideo, baseVideo with { Width = 0, AverageFrameRate = 0, NominalFrameRate = 30 },
+                    "解像度を取得できません");
                 if (ComparisonAvailability.UnavailableMessage(baseVideo, baseVideo) is not null)
                     throw new InvalidDataException("比較可能な動画に警告が出ます。");
                 Application.Current.Shutdown(0);
@@ -59,5 +58,10 @@ internal sealed class ComparisonAvailabilityTestWindow : Window
         var message = Show(left, right);
         if (!message.Contains(expected, StringComparison.Ordinal) || wipe.Text != heatmap.Text)
             throw new InvalidDataException("ワイプとヒートマップの理由表示が一致しません: " + message);
+    }
+
+    private void CheckAvailable(VideoDescriptor left, VideoDescriptor right)
+    {
+        if (Show(left, right).Length != 0) throw new InvalidDataException("異なる条件のCFR動画を比較できません。");
     }
 }

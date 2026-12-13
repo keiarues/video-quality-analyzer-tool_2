@@ -14,9 +14,10 @@ public partial class MainWindow
             return;
         if (comparisonActive)
         {
+            var commonRate = comparisonPanel?.FrameRate ?? video.AverageFrameRate;
             ApplySeek(evaluatedPlaybackPlan is { } plan
-                ? TimeSpan.FromSeconds(plan.Move((long)Math.Round(CurrentPosition().TotalSeconds * video.AverageFrameRate), direction) / video.AverageFrameRate)
-                : CurrentPosition() + TimeSpan.FromSeconds(direction / video.AverageFrameRate));
+                ? TimeSpan.FromSeconds(plan.Move((long)Math.Round(CurrentPosition().TotalSeconds * commonRate), direction) / commonRate)
+                : CurrentPosition() + TimeSpan.FromSeconds(direction / commonRate));
             return;
         }
         var token = frameTimesCancellation.Token;

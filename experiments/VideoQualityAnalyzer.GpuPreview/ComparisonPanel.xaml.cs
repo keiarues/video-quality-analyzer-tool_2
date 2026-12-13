@@ -142,6 +142,7 @@ public partial class ComparisonPanel : UserControl, IDisposable
     }
 
     public TimeSpan Position => currentLeft is null ? requestedPosition : TimeSpan.FromSeconds(currentLeft.FrameNumber / sourceFrameRate);
+    public double FrameRate => sourceFrameRate;
     public long? CurrentFrameNumber => currentLeft?.FrameNumber;
     public void Play() { resumeRequested = true; if (IsReady && !IsPlaying) PlayPause_Click(this, new RoutedEventArgs()); }
     public void Pause() { resumeRequested = false; if (IsPlaying) PlayPause_Click(this, new RoutedEventArgs()); }
@@ -203,7 +204,7 @@ public partial class ComparisonPanel : UserControl, IDisposable
             }
             LeftSelect.SelectedItem = LeftSelect.Items.Cast<VideoChoice>().First(choice => string.Equals(choice.Path, left.Path, StringComparison.OrdinalIgnoreCase));
             RightSelect.SelectedItem = RightSelect.Items.Cast<VideoChoice>().First(choice => string.Equals(choice.Path, right.Path, StringComparison.OrdinalIgnoreCase));
-            sourceFrameRate = left.AverageFrameRate;
+            sourceFrameRate = Math.Min(left.AverageFrameRate, right.AverageFrameRate);
             LeftDetails.Text = FormatVideoDetails(left);
             RightDetails.Text = FormatVideoDetails(right);
             LeftFrameLabel.Text = "左: " + left.Name;
@@ -238,7 +239,20 @@ public partial class ComparisonPanel : UserControl, IDisposable
         var number = CheckAlignedPair();
         var left = (VideoChoice)LeftSelect.SelectedItem;
         var right = (VideoChoice)RightSelect.SelectedItem;
-        var expected = await Task.WhenAll(comparison.ReadFrameAsync(left.Path, number, CancellationToken.None),
+        var probe = new FfprobeService(ffprobePath);
+        var sources = await Task.WhenAll(probe.ProbeAsync(left.Path, CancellationToken.None),
+            probe.ProbeAsync(right.Path, CancellationToken.None));
+        ComparisonFrame[] expected;
+        if (sources[0].Width != sources[1].Width || sources[0].Height != sources[1].Height ||
+            Math.Abs(sources[0].AverageFrameRate - sources[1].AverageFrameRate) >= 0.001)
+        {
+            await using var normalized = await StreamingFramePairReader.OpenAsync(ffmpegPath, ffprobePath,
+                left.Path, right.Path, number, CancellationToken.None);
+            var pair = await normalized.ReadNextAsync(CancellationToken.None) ??
+                throw new InvalidDataException("比較位置のフレームを再取得できません。");
+            expected = [pair.Left, pair.Right];
+        }
+        else expected = await Task.WhenAll(comparison.ReadFrameAsync(left.Path, number, CancellationToken.None),
             comparison.ReadFrameAsync(right.Path, number, CancellationToken.None));
         if (currentLeft is null || currentRight is null ||
             !currentLeft.Pixels.AsSpan().SequenceEqual(expected[0].Pixels) ||
@@ -955,6 +969,7 @@ public partial class ComparisonPanel : UserControl, IDisposable
                 rightFrame = await rightTask;
             }
             if (token.IsCancellationRequested) return;
+            if (candidate is not null) sourceFrameRate = candidate.Descriptor.AverageFrameRate;
             currentLeft = leftFrame;
             currentRight = rightFrame;
             playingLeft = playingRight = playingHeatmap = null;

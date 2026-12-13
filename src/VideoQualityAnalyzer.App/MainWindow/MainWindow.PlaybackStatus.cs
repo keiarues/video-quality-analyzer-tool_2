@@ -145,7 +145,11 @@ public partial class MainWindow
     {
         if (!initialized) return;
         UpdatePlaybackControls();
-        var framePrefix = comparisonActive ? "元フレーム位置（0始まり）: " : "フレーム位置（反映時刻から換算）: ";
+        var mixedComparison = comparisonActive && left.Video is { } leftVideo && right.Video is { } rightVideo &&
+            (leftVideo.Width != rightVideo.Width || leftVideo.Height != rightVideo.Height ||
+             Math.Abs(leftVideo.AverageFrameRate - rightVideo.AverageFrameRate) >= 0.001);
+        var framePrefix = mixedComparison ? "共通フレーム位置（0始まり）: " :
+            comparisonActive ? "元フレーム位置（0始まり）: " : "フレーム位置（反映時刻から換算）: ";
         LeftFrameStatus.Text = framePrefix + FormatFramePosition(left);
         RightFrameStatus.Text = framePrefix + FormatFramePosition(right);
         if (comparisonActive) comparisonPanel?.SetFrameStatus(LeftFrameStatus.Text, RightFrameStatus.Text);
@@ -158,6 +162,14 @@ public partial class MainWindow
     {
         if ((!slot.Ready && !(comparisonActive && comparisonPanel?.CurrentFrameNumber is not null)) || slot.Video is not { AverageFrameRate: > 0 } video)
             return "—";
+        if (comparisonActive && comparisonPanel is { CurrentFrameNumber: { } commonNumber } &&
+            left.Video is { } leftVideo && right.Video is { } rightVideo &&
+            (leftVideo.Width != rightVideo.Width || leftVideo.Height != rightVideo.Height ||
+             Math.Abs(leftVideo.AverageFrameRate - rightVideo.AverageFrameRate) >= 0.001))
+        {
+            var commonTotal = (long)Math.Ceiling(CommonDuration().TotalSeconds * comparisonPanel.FrameRate - 1e-7);
+            return $"{commonNumber:N0} / {commonTotal:N0}（共通時刻）";
+        }
         var total = video.TotalFrames ?? (video.Duration > TimeSpan.Zero
             ? (long)Math.Round(video.Duration.TotalSeconds * video.AverageFrameRate) : 0);
         var position = comparisonActive && comparisonPanel?.CurrentFrameNumber is { } number ? number :
