@@ -17,7 +17,7 @@
 | GraphImageSaveWindow.Verification.cs | グラフ画像保存画面のサンプル・画像出力、画像テーマの即時切り替え | `--test-graph-image --auto` |
 | NewQualityMetricsTestWindow.cs | XPSNRの全編・部分評価とCSV列。同fps・異fpsの実動画を使用 | `--test-new-quality-metrics --auto 元動画 比較動画` |
 | DisplayRasterEvaluationTestWindow.cs | 元動画のSARを反映した表示画素で異解像度の4指標・部分区間と通常APIを検証 | `--test-display-raster-evaluation --auto 元動画 比較動画` |
-| MixedComparisonTestWindow.cs | 異解像度・異fpsのCFR動画を共通時刻と表示格子にそろえ、ワイプ・ヒートマップ・再生操作と途中シークを検証 | `--test-mixed-comparison --auto 元動画 比較動画`、長時間は`--long`を追加 |
+| MixedComparisonTestWindow.cs | 異解像度・異fpsのCFR動画を共通時刻にそろえ、左右の元解像度画像、差分用表示格子、ワイプ・ヒートマップ・再生操作と途中シークを検証 | `--test-mixed-comparison --auto 元動画 比較動画`、長時間は`--long`を追加 |
 | EvaluationStartWarningTestWindow.cs | 異fps・異解像度・画素の縦横比の警告文と同条件の非表示を検証 | `--test-evaluation-start-warning --auto` |
 | DarkPaletteTestWindow.cs | 共通の暗色配色。実グラフ・操作部品・一覧と、メニュー・選択欄の展開画像を確認 | `--test-dark-palette --auto` |
 | FrameGraphSmoothingTestWindow.cs | 模擬SSIMの10系列を使い、移動平均線と全グラフ表示を独立に切り替える。個別選択時は全グラフ表示オフで他系列を非表示、オンで薄く表示 | `--test-frame-graph-smoothing`、`--test-frame-graph-smoothing --auto` |

@@ -12,6 +12,8 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
     private readonly Process? rightProcess;
     private readonly Process? normalizedProcess;
     private readonly int frameBytes;
+    private readonly VideoDescriptor? leftSource;
+    private readonly VideoDescriptor? rightSource;
     private long nextFrameNumber;
 
     private StreamingFramePairReader(Process leftProcess, Process rightProcess,
@@ -24,18 +26,27 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
         nextFrameNumber = firstFrameNumber;
     }
 
-    private StreamingFramePairReader(Process normalizedProcess, VideoDescriptor descriptor, long firstFrameNumber)
+    private StreamingFramePairReader(Process normalizedProcess, Process leftProcess, Process rightProcess,
+        VideoDescriptor descriptor, VideoDescriptor leftSource, VideoDescriptor rightSource, long firstFrameNumber)
     {
         this.normalizedProcess = normalizedProcess;
+        this.leftProcess = leftProcess;
+        this.rightProcess = rightProcess;
+        this.leftSource = leftSource;
+        this.rightSource = rightSource;
         Descriptor = descriptor;
         frameBytes = checked(descriptor.Width * descriptor.Height * 4);
         nextFrameNumber = firstFrameNumber;
     }
 
     public VideoDescriptor Descriptor { get; }
-    public double DecoderCpuSeconds => normalizedProcess is not null ? normalizedProcess.TotalProcessorTime.TotalSeconds :
+    public double LeftPixelAspectRatio => leftSource?.PixelAspectRatio ?? Descriptor.PixelAspectRatio;
+    public double RightPixelAspectRatio => rightSource?.PixelAspectRatio ?? Descriptor.PixelAspectRatio;
+    public ComparisonFrame? ComparisonLeft { get; private set; }
+    public ComparisonFrame? ComparisonRight { get; private set; }
+    public double DecoderCpuSeconds => (normalizedProcess?.TotalProcessorTime.TotalSeconds ?? 0) +
         leftProcess!.TotalProcessorTime.TotalSeconds + rightProcess!.TotalProcessorTime.TotalSeconds;
-    public long DecoderPeakWorkingSetBytes => normalizedProcess is not null ? normalizedProcess.PeakWorkingSet64 :
+    public long DecoderPeakWorkingSetBytes => (normalizedProcess?.PeakWorkingSet64 ?? 0) +
         leftProcess!.PeakWorkingSet64 + rightProcess!.PeakWorkingSet64;
 
     public static async Task<StreamingFramePairReader> OpenAsync(string ffmpegPath, string ffprobePath,
@@ -69,8 +80,22 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
                 AverageFrameRate = fps, NominalFrameRate = fps, PixelAspectRatio = 1 };
             var leftStart = await TryStartTimeAsync(probe, leftPath, token);
             var rightStart = await TryStartTimeAsync(probe, rightPath, token);
-            return new StreamingFramePairReader(StartNormalized(ffmpegPath, leftPath, rightPath,
-                targetWidth, targetHeight, fps, firstFrameNumber, leftStart, rightStart), normalized, firstFrameNumber);
+            var normalizedProcess = StartNormalized(ffmpegPath, leftPath, rightPath,
+                targetWidth, targetHeight, fps, firstFrameNumber, leftStart, rightStart);
+            Process? mixedLeftProcess = null;
+            try
+            {
+                mixedLeftProcess = StartMixedNative(ffmpegPath, leftPath, fps, firstFrameNumber, leftStart);
+                var rightProcess = StartMixedNative(ffmpegPath, rightPath, fps, firstFrameNumber, rightStart);
+                return new StreamingFramePairReader(normalizedProcess, mixedLeftProcess, rightProcess,
+                    normalized, left, right, firstFrameNumber);
+            }
+            catch
+            {
+                Stop(normalizedProcess);
+                if (mixedLeftProcess is not null) Stop(mixedLeftProcess);
+                throw;
+            }
         }
 
         var leftProcess = Start(ffmpegPath, leftPath, firstFrameNumber, left.AverageFrameRate);
@@ -90,9 +115,20 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
     {
         if (normalizedProcess is not null)
         {
-            using var normalizedRegistration = token.Register(() => StopProcess(normalizedProcess));
+            using var normalizedRegistration = token.Register(() =>
+            {
+                StopProcess(normalizedProcess);
+                StopProcess(leftProcess!);
+                StopProcess(rightProcess!);
+            });
             var combined = new byte[checked(frameBytes * 2)];
-            if (!await ReadFrameAsync(normalizedProcess, combined, token)) return null;
+            var nativeLeftPixels = new byte[checked(leftSource!.Width * leftSource.Height * 4)];
+            var nativeRightPixels = new byte[checked(rightSource!.Width * rightSource.Height * 4)];
+            var normalizedTask = ReadFrameAsync(normalizedProcess, combined, token);
+            var nativeLeftTask = ReadFrameAsync(leftProcess!, nativeLeftPixels, token);
+            var nativeRightTask = ReadFrameAsync(rightProcess!, nativeRightPixels, token);
+            await Task.WhenAll(normalizedTask, nativeLeftTask, nativeRightTask);
+            if (!await normalizedTask || !await nativeLeftTask || !await nativeRightTask) return null;
             var normalizedLeft = new byte[frameBytes];
             var normalizedRight = new byte[frameBytes];
             var rowBytes = Descriptor.Width * 4;
@@ -102,8 +138,10 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
                 combined.AsSpan(row * rowBytes * 2 + rowBytes, rowBytes).CopyTo(normalizedRight.AsSpan(row * rowBytes));
             }
             var normalizedNumber = nextFrameNumber++;
-            return (new ComparisonFrame(Descriptor.Width, Descriptor.Height, normalizedNumber, normalizedLeft),
-                new ComparisonFrame(Descriptor.Width, Descriptor.Height, normalizedNumber, normalizedRight));
+            ComparisonLeft = new ComparisonFrame(Descriptor.Width, Descriptor.Height, normalizedNumber, normalizedLeft);
+            ComparisonRight = new ComparisonFrame(Descriptor.Width, Descriptor.Height, normalizedNumber, normalizedRight);
+            return (new ComparisonFrame(leftSource.Width, leftSource.Height, normalizedNumber, nativeLeftPixels),
+                new ComparisonFrame(rightSource.Width, rightSource.Height, normalizedNumber, nativeRightPixels));
         }
         using var registration = token.Register(() => { StopProcess(leftProcess!); StopProcess(rightProcess!); });
         var leftPixels = new byte[frameBytes];
@@ -113,6 +151,8 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
         await Task.WhenAll(leftTask, rightTask);
         if (!await leftTask || !await rightTask) return null;
         var number = nextFrameNumber++;
+        ComparisonLeft = new ComparisonFrame(Descriptor.Width, Descriptor.Height, number, leftPixels);
+        ComparisonRight = new ComparisonFrame(Descriptor.Width, Descriptor.Height, number, rightPixels);
         return (new ComparisonFrame(Descriptor.Width, Descriptor.Height, number, leftPixels),
             new ComparisonFrame(Descriptor.Width, Descriptor.Height, number, rightPixels));
     }
@@ -159,6 +199,31 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
     {
         try { return (await probe.ReadVideoStartTimeAsync(path, token)).TotalSeconds; }
         catch (InvalidDataException) { return double.NaN; }
+    }
+
+    private static Process StartMixedNative(string ffmpegPath, string path, double fps,
+        long firstFrameNumber, double startTime)
+    {
+        var targetSeconds = firstFrameNumber / fps;
+        var seek = targetSeconds >= 5 && double.IsFinite(startTime);
+        var anchor = Math.Max(0, Math.Floor(targetSeconds) - 2);
+        var pts = seek ? $"PTS-{startTime.ToString("R", CultureInfo.InvariantCulture)}/TB" : "PTS-STARTPTS";
+        var trim = seek ? $"start={targetSeconds.ToString("F9", CultureInfo.InvariantCulture)}" :
+            $"start_frame={firstFrameNumber}";
+        var filter = $"setpts={pts},fps={fps.ToString("R", CultureInfo.InvariantCulture)},trim={trim},setpts=PTS-STARTPTS,format=bgra";
+        var info = new ProcessStartInfo(ffmpegPath)
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        var arguments = new List<string> { "-hide_banner", "-loglevel", "error", "-nostdin" };
+        if (seek) arguments.AddRange(["-copyts", "-ss", anchor.ToString("F9", CultureInfo.InvariantCulture)]);
+        arguments.AddRange(["-i", path, "-map", "0:v:0", "-an", "-sn", "-dn",
+            "-vf", filter, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"]);
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
+        var process = Process.Start(info) ?? throw new InvalidOperationException("FFmpegを起動できませんでした。");
+        _ = process.StandardError.ReadToEndAsync();
+        return process;
     }
 
     private static Process StartNormalized(string ffmpegPath, string leftPath, string rightPath,
@@ -213,11 +278,8 @@ public sealed class StreamingFramePairReader : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         if (normalizedProcess is not null) Stop(normalizedProcess);
-        else
-        {
-            Stop(leftProcess!);
-            Stop(rightProcess!);
-        }
+        Stop(leftProcess!);
+        Stop(rightProcess!);
         return ValueTask.CompletedTask;
     }
 }

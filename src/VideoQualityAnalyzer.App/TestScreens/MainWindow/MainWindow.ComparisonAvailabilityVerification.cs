@@ -26,7 +26,13 @@ public partial class MainWindow
                 UpdateLayout();
                 if (!comparisonPanel.IsReady)
                     throw new InvalidDataException("異fps動画のワイプまたはヒートマップが表示されません。");
+                comparisonPanel.VerifyPreviewSourceDimensions(reference.Width, reference.Height,
+                    candidate.Descriptor.Width, candidate.Descriptor.Height);
             }
+            comparisonPanel.SelectMode(0);
+            UpdateLayout();
+            comparisonPanel.VerifyPreviewSourceDimensions(reference.Width, reference.Height,
+                candidate.Descriptor.Width, candidate.Descriptor.Height);
             var commonRate = Math.Min(reference.AverageFrameRate, candidate.Descriptor.AverageFrameRate);
             if (Math.Abs(comparisonPanel.FrameRate - commonRate) > 0.001)
                 throw new InvalidDataException("共通fpsが低い方の動画に一致しません。");
@@ -36,12 +42,14 @@ public partial class MainWindow
             if (!comparisonPanel.IsReady || comparisonPanel.CurrentFrameNumber != seekFrame)
                 throw new InvalidDataException("異fps動画の30秒シークが共通フレーム番号と一致しません。");
             await comparisonPanel.VerifyCurrentPixelsAsync();
+            comparisonPanel.VerifyPreviewSourceDimensions(reference.Width, reference.Height,
+                candidate.Descriptor.Width, candidate.Descriptor.Height);
             UpdateFrameStatus();
             if (!LeftFrameStatus.Text.Contains("共通フレーム位置") ||
                 !LeftFrameStatus.Text.Contains($"{seekFrame:N0} / ") ||
                 !RightFrameStatus.Text.Contains($"{seekFrame:N0} / "))
                 throw new InvalidDataException("左右の共通フレーム位置が表示されません。");
-            foreach (var (index, name) in new[] { (1, "wipe"), (2, "heatmap") })
+            foreach (var (index, name) in new[] { (0, "two-screen"), (1, "wipe"), (2, "heatmap") })
             {
                 comparisonPanel.SelectMode(index);
                 UpdateLayout();

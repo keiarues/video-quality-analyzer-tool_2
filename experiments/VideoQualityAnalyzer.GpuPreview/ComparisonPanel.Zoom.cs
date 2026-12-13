@@ -64,7 +64,8 @@ public partial class ComparisonPanel
                     viewers[i].HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
                     viewers[i].VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
                     image.Stretch = Stretch.Fill;
-                    image.Width = bitmap.PixelWidth * scale / dpi.DpiScaleX;
+                    var pixelAspect = i == 0 ? leftPixelAspectRatio : i == 1 ? rightPixelAspectRatio : 1;
+                    image.Width = bitmap.PixelWidth * pixelAspect * scale / dpi.DpiScaleX;
                     image.Height = bitmap.PixelHeight * scale / dpi.DpiScaleY;
                     viewers[i].ScrollToHorizontalOffset(x / dpi.DpiScaleX);
                     viewers[i].ScrollToVerticalOffset(y / dpi.DpiScaleY);
@@ -73,23 +74,30 @@ public partial class ComparisonPanel
             {
                 wipeBoundaryController.UseViewportBounds = !fit;
                 wipeBoundaryController.Update();
+                var wipeBase = GetWipeBaseFrame();
+                var baseWidth = (wipeBase?.Width ?? 0) * GetWipeBasePixelAspectRatio();
+                var baseHeight = wipeBase?.Height ?? 0;
                 foreach (var image in new[] { WipeLeftImage, WipeRightImage })
                 {
                     if (fit)
                     {
-                        image.Width = Math.Max(0, WipeViewport.ActualWidth);
-                        image.Height = Math.Max(0, WipeViewport.ActualHeight);
-                        image.HorizontalAlignment = HorizontalAlignment.Stretch;
-                        image.VerticalAlignment = VerticalAlignment.Stretch;
-                        image.Stretch = Stretch.Uniform;
-                        image.RenderTransform = Transform.Identity;
+                        var fitScale = baseWidth > 0 && baseHeight > 0 ?
+                            Math.Min(WipeViewport.ActualWidth / baseWidth, WipeViewport.ActualHeight / baseHeight) : 0;
+                        image.Width = Math.Max(0, baseWidth * fitScale);
+                        image.Height = Math.Max(0, baseHeight * fitScale);
+                        image.HorizontalAlignment = HorizontalAlignment.Left;
+                        image.VerticalAlignment = VerticalAlignment.Top;
+                        image.Stretch = Stretch.Fill;
+                        image.RenderTransform = new TranslateTransform(
+                            Math.Max(0, (WipeViewport.ActualWidth - image.Width) / 2),
+                            Math.Max(0, (WipeViewport.ActualHeight - image.Height) / 2));
                     }
-                    else if (image.Source is BitmapSource bitmap)
+                    else if (image.Source is BitmapSource && baseWidth > 0 && baseHeight > 0)
                     {
                         image.HorizontalAlignment = HorizontalAlignment.Left;
                         image.VerticalAlignment = VerticalAlignment.Top;
-                        image.Width = bitmap.PixelWidth * scale / dpi.DpiScaleX;
-                        image.Height = bitmap.PixelHeight * scale / dpi.DpiScaleY;
+                        image.Width = baseWidth * scale / dpi.DpiScaleX;
+                        image.Height = baseHeight * scale / dpi.DpiScaleY;
                         image.Stretch = Stretch.Fill;
                         var offsetX = Math.Clamp(x / dpi.DpiScaleX, 0, Math.Max(0, image.Width - WipeViewport.ActualWidth));
                         var offsetY = Math.Clamp(y / dpi.DpiScaleY, 0, Math.Max(0, image.Height - WipeViewport.ActualHeight));
@@ -104,26 +112,29 @@ public partial class ComparisonPanel
         void ZoomAt(FrameworkElement viewport, Point pointer, int delta, BitmapSource? bitmap)
         {
             if (bitmap is null) return;
+            var pixelAspect = ReferenceEquals(bitmap, HeatmapImage.Source) ? 1 :
+                ReferenceEquals(bitmap, RightImage.Source) ? rightPixelAspectRatio : leftPixelAspectRatio;
+            var displayWidth = bitmap.PixelWidth * pixelAspect;
             zoomWheelRemainder += delta;
             var steps = zoomWheelRemainder / Mouse.MouseWheelDeltaForOneLine;
             zoomWheelRemainder %= Mouse.MouseWheelDeltaForOneLine;
             if (steps == 0) return;
             var dpi = VisualTreeHelper.GetDpi(this);
-            var previousScale = fit ? Math.Min(viewport.ActualWidth * dpi.DpiScaleX / bitmap.PixelWidth,
+            var previousScale = fit ? Math.Min(viewport.ActualWidth * dpi.DpiScaleX / displayWidth,
                 viewport.ActualHeight * dpi.DpiScaleY / bitmap.PixelHeight) : scale;
             if (!double.IsFinite(previousScale) || previousScale <= 0) previousScale = scale;
-            var oldWidth = bitmap.PixelWidth * previousScale / dpi.DpiScaleX;
+            var oldWidth = displayWidth * previousScale / dpi.DpiScaleX;
             var oldHeight = bitmap.PixelHeight * previousScale / dpi.DpiScaleY;
             var originX = Math.Max(0, (viewport.ActualWidth - oldWidth) / 2);
             var originY = Math.Max(0, (viewport.ActualHeight - oldHeight) / 2);
-            var sourceX = Math.Clamp(((pointer.X - originX) * dpi.DpiScaleX + (fit ? 0 : x)) / previousScale, 0, bitmap.PixelWidth);
+            var sourceX = Math.Clamp(((pointer.X - originX) * dpi.DpiScaleX + (fit ? 0 : x)) / previousScale, 0, displayWidth);
             var sourceY = Math.Clamp(((pointer.Y - originY) * dpi.DpiScaleY + (fit ? 0 : y)) / previousScale, 0, bitmap.PixelHeight);
             var targetPercent = Math.Clamp(Math.Round(previousScale * 100 / 10) * 10 + steps * 10,
                 slider.Minimum, slider.Maximum);
             if (!fit && Math.Abs(targetPercent - scale * 100) < 0.001) return;
             var targetScale = targetPercent / 100;
             x = Math.Clamp(sourceX * targetScale - pointer.X * dpi.DpiScaleX, 0,
-                Math.Max(0, bitmap.PixelWidth * targetScale - viewport.ActualWidth * dpi.DpiScaleX));
+                Math.Max(0, displayWidth * targetScale - viewport.ActualWidth * dpi.DpiScaleX));
             y = Math.Clamp(sourceY * targetScale - pointer.Y * dpi.DpiScaleY, 0,
                 Math.Max(0, bitmap.PixelHeight * targetScale - viewport.ActualHeight * dpi.DpiScaleY));
             fit = false;
@@ -221,7 +232,9 @@ public partial class ComparisonPanel
             WipeViewport.PreviewMouseWheel += (_, e) =>
             {
                 if (Keyboard.Modifiers != ModifierKeys.Control) return;
-                ZoomAt(WipeViewport, e.GetPosition(WipeViewport), e.Delta, WipeLeftImage.Source as BitmapSource);
+                var wipeBitmap = ReferenceEquals(GetWipeBaseFrame(), currentRight) ?
+                    WipeRightImage.Source : WipeLeftImage.Source;
+                ZoomAt(WipeViewport, e.GetPosition(WipeViewport), e.Delta, wipeBitmap as BitmapSource);
                 e.Handled = true;
             };
             Point? start = null;

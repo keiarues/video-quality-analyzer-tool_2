@@ -40,6 +40,8 @@ public partial class ComparisonPanel : UserControl, IDisposable
     private Task? selectionChangeTask;
     private ComparisonFrame? currentLeft;
     private ComparisonFrame? currentRight;
+    private ComparisonFrame? currentComparisonLeft;
+    private ComparisonFrame? currentComparisonRight;
     private volatile bool playbackPaused;
     private volatile bool wipeMode;
     private volatile bool twoScreenMode;
@@ -48,6 +50,15 @@ public partial class ComparisonPanel : UserControl, IDisposable
     private WriteableBitmap? playingLeft;
     private WriteableBitmap? playingRight;
     private WriteableBitmap? playingHeatmap;
+    private double leftPixelAspectRatio = 1;
+    private double rightPixelAspectRatio = 1;
+
+    private ComparisonFrame? GetWipeBaseFrame() => currentLeft is null ? currentRight :
+        currentRight is null || (long)currentLeft.Width * currentLeft.Height >=
+        (long)currentRight.Width * currentRight.Height ? currentLeft : currentRight;
+
+    private double GetWipeBasePixelAspectRatio() => ReferenceEquals(GetWipeBaseFrame(), currentRight) ?
+        rightPixelAspectRatio : leftPixelAspectRatio;
 
     private static string FormatVideoDetails(VideoDescriptor video) =>
         $"{video.Codec} / {(video.AverageBitrate is { } bitrate ? $"{bitrate / 1000.0:N0} kbps" : "— kbps")} / {video.Width}×{video.Height} / {video.AverageFrameRate:F3} fps / 音声 {(video.HasAudio ? "あり" : "なし")}";
@@ -68,7 +79,8 @@ public partial class ComparisonPanel : UserControl, IDisposable
             BlurLabel.Visibility = BlurSelect.Visibility = Visibility.Collapsed;
         wipeBoundaryController = new WipeBoundaryController(WipeViewport, WipeRightLayer,
             WipeBoundary, WipePositionText,
-            () => currentLeft is null ? 4d / 3 : (double)currentLeft.Width / currentLeft.Height);
+            () => GetWipeBaseFrame() is not { } frame ? 4d / 3 :
+                frame.Width * GetWipeBasePixelAspectRatio() / frame.Height);
         this.leftPath = leftPath;
         this.rightPath = rightPath;
         this.benchmarkMode = benchmarkMode;
@@ -260,6 +272,23 @@ public partial class ComparisonPanel : UserControl, IDisposable
             throw new InvalidOperationException("主画面の左右フレームが静止復号と一致しません。");
     }
 
+    public void VerifyPreviewSourceDimensions(int leftWidth, int leftHeight, int rightWidth, int rightHeight)
+    {
+        if (LeftImage.Source is not BitmapSource left || RightImage.Source is not BitmapSource right ||
+            WipeLeftImage.Source is not BitmapSource wipeLeft || WipeRightImage.Source is not BitmapSource wipeRight ||
+            left.PixelWidth != leftWidth || left.PixelHeight != leftHeight ||
+            right.PixelWidth != rightWidth || right.PixelHeight != rightHeight ||
+            wipeLeft.PixelWidth != leftWidth || wipeLeft.PixelHeight != leftHeight ||
+            wipeRight.PixelWidth != rightWidth || wipeRight.PixelHeight != rightHeight)
+            throw new InvalidDataException("左右の元解像度プレビューが動画の画素数と一致しません。");
+        if (HeatmapImage.Source is BitmapSource heatmap &&
+            (heatmap.PixelWidth > Math.Max(leftWidth, rightWidth) ||
+             heatmap.PixelHeight > Math.Max(leftHeight, rightHeight)))
+            throw new InvalidDataException("差分ヒートマップの比較格子が不正です。");
+        if (WipeLeftImage.Width != WipeRightImage.Width || WipeLeftImage.Height != WipeRightImage.Height)
+            throw new InvalidDataException("ワイプの左右画像が同じ表示領域に重なっていません。");
+    }
+
     private void VideoSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (configuring || !IsLoaded || LeftSelect.SelectedItem is null || RightSelect.SelectedItem is null) return;
@@ -432,8 +461,10 @@ public partial class ComparisonPanel : UserControl, IDisposable
                         measuredLateDropped.Add(left.FrameNumber);
                     continue;
                 }
+                var comparisonLeft = reader.ComparisonLeft ?? left;
+                var comparisonRight = reader.ComparisonRight ?? right;
                 var blurRadius = heatmapBlurRadius;
-                var difference = wipeMode || twoScreenMode ? null : FrameComparisonService.CreateHeatmap(left, right,
+                var difference = wipeMode || twoScreenMode ? null : FrameComparisonService.CreateHeatmap(comparisonLeft, comparisonRight,
                     heatmapGain, blurRadius);
                 var presented = false;
                 await Dispatcher.InvokeAsync(() =>
@@ -441,6 +472,10 @@ public partial class ComparisonPanel : UserControl, IDisposable
                     if (token.IsCancellationRequested || playbackPaused) return;
                     currentLeft = left;
                     currentRight = right;
+                    leftPixelAspectRatio = reader.LeftPixelAspectRatio;
+                    rightPixelAspectRatio = reader.RightPixelAspectRatio;
+                    currentComparisonLeft = comparisonLeft;
+                    currentComparisonRight = comparisonRight;
                     UpdatePlayingBitmaps(left, right, difference);
                     FrameShown?.Invoke();
                     presented = true;
@@ -497,28 +532,32 @@ public partial class ComparisonPanel : UserControl, IDisposable
 
     private void UpdatePlayingBitmaps(ComparisonFrame left, ComparisonFrame right, FrameDifferenceResult? difference)
     {
-        if (playingLeft is null || playingLeft.PixelWidth != left.Width || playingLeft.PixelHeight != left.Height)
+        if (playingLeft is null || playingLeft.PixelWidth != left.Width || playingLeft.PixelHeight != left.Height ||
+            Math.Abs(playingLeft.DpiX - 96 / leftPixelAspectRatio) > 0.01 ||
+            playingRight is null || playingRight.PixelWidth != right.Width || playingRight.PixelHeight != right.Height ||
+            Math.Abs(playingRight.DpiX - 96 / rightPixelAspectRatio) > 0.01)
         {
-            playingLeft = CreateWritable(left.Width, left.Height);
-            playingRight = CreateWritable(right.Width, right.Height);
-            playingHeatmap = CreateWritable(left.Width, left.Height);
+            playingLeft = CreateWritable(left.Width, left.Height, leftPixelAspectRatio);
+            playingRight = CreateWritable(right.Width, right.Height, rightPixelAspectRatio);
             LeftImage.Source = WipeLeftImage.Source = playingLeft;
             RightImage.Source = WipeRightImage.Source = playingRight;
-            HeatmapImage.Source = playingHeatmap;
         }
-        var bounds = new Int32Rect(0, 0, left.Width, left.Height);
-        playingLeft.WritePixels(bounds, left.Pixels, left.Width * 4, 0);
-        playingRight!.WritePixels(bounds, right.Pixels, right.Width * 4, 0);
+        playingLeft.WritePixels(new Int32Rect(0, 0, left.Width, left.Height), left.Pixels, left.Width * 4, 0);
+        playingRight.WritePixels(new Int32Rect(0, 0, right.Width, right.Height), right.Pixels, right.Width * 4, 0);
         if (difference is not null)
         {
+            if (playingHeatmap is null || playingHeatmap.PixelWidth != difference.Width ||
+                playingHeatmap.PixelHeight != difference.Height)
+                playingHeatmap = CreateWritable(difference.Width, difference.Height);
             HeatmapImage.Source = playingHeatmap;
-            playingHeatmap!.WritePixels(bounds, difference.Heatmap, difference.Width * 4, 0);
+            playingHeatmap.WritePixels(new Int32Rect(0, 0, difference.Width, difference.Height),
+                difference.Heatmap, difference.Width * 4, 0);
         }
         UpdateWipeBoundary();
     }
 
-    private static WriteableBitmap CreateWritable(int width, int height) =>
-        new(width, height, 96, 96, PixelFormats.Bgra32, null);
+    private static WriteableBitmap CreateWritable(int width, int height, double pixelAspectRatio = 1) =>
+        new(width, height, 96 / pixelAspectRatio, 96, PixelFormats.Bgra32, null);
 
     private void PrepareCaptureMarker()
     {
@@ -972,9 +1011,13 @@ public partial class ComparisonPanel : UserControl, IDisposable
             if (candidate is not null) sourceFrameRate = candidate.Descriptor.AverageFrameRate;
             currentLeft = leftFrame;
             currentRight = rightFrame;
+            leftPixelAspectRatio = candidate?.LeftPixelAspectRatio ?? 1;
+            rightPixelAspectRatio = candidate?.RightPixelAspectRatio ?? 1;
+            currentComparisonLeft = candidate?.ComparisonLeft ?? leftFrame;
+            currentComparisonRight = candidate?.ComparisonRight ?? rightFrame;
             playingLeft = playingRight = playingHeatmap = null;
-            var leftBitmap = CreateBitmap(leftFrame.Width, leftFrame.Height, leftFrame.Pixels);
-            var rightBitmap = CreateBitmap(rightFrame.Width, rightFrame.Height, rightFrame.Pixels);
+            var leftBitmap = CreateBitmap(leftFrame.Width, leftFrame.Height, leftFrame.Pixels, leftPixelAspectRatio);
+            var rightBitmap = CreateBitmap(rightFrame.Width, rightFrame.Height, rightFrame.Pixels, rightPixelAspectRatio);
             LeftImage.Source = WipeLeftImage.Source = leftBitmap;
             RightImage.Source = WipeRightImage.Source = rightBitmap;
             UpdateWipeBoundary();
@@ -998,16 +1041,16 @@ public partial class ComparisonPanel : UserControl, IDisposable
 
     private void RefreshHeatmap()
     {
-        if (currentLeft is null || currentRight is null) return;
+        if (currentComparisonLeft is null || currentComparisonRight is null) return;
         var gain = SelectedGain();
         var blurRadius = SelectedBlurRadius();
-        var difference = FrameComparisonService.CreateHeatmap(currentLeft, currentRight, gain, blurRadius);
+        var difference = FrameComparisonService.CreateHeatmap(currentComparisonLeft, currentComparisonRight, gain, blurRadius);
         HeatmapImage.Source = CreateBitmap(difference.Width, difference.Height, difference.Heatmap);
     }
 
-    private static BitmapSource CreateBitmap(int width, int height, byte[] pixels)
+    private static BitmapSource CreateBitmap(int width, int height, byte[] pixels, double pixelAspectRatio = 1)
     {
-        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32,
+        var bitmap = BitmapSource.Create(width, height, 96 / pixelAspectRatio, 96, PixelFormats.Bgra32,
             null, pixels, checked(width * 4));
         bitmap.Freeze();
         return bitmap;

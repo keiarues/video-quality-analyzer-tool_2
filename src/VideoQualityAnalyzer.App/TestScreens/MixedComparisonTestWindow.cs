@@ -24,6 +24,8 @@ public sealed class MixedComparisonTestWindow : Window
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock conditions = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Image preview = new() { Stretch = Stretch.Uniform };
+    private readonly Image nativeLeft = new() { Stretch = Stretch.Uniform };
+    private readonly Image nativeRight = new() { Stretch = Stretch.Uniform };
     private readonly Slider boundary = new() { Minimum = 0, Maximum = 100, Value = 50, Width = 180 };
     private readonly ComboBox mode = new() { Width = 160 };
     private readonly TextBox frameBox = new() { Width = 75, Text = "0" };
@@ -84,7 +86,20 @@ public sealed class MixedComparisonTestWindow : Window
         root.Children.Add(footer);
         footer.Children.Add(conditions);
         footer.Children.Add(status);
-        root.Children.Add(preview);
+        var previews = new Grid();
+        previews.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
+        previews.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
+        previews.ColumnDefinitions.Add(new ColumnDefinition());
+        previews.ColumnDefinitions.Add(new ColumnDefinition());
+        nativeLeft.SetValue(Grid.RowProperty, 0);
+        nativeRight.SetValue(Grid.RowProperty, 0);
+        nativeRight.SetValue(Grid.ColumnProperty, 1);
+        preview.SetValue(Grid.RowProperty, 1);
+        preview.SetValue(Grid.ColumnSpanProperty, 2);
+        previews.Children.Add(nativeLeft);
+        previews.Children.Add(nativeRight);
+        previews.Children.Add(preview);
+        root.Children.Add(previews);
         mode.SelectionChanged += (_, _) => Render();
         boundary.ValueChanged += (_, _) => Render();
         timer.Tick += async (_, _) =>
@@ -163,6 +178,28 @@ public sealed class MixedComparisonTestWindow : Window
             $"右 {right.Width}×{right.Height}・SAR {right.PixelAspectRatio:0.###}・{right.AverageFrameRate:0.###} fps\n" +
             $"表示格子 {width}×{height}・bicubic・左右を共通 {frameRate:0.###} fpsへ整列。音声なし。実提示fpsは未測定。";
         reader = CreateReader(0);
+        await VerifyNativePreviewAsync(0);
+    }
+
+    private async Task VerifyNativePreviewAsync(long frame)
+    {
+        var ffmpeg = FfmpegRgbReader.FindExecutable() ?? throw new FileNotFoundException("FFmpegが見つかりません。");
+        var ffprobe = FfprobeService.FindExecutable() ?? throw new FileNotFoundException("FFprobeが見つかりません。");
+        await using var nativeReader = await StreamingFramePairReader.OpenAsync(ffmpeg, ffprobe,
+            paths[0], paths[1], frame, CancellationToken.None);
+        var pair = await nativeReader.ReadNextAsync(CancellationToken.None) ??
+            throw new InvalidDataException("元解像度の左右フレームを取得できません。");
+        if (pair.Left.Width != leftWidth || pair.Left.Height != leftHeight ||
+            pair.Right.Width != rightWidth || pair.Right.Height != rightHeight ||
+            nativeReader.ComparisonLeft?.Width != width || nativeReader.ComparisonLeft.Height != height ||
+            nativeReader.ComparisonRight?.Width != width || nativeReader.ComparisonRight.Height != height)
+            throw new InvalidDataException("元画像と差分計算用格子の画素数が一致しません。");
+        nativeLeft.Source = BitmapSource.Create(pair.Left.Width, pair.Left.Height,
+            96 / nativeReader.LeftPixelAspectRatio, 96, PixelFormats.Bgra32,
+            null, pair.Left.Pixels, pair.Left.Width * 4);
+        nativeRight.Source = BitmapSource.Create(pair.Right.Width, pair.Right.Height,
+            96 / nativeReader.RightPixelAspectRatio, 96, PixelFormats.Bgra32,
+            null, pair.Right.Pixels, pair.Right.Width * 4);
     }
 
     private static async Task<double> ReadStartTimeOrUnknownAsync(FfprobeService probe, string path)
@@ -279,6 +316,7 @@ public sealed class MixedComparisonTestWindow : Window
         foreach (var sample in samples)
         {
             await ShowFrameAsync(sample);
+            await VerifyNativePreviewAsync(sample);
             if (frameNumber != sample || sourcePixels is null) throw new InvalidDataException("共通フレームを取得できません。");
             foreach (var percent in new[] { 0, 35, 50, 100 })
             {
