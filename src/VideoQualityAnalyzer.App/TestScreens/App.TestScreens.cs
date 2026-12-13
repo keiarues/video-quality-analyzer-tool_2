@@ -20,6 +20,8 @@ public partial class App
             createWindow = () => new FileWarningColorsTestWindow(automatic);
         else if (e.Args.Contains("--test-mixed-frame-rate"))
             createWindow = () => new MixedFrameRateTestWindow(automatic, Files());
+        else if (e.Args.Contains("--test-mixed-comparison"))
+            createWindow = () => new MixedComparisonTestWindow(automatic, Files());
         else if (e.Args.Contains("--test-mixed-codec-evaluation"))
             createWindow = () => new MixedCodecEvaluationTestWindow(automatic, Files());
         else if (e.Args.Contains("--test-display-raster-evaluation"))
