@@ -44,18 +44,24 @@ public partial class ComparisonPanel
         controls ??= new ZoomControlBar();
         var label = controls.ScaleLabel;
         var slider = controls.ScaleSlider;
+        bool AlignHeatmap() => !twoScreenMode && !wipeMode && currentLeft is not null;
         void Apply()
         {
             updating = true;
             var dpi = VisualTreeHelper.GetDpi(this);
+            var align = AlignHeatmap();
+            var leftWidth = (currentLeft?.Width ?? 0) * leftPixelAspectRatio;
+            var leftHeight = currentLeft?.Height ?? 0;
+            var fitScale = align && fit ? Math.Min(viewers.Min(v => v.ViewportWidth) / leftWidth,
+                viewers.Min(v => v.ViewportHeight) / leftHeight) : 0;
             for (var i = 0; i < images.Length; i++)
             {
                 var image = images[i];
                 if (fit)
                 {
-                    image.Width = double.NaN;
-                    image.Height = double.NaN;
-                    image.Stretch = Stretch.Uniform;
+                    image.Width = fitScale > 0 ? leftWidth * fitScale : double.NaN;
+                    image.Height = fitScale > 0 ? leftHeight * fitScale : double.NaN;
+                    image.Stretch = fitScale > 0 ? Stretch.Fill : Stretch.Uniform;
                     viewers[i].HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
                     viewers[i].VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
                 }
@@ -65,8 +71,8 @@ public partial class ComparisonPanel
                     viewers[i].VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
                     image.Stretch = Stretch.Fill;
                     var pixelAspect = i == 0 ? leftPixelAspectRatio : i == 1 ? rightPixelAspectRatio : 1;
-                    image.Width = bitmap.PixelWidth * pixelAspect * scale / dpi.DpiScaleX;
-                    image.Height = bitmap.PixelHeight * scale / dpi.DpiScaleY;
+                    image.Width = (align ? leftWidth : bitmap.PixelWidth * pixelAspect) * scale / dpi.DpiScaleX;
+                    image.Height = (align ? leftHeight : bitmap.PixelHeight) * scale / dpi.DpiScaleY;
                     viewers[i].ScrollToHorizontalOffset(x / dpi.DpiScaleX);
                     viewers[i].ScrollToVerticalOffset(y / dpi.DpiScaleY);
                 }
@@ -81,10 +87,10 @@ public partial class ComparisonPanel
                 {
                     if (fit)
                     {
-                        var fitScale = baseWidth > 0 && baseHeight > 0 ?
+                        var wipeScale = baseWidth > 0 && baseHeight > 0 ?
                             Math.Min(WipeViewport.ActualWidth / baseWidth, WipeViewport.ActualHeight / baseHeight) : 0;
-                        image.Width = Math.Max(0, baseWidth * fitScale);
-                        image.Height = Math.Max(0, baseHeight * fitScale);
+                        image.Width = Math.Max(0, baseWidth * wipeScale);
+                        image.Height = Math.Max(0, baseHeight * wipeScale);
                         image.HorizontalAlignment = HorizontalAlignment.Left;
                         image.VerticalAlignment = VerticalAlignment.Top;
                         image.Stretch = Stretch.Fill;
@@ -111,6 +117,7 @@ public partial class ComparisonPanel
         }
         void ZoomAt(FrameworkElement viewport, Point pointer, int delta, BitmapSource? bitmap)
         {
+            if (AlignHeatmap()) bitmap = LeftImage.Source as BitmapSource;
             if (bitmap is null) return;
             var pixelAspect = ReferenceEquals(bitmap, HeatmapImage.Source) ? 1 :
                 ReferenceEquals(bitmap, RightImage.Source) ? rightPixelAspectRatio : leftPixelAspectRatio;
@@ -123,6 +130,8 @@ public partial class ComparisonPanel
             var previousScale = fit ? Math.Min(viewport.ActualWidth * dpi.DpiScaleX / displayWidth,
                 viewport.ActualHeight * dpi.DpiScaleY / bitmap.PixelHeight) : scale;
             if (!double.IsFinite(previousScale) || previousScale <= 0) previousScale = scale;
+            if (fit && AlignHeatmap() && LeftImage.ActualWidth > 0)
+                previousScale = LeftImage.ActualWidth * dpi.DpiScaleX / displayWidth;
             var oldWidth = displayWidth * previousScale / dpi.DpiScaleX;
             var oldHeight = bitmap.PixelHeight * previousScale / dpi.DpiScaleY;
             var originX = Math.Max(0, (viewport.ActualWidth - oldWidth) / 2);

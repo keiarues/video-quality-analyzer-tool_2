@@ -29,6 +29,21 @@ public partial class MainWindow
                 comparisonPanel.VerifyPreviewSourceDimensions(reference.Width, reference.Height,
                     candidate.Descriptor.Width, candidate.Descriptor.Height);
             }
+            var images = new[] { comparisonPanel.LeftImage, comparisonPanel.RightImage, comparisonPanel.HeatmapImage };
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(comparisonPanel);
+            foreach (var (button, factor) in new[] { (PreviewZoomButtons.Scale100Button, 1d),
+                (PreviewZoomButtons.Scale200Button, 2d), (PreviewZoomButtons.FitButton, 0d) })
+            {
+                button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                await Task.Delay(150);
+                UpdateLayout();
+                var width = factor == 0 ? images[0].ActualWidth :
+                    reference.Width * reference.PixelAspectRatio * factor / dpi.DpiScaleX;
+                var height = factor == 0 ? images[0].ActualHeight : reference.Height * factor / dpi.DpiScaleY;
+                if (width <= 0 || height <= 0 || images.Any(image =>
+                    Math.Abs(image.ActualWidth - width) > 1 || Math.Abs(image.ActualHeight - height) > 1))
+                    throw new InvalidDataException($"ヒートマップ3面の寸法が左動画と一致しません（倍率 {factor}）。");
+            }
             comparisonPanel.SelectMode(0);
             UpdateLayout();
             comparisonPanel.VerifyPreviewSourceDimensions(reference.Width, reference.Height,
