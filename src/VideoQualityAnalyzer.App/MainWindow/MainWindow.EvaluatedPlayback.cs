@@ -73,14 +73,14 @@ public partial class MainWindow
     private void BeginEvaluatedAudioTransition(TimeSpan target)
     {
         evaluatedAudioPending = true;
-        LeftMedia.Pause();
-        if (LeftMedia.Source is not null) LeftMedia.Position = target;
+        if (left.AudioReady) LeftMedia.Pause();
+        if (left.AudioReady) LeftMedia.Position = target;
     }
 
     private void OnEvaluatedPlaybackFrameShown()
     {
         if (!evaluatedAudioPending || !isPlaying) return;
         evaluatedAudioPending = false;
-        if (LeftMedia.Source is not null) { LeftMedia.Position = comparisonPanel!.Position; LeftMedia.Play(); }
+        if (left.AudioReady) { LeftMedia.Position = comparisonPanel!.Position; LeftMedia.Play(); }
     }
 }

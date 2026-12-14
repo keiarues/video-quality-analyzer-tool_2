@@ -176,8 +176,9 @@
                     </Grid.ColumnDefinitions>
                     <Border Grid.Column="0" Background="Black" CornerRadius="8" ClipToBounds="True">
                         <Grid>
+                            <!-- FFV1素材で音声の準備が止まるため、停止中の映像更新はFFmpeg側だけで行う。 -->
                             <MediaElement Name="LeftMedia" LoadedBehavior="Manual" UnloadedBehavior="Manual" Opacity="0"
-                                          ScrubbingEnabled="True" Stretch="Uniform"
+                                          ScrubbingEnabled="False" Stretch="Uniform"
                                           MediaOpened="LeftMedia_Opened" MediaFailed="LeftMedia_Failed" MediaEnded="Media_Ended" />
                             <Image Name="LeftAv1Image" Stretch="Uniform" Visibility="Collapsed" />
                             <Border VerticalAlignment="Top" Background="{StaticResource UiVideoOverlayBrush}" Padding="8,4">

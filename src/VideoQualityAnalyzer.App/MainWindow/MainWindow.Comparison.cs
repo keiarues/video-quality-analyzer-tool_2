@@ -77,7 +77,7 @@ public partial class MainWindow
                 evaluatedAudioPending = false;
                 isPlaying = false;
                 playbackClock.Stop();
-                LeftMedia.Pause();
+                if (left.AudioReady) LeftMedia.Pause();
                 UpdateTimeDisplay();
             };
         }

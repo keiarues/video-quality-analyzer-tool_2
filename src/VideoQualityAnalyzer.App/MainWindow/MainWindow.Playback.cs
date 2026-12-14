@@ -15,6 +15,7 @@ public partial class MainWindow
 
         playbackDrift.Reset();
         slot.Av1.Close();
+        slot.AudioReady = false;
         slot.Media.Close();
         slot.Media.Source = null;
         slot.Video = video;
@@ -37,7 +38,7 @@ public partial class MainWindow
         if (slot.Side == "left" && video.HasAudio && video.Codec != "av1")
         {
             slot.Media.Source = new Uri(video.Path, UriKind.Absolute);
-            slot.Media.Play();
+            slot.Media.Pause();
         }
     }
 
@@ -51,8 +52,9 @@ public partial class MainWindow
             return;
 
         // 映像の準備完了はFFmpeg側の最初のフレーム提示で判定する。
+        slot.AudioReady = true;
         slot.Media.Position = ClampToVideo(CurrentPosition(), video);
-        if (isPlaying)
+        if (isPlaying && !evaluatedAudioPending)
             slot.Media.Play();
         else
             slot.Media.Pause();
@@ -67,8 +69,7 @@ public partial class MainWindow
 
     private void MediaFailed(SlotState slot, ExceptionRoutedEventArgs e)
     {
-        if (slot.Av1.IsOpen) return;
-        slot.Ready = false;
+        slot.AudioReady = false;
         log.Record("media_failed", slot.Side, slot.Video?.Id, "failed",
             detail: e.ErrorException?.GetType().Name ?? "unknown");
     }
@@ -108,7 +109,7 @@ public partial class MainWindow
             UpdatePlayPauseButton();
             if (evaluatedPlaybackPlan is not null && !comparisonPanel.IsReady) evaluatedAudioPending = true;
             comparisonPanel.Play();
-            if (left.Media.Source is not null) { left.Media.Position = CurrentPosition(); if (!evaluatedAudioPending) left.Media.Play(); }
+            if (left.AudioReady) { left.Media.Position = CurrentPosition(); if (!evaluatedAudioPending) left.Media.Play(); }
             return;
         }
         basePosition = ClampToCommon(basePosition);
@@ -119,7 +120,7 @@ public partial class MainWindow
         if (left.Video is not null)
         {
             left.Av1.Play(basePosition);
-            if (left.Media.Source is not null)
+            if (left.AudioReady)
             {
                 left.Media.Position = ClampToVideo(basePosition, left.Video);
                 left.Media.Play();
@@ -143,7 +144,7 @@ public partial class MainWindow
         playbackClock.Stop();
         isPlaying = false;
         UpdatePlayPauseButton();
-        left.Media.Pause();
+        if (left.AudioReady) left.Media.Pause();
         right.Media.Pause();
         left.Av1.Pause();
         right.Av1.Pause();
@@ -164,9 +165,9 @@ public partial class MainWindow
         basePosition = evaluatedPlaybackPlan is { } plan && left.Video is { } video ? TimeSpan.FromSeconds(plan.FirstFrame / video.AverageFrameRate) : TimeSpan.Zero;
         if (comparisonActive && comparisonPanel is not null) comparisonChangeTask = comparisonPanel.SeekAsync(basePosition, false);
         if (left.Av1.IsOpen) left.Av1.Seek(basePosition);
-        if (left.Media.Source is not null) left.Media.Position = basePosition;
+        if (left.AudioReady) left.Media.Position = basePosition;
         if (right.Av1.IsOpen) right.Av1.Seek(basePosition);
-        left.Media.Pause();
+        if (left.AudioReady) left.Media.Pause();
         right.Media.Pause();
         left.Av1.Pause();
         right.Av1.Pause();
@@ -192,7 +193,7 @@ public partial class MainWindow
         if (isPlaying)
             playbackClock.Restart();
         if (left.Av1.IsOpen) left.Av1.Seek(basePosition);
-        if (left.Media.Source is not null) left.Media.Position = ClampToVideo(basePosition, left.Video);
+        if (left.AudioReady) left.Media.Position = ClampToVideo(basePosition, left.Video);
         if (right.Av1.IsOpen) right.Av1.Seek(basePosition);
         log.Record("seek_requested", "both", left.Video.Id, "position_set_not_presented",
             detail: $"target_ms={basePosition.TotalMilliseconds:F0};presented_at=unmeasured");
@@ -224,6 +225,7 @@ public partial class MainWindow
         public Av1PreviewPlayer Av1 { get; } = new(av1Image);
         public TextBlock Name { get; } = name;
         public VideoDescriptor? Video { get; set; }
+        public bool AudioReady { get; set; }
         public bool Ready { get; set; }
         public TimeSpan? LastShownPosition { get; set; }
         public long OpenStarted { get; set; }
