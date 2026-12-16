@@ -10,6 +10,18 @@ public sealed class PartialEvaluationTests
         TimeSpan.FromSeconds(duration), false, (long)(duration * 30), 1);
 
     [TestMethod]
+    public void PlaybackUsesCommonRateInBothOrdersAndBetweenCandidates()
+    {
+        var reference = Video(30) with { Id = "ref" };
+        var slow = reference with { Id = "24", AverageFrameRate = 24, NominalFrameRate = 24, TotalFrames = 720 };
+        var fast = reference with { Id = "60", AverageFrameRate = 60, NominalFrameRate = 60, TotalFrames = 1800 };
+        var selection = new EvaluationSelection(PartialEvaluationMode.TimeRange, 10, 20);
+        var expected = new[] { new EvaluationFrameRange(240, 480) };
+        CollectionAssert.AreEqual(expected, selection.PlaybackRanges(reference, reference, slow).ToArray());
+        CollectionAssert.AreEqual(expected, selection.PlaybackRanges(reference, slow, reference).ToArray());
+        CollectionAssert.AreEqual(expected, selection.PlaybackRanges(reference, fast, slow).ToArray());
+    }
+    [TestMethod]
     public void TimeRangeUsesOriginalFramesAndExclusiveEnd()
     {
         var ranges = PartialEvaluationPlan.Create(Video(), PartialEvaluationMode.TimeRange, 1.01, 2, 0, 0, 0);

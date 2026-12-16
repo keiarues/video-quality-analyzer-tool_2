@@ -6,6 +6,7 @@ namespace VideoQualityAnalyzer.App;
 public partial class MainWindow
 {
     private EvaluatedPlaybackPlan? evaluatedPlaybackPlan;
+    private double PlaybackRate => Math.Min(left.Video!.AverageFrameRate, right.Video!.AverageFrameRate);
     private bool updatingEvaluatedPlayback;
     private bool evaluatedPlaybackEnded;
     private bool evaluatedAudioPending;
@@ -28,10 +29,8 @@ public partial class MainWindow
             var candidates = new[] { leftVideo, rightVideo }.Where(video => video.Id != reference.Id).ToArray();
             if (candidates.Length > 0 && candidates.All(video => qualityResults.Any(pair => pair.Key.VideoId == video.Id && pair.Value.IsReusableFor(selection))))
             {
-                var common = Math.Min(EvaluationSelection.FrameCount(leftVideo), EvaluationSelection.FrameCount(rightVideo));
-                var ranges = selection.CreatePlan(reference)!.Select(range => new EvaluationFrameRange(range.Start, Math.Min(range.End, common)))
-                    .Where(range => range.End > range.Start).ToArray();
-                if (ranges.Length > 0) available = new(ranges);
+                var ranges = selection.PlaybackRanges(reference, leftVideo, rightVideo);
+                if (ranges.Count > 0) available = new(ranges);
             }
         }
         updatingEvaluatedPlayback = true;
@@ -64,10 +63,10 @@ public partial class MainWindow
 
     private TimeSpan NormalizeEvaluatedSeek(TimeSpan position, int direction = 0)
     {
-        if (evaluatedPlaybackPlan is null || left.Video is not { } video) return position;
-        var frame = (long)Math.Round(position.TotalSeconds * video.AverageFrameRate);
+        if (evaluatedPlaybackPlan is null || left.Video is null || right.Video is null) return position;
+        var frame = (long)Math.Round(position.TotalSeconds * PlaybackRate);
         frame = direction < 0 ? evaluatedPlaybackPlan.BackwardOrFirst(frame) : evaluatedPlaybackPlan.ForwardOrLast(frame);
-        return TimeSpan.FromSeconds(frame / video.AverageFrameRate);
+        return TimeSpan.FromSeconds(frame / PlaybackRate);
     }
 
     private void BeginEvaluatedAudioTransition(TimeSpan target)

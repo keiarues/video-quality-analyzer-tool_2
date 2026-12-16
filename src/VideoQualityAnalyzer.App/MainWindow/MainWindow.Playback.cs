@@ -102,7 +102,7 @@ public partial class MainWindow
             return;
         RefreshEvaluatedPlayback();
         if (evaluatedPlaybackEnded && evaluatedPlaybackPlan is { } plan)
-            ApplySeek(TimeSpan.FromSeconds(plan.FirstFrame / left.Video.AverageFrameRate));
+            ApplySeek(TimeSpan.FromSeconds(plan.FirstFrame / PlaybackRate));
         if (comparisonActive && comparisonPanel is not null)
         {
             isPlaying = true;
@@ -162,7 +162,7 @@ public partial class MainWindow
         UpdatePlayPauseButton();
         left.LastShownPosition = right.LastShownPosition = null;
         evaluatedPlaybackEnded = evaluatedAudioPending = false;
-        basePosition = evaluatedPlaybackPlan is { } plan && left.Video is { } video ? TimeSpan.FromSeconds(plan.FirstFrame / video.AverageFrameRate) : TimeSpan.Zero;
+        basePosition = evaluatedPlaybackPlan is { } plan && left.Video != null && right.Video != null ? TimeSpan.FromSeconds(plan.FirstFrame / PlaybackRate) : TimeSpan.Zero;
         if (comparisonActive && comparisonPanel is not null) comparisonChangeTask = comparisonPanel.SeekAsync(basePosition, false);
         if (left.Av1.IsOpen) left.Av1.Seek(basePosition);
         if (left.AudioReady) left.Media.Position = basePosition;

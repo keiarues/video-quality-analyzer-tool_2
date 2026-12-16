@@ -21,6 +21,7 @@ public partial class MainWindow
             VideoList.SelectedItem = candidate; await comparisonChangeTask;
             MuteCheck.IsChecked = true;
             if (EvaluatedOnlyCheck.IsEnabled || EvaluatedOnlyCheck.IsChecked == true) throw new InvalidOperationException("未評価で区間再生を有効にできます。");
+            long gap = 0;
             var rows = new List<object>();
             var selections = new[] { new EvaluationSelection(PartialEvaluationMode.TimeRange, 0.2, 0.6),
                 new(PartialEvaluationMode.Periodic, PeriodSeconds: Math.Max(1, Math.Ceiling(reference.Duration.TotalSeconds / 3)), LengthSeconds: 0.2),
@@ -33,6 +34,10 @@ public partial class MainWindow
                 if (!EvaluatedOnlyCheck.IsEnabled) throw new InvalidOperationException("評価後もチェックボックスが無効です。");
                 EvaluatedOnlyCheck.IsChecked = true; await comparisonChangeTask;
                 var plan = evaluatedPlaybackPlan ?? throw new InvalidOperationException("再生区間がありません。");
+                gap = plan.Ranges[0].End;
+                var expected = qualityResults[(candidate.Descriptor.Id, QualityMetric.Ssim)].Frames.Select(frame => frame.Number).ToArray();
+                if (!expected.SequenceEqual(plan.Ranges.SelectMany(range => Enumerable.Range(0, (int)(range.End - range.Start)).Select(i => range.Start + i))))
+                    throw new InvalidDataException($"評価 {expected.First()}～{expected.Last()} と再生 {plan.FirstFrame}～{plan.LastFrame} が一致しません。");
                 var shown = new List<long>();
                 void Observe() { if (comparisonPanel!.CurrentFrameNumber is { } number) shown.Add(number); }
                 comparisonPanel!.FrameShown += Observe;
@@ -50,12 +55,12 @@ public partial class MainWindow
                 if (comparisonPanel.CurrentFrameNumber != plan.FirstFrame) throw new InvalidOperationException("停止で評価区間の先頭へ戻りません。");
                 if (plan.Ranges.Count > 1)
                 {
-                    ApplySeek(TimeSpan.FromSeconds((plan.Ranges[0].End - 1) / reference.AverageFrameRate)); await comparisonChangeTask;
+                    ApplySeek(TimeSpan.FromSeconds((plan.Ranges[0].End - 1) / comparisonPanel!.FrameRate)); await comparisonChangeTask;
                     await MoveFrameAsync(1); await comparisonChangeTask;
                     if (comparisonPanel.CurrentFrameNumber != plan.Ranges[1].Start) throw new InvalidOperationException("コマ送りが区間外へ入りました。");
                     await MoveFrameAsync(-1); await comparisonChangeTask;
                     if (comparisonPanel.CurrentFrameNumber != plan.Ranges[0].End - 1) throw new InvalidOperationException("逆コマ送りが区間外へ入りました。");
-                    CommitGraphSeek(TimeSpan.FromSeconds((plan.Ranges[0].End + 2) / reference.AverageFrameRate)); await comparisonChangeTask;
+                    CommitGraphSeek(TimeSpan.FromSeconds((plan.Ranges[0].End + 2) / comparisonPanel!.FrameRate)); await comparisonChangeTask;
                     if (comparisonPanel.CurrentFrameNumber != plan.Ranges[1].Start) throw new InvalidOperationException("未評価位置へのグラフシークが不正です。");
                 }
                 EvaluatedOnlyCheck.IsChecked = false; await comparisonChangeTask;
@@ -63,8 +68,8 @@ public partial class MainWindow
                 if (comparisonPanel.CurrentFrameNumber != 0) throw new InvalidOperationException("OFFで通常シークへ戻りません。");
                 rows.Add(new { Mode = configured.Mode.ToString(), Ranges = plan.Ranges, Shown = shown, Outside = 0, EndedAt = plan.LastFrame, Steps = true, Seek = true, Replay = true });
             }
-            var gap = evaluationResults.Selection.CreatePlan(reference)![0].End;
-            ApplySeek(TimeSpan.FromSeconds((gap + 2) / reference.AverageFrameRate)); await comparisonChangeTask;
+
+            ApplySeek(TimeSpan.FromSeconds((gap + 2) / comparisonPanel!.FrameRate)); await comparisonChangeTask;
             var outsideDuringToggle = false;
             void ObserveToggle()
             {
@@ -79,7 +84,7 @@ public partial class MainWindow
             Play_Click(this, new RoutedEventArgs());
             EvaluatedOnlyCheck.IsChecked = false; await comparisonChangeTask; PausePlayback();
             comparisonPanel.FrameShown -= ObserveToggle;
-            ApplySeek(TimeSpan.FromSeconds((gap + 2) / reference.AverageFrameRate)); await comparisonChangeTask;
+            ApplySeek(TimeSpan.FromSeconds((gap + 2) / comparisonPanel!.FrameRate)); await comparisonChangeTask;
             if (comparisonPanel.CurrentFrameNumber != gap + 2) throw new InvalidOperationException("再生中のOFFで通常シークへ戻りません。");
             EvaluatedOnlyCheck.IsChecked = true; await comparisonChangeTask;
             Play_Click(this, new RoutedEventArgs());

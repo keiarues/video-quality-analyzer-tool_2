@@ -30,7 +30,7 @@ public sealed class EvaluatedPlaybackTestWindow : Window
                     new(PartialEvaluationMode.Periodic, PeriodSeconds: Math.Max(1, Math.Ceiling(reference.Duration.TotalSeconds / 3)), LengthSeconds: 0.2),
                     new(PartialEvaluationMode.Uniform, LengthSeconds: 0.2, Count: 3) })
                 {
-                    var plan = new EvaluatedPlaybackPlan(selection.WithComparisonTimeline(reference, [candidate]).CreatePlan(reference)!);
+                    var plan = new EvaluatedPlaybackPlan(selection.WithComparisonTimeline(reference, [candidate]).PlaybackRanges(reference, reference, candidate));
                     panel.SetPlaybackRanges(plan.Ranges);
                     await panel.SetSourcesAsync(reference, candidate, TimeSpan.Zero, false);
                     var shown = new List<long>();
@@ -44,7 +44,7 @@ public sealed class EvaluatedPlaybackTestWindow : Window
                         plan.Ranges.Any(range => !shown.Any(number => number >= range.Start && number < range.End)))
                         throw new InvalidDataException("未評価フレームの提示または評価区間の欠落があります。");
                     await panel.VerifyCurrentPixelsAsync();
-                    await panel.SeekAsync(TimeSpan.FromSeconds(plan.FirstFrame / reference.AverageFrameRate), false);
+                    await panel.SeekAsync(TimeSpan.FromSeconds(plan.FirstFrame / panel.FrameRate), false);
                     panel.Play(); await Task.Delay(60); panel.Pause();
                     var paused = panel.CurrentFrameNumber; await Task.Delay(120);
                     if (panel.CurrentFrameNumber != paused) throw new InvalidOperationException("区間再生の一時停止が不正です。");
@@ -53,7 +53,7 @@ public sealed class EvaluatedPlaybackTestWindow : Window
                 }
                 panel.SetPlaybackRanges(null);
                 await panel.SeekAsync(TimeSpan.FromSeconds(0.8), false);
-                if (panel.CurrentFrameNumber != 24) throw new InvalidOperationException("制限解除後の通常シークが不正です。");
+                if (panel.CurrentFrameNumber != (long)Math.Round(0.8 * panel.FrameRate)) throw new InvalidOperationException("制限解除後の通常シークが不正です。");
                 var directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/evaluated-playback"));
                 Directory.CreateDirectory(directory);
                 await File.WriteAllTextAsync(Path.Combine(directory, "dedicated.json"), JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }));

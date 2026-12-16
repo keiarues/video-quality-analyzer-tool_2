@@ -59,6 +59,36 @@ public sealed record EvaluationSelection(PartialEvaluationMode? Mode = null, dou
             TotalFrames = limit,
             Duration = TimeSpan.FromSeconds(Math.Min(reference.Duration.TotalSeconds, limit / reference.AverageFrameRate))
         } : reference, mode, StartSeconds, EndSeconds, PeriodSeconds, LengthSeconds, Count) : null;
+    public IReadOnlyList<EvaluationFrameRange> PlaybackRanges(VideoDescriptor reference, VideoDescriptor left, VideoDescriptor right)
+    {
+        if (!IsPartial) return [];
+        var rate = Math.Min(left.AverageFrameRate, right.AverageFrameRate);
+        // 比較動画同士では各評価区間を再生時刻軸へ移し、両方が評価済みの部分だけを残す。
+        EvaluationFrameRange[] ConvertRanges(VideoDescriptor video)
+        {
+            var fps = Math.Min(reference.AverageFrameRate, video.AverageFrameRate);
+            var ranges = Math.Abs(reference.AverageFrameRate - video.AverageFrameRate) > 0.001
+                ? CreatePlanForPair(reference, video)! : CreatePlan(reference)!;
+            long Boundary(long frame) => (long)Math.Ceiling(frame * rate / fps - 1e-7);
+            return ranges.Select(r => new EvaluationFrameRange(Boundary(r.Start), Boundary(r.End)))
+                .Where(r => r.Start < r.End).ToArray();
+        }
+        if (left.Id == reference.Id) return ConvertRanges(right);
+        if (right.Id == reference.Id) return ConvertRanges(left);
+        var a = ConvertRanges(left);
+        var b = ConvertRanges(right);
+        var common = new List<EvaluationFrameRange>();
+        int i = 0, j = 0;
+        while (i < a.Length && j < b.Length)
+        {
+            var start = Math.Max(a[i].Start, b[j].Start);
+            var end = Math.Min(a[i].End, b[j].End);
+            if (start < end) common.Add(new(start, end));
+            if (a[i].End <= b[j].End) i++;
+            else j++;
+        }
+        return common;
+    }
     public string Description => (Mode switch
     {
         PartialEvaluationMode.TimeRange => FormattableString.Invariant($"時間範囲指定：{StartSeconds:G}～{EndSeconds:G}秒"),
