@@ -17,8 +17,8 @@ public sealed class FfprobeService
         ? null : Path.Combine(Path.GetDirectoryName(FfmpegSettings.ActivePath)!, "ffprobe.exe");
     public async Task<VideoDescriptor> ProbeAsync(string path, CancellationToken cancellationToken)
     {
-        var output = await RunAsync(["-v", "error", "-show_entries",
-            "format=duration,bit_rate:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,nb_frames,sample_aspect_ratio,bit_rate",
+        var output = await RunAsync(["-v", "error", "-read_intervals", "%+#256", "-show_entries",
+            "packet=stream_index,pts:format=duration,bit_rate:stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,nb_frames,sample_aspect_ratio,bit_rate",
             "-of", "json", "-i", path], cancellationToken);
         using var document = JsonDocument.Parse(output);
         var root = document.RootElement;
@@ -56,7 +56,42 @@ public sealed class FfprobeService
             TimeSpan.FromSeconds(Math.Max(0, durationSeconds)),
             streams.Any(stream => GetString(stream, "codec_type") == "audio"),
             long.TryParse(GetString(video, "nb_frames"), out var totalFrames) && totalFrames > 0 ? totalFrames : null,
-            ParseAspectRatio(GetString(video, "sample_aspect_ratio")), bitrate, bitrateSource);
+            ParseAspectRatio(GetString(video, "sample_aspect_ratio")), bitrate, bitrateSource)
+        {
+            HasVariablePresentationIntervals = root.TryGetProperty("packets", out var packets) &&
+                video.TryGetProperty("index", out var index) && HasVariableIntervals(packets, index.GetInt32())
+        };
+    }
+
+    private static bool HasVariableIntervals(JsonElement packets, int videoIndex)
+    {
+        var timestamps = new List<long>();
+        foreach (var packet in packets.EnumerateArray())
+        {
+            if (packet.GetProperty("stream_index").GetInt32() != videoIndex) continue;
+            // 欠損時刻を間引きと誤認しないよう、従来のfps判定に任せる。
+            if (!packet.TryGetProperty("pts", out var pts) || !pts.TryGetInt64(out var value)) return false;
+            timestamps.Add(value);
+        }
+        return HasVariableIntervals(timestamps);
+    }
+
+    public static bool HasVariableIntervals(IEnumerable<long> presentationTimestamps)
+    {
+        // 復号順と表示順が異なるBフレームを並べ直し、読み取り末尾の未完の並べ替えを除外。
+        var pts = presentationTimestamps.Order().ToArray();
+        if (pts.Length < 22) return false;
+        var intervals = new List<double>();
+        for (var i = 1; i < pts.Length - 5; i++)
+        {
+            var delta = (double)pts[i] - pts[i - 1];
+            if (delta > 0) intervals.Add(delta);
+        }
+        if (intervals.Count < 16) return false;
+        intervals.Sort();
+        // 上下2件の外れ値と、時刻単位の丸め（1目盛）・小さな揺れを許容する。
+        var tolerance = Math.Max(1, intervals[intervals.Count / 2] * 0.04);
+        return intervals[^3] - intervals[2] > tolerance;
     }
 
     public async Task<IReadOnlyList<TimeSpan>> ReadFrameTimesAsync(string path, TimeSpan position, CancellationToken cancellationToken)

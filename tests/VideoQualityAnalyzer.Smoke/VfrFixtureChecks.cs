@@ -26,9 +26,7 @@ internal static class VfrFixtureChecks
             Check(times.Count >= 40 && shortCount >= 5 && longCount >= 5,
                 $"500番: {name}のフレーム時刻が可変");
 
-            // 公称fpsと平均fpsの比較は実際のフレーム時刻とは異なるため、両方を記録する。
-            if (name == cases[0])
-                Check(video.IsVariableFrameRate, $"500番: {name}の現行メタデータ判定");
+            Check(video.HasVariablePresentationIntervals && video.IsVariableFrameRate, $"500番: {name}の表示時刻判定");
             Console.WriteLine($"500番 {name}: 時刻間隔 約33ms={shortCount}件、約67ms={longCount}件、" +
                 $"平均fps={video.AverageFrameRate:F3}、公称fps={video.NominalFrameRate:F3}、現行VFR判定={video.IsVariableFrameRate}：合格");
         }
@@ -36,20 +34,30 @@ internal static class VfrFixtureChecks
         var sourcePath = Path.Combine(workspace, "test-data", "自動テスト用", "アニメまとめＰＲ_インタレなし29fps.mkv");
         Check(File.Exists(sourcePath), $"素材がありません: {sourcePath}");
         var source = await probe.ProbeAsync(sourcePath, CancellationToken.None);
-        var mp4 = await probe.ProbeAsync(Path.Combine(folder, cases[0]), CancellationToken.None);
-        try
+        Check(!source.IsVariableFrameRate, "29.97fpsのCFR判定");
+        var root = Path.GetDirectoryName(sourcePath)!;
+        var controls = new[] { "アニメまとめＰＲ_インタレなし24fps.mkv", "アニメまとめＰＲ_インタレなし59fps.mkv",
+            "500_比較再生と品質評価/攻殻機動隊_icq28.mp4", "500_比較再生と品質評価/攻殻機動隊_ av1 --qvbr 32 --vpp-yadif.mkv" };
+        foreach (var control in controls)
         {
-            InputSeekEvaluationService.Validate(source, mp4,
-                [new EvaluationFrameRange(150, 160)], QualityMetric.Ssim);
-            throw new InvalidOperationException("500番: MP4のCFR専用比較が拒否されませんでした。");
+            var video = await probe.ProbeAsync(Path.Combine(root, control), CancellationToken.None);
+            Check(!video.IsVariableFrameRate, $"CFRの誤検出: {control}");
         }
-        catch (ArgumentException)
+        Console.WriteLine("CFR対照5本の固定判定を確認");
+        foreach (var name in cases)
         {
-            Console.WriteLine("500番 MP4: CFR専用比較の拒否を確認");
+            var candidate = await probe.ProbeAsync(Path.Combine(folder, name), CancellationToken.None);
+            try
+            {
+                InputSeekEvaluationService.Validate(source, candidate,
+                    [new EvaluationFrameRange(150, 160)], QualityMetric.Ssim);
+                throw new InvalidOperationException("CFR専用比較が拒否されませんでした。");
+            }
+            catch (ArgumentException)
+            {
+                Console.WriteLine($"500番 {name}: CFR専用比較の拒否を確認");
+            }
         }
-        var mkv = await probe.ProbeAsync(Path.Combine(folder, cases[1]), CancellationToken.None);
-        if (!mkv.IsVariableFrameRate)
-            Console.WriteLine("500番 MKV: 時刻列はVFRだが現行の平均fps判定では検出できない（既知の制限）");
     }
 
     private static void Check(bool condition, string label)

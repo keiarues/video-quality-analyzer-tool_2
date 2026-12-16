@@ -27,6 +27,7 @@ internal sealed class ComparisonAvailabilityTestWindow : Window
             try
             {
                 var baseVideo = Video();
+                Check(baseVideo, baseVideo with { HasVariablePresentationIntervals = true }, "可変フレームレートの動画には対応していません");
                 Check(null, baseVideo, "表示する動画を2本選択してください。");
                 CheckAvailable(baseVideo, baseVideo with { AverageFrameRate = 30000d / 1001, NominalFrameRate = 30000d / 1001 });
                 CheckAvailable(baseVideo, baseVideo with { Width = 1280, Height = 720 });

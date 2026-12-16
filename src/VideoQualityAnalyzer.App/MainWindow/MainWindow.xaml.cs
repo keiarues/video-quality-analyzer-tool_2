@@ -123,6 +123,7 @@ public partial class MainWindow : Window
                 Environment.GetCommandLineArgs().Contains("--verify-main-comparison-unavailable"))
                 await VerifyMainMixedComparisonAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-graphs")) await VerifyEmbeddedGraphsAsync();
+            else if (arguments.Contains("--verify-main-vfr")) await VerifyMainVfrAsync();
             else if (arguments.Contains("--verify-preview-audio")) await VerifyPreviewAudioAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-preview-controls")) await VerifyPreviewControlsAsync();
             else if (Environment.GetCommandLineArgs().Contains("--verify-main-refresh")) await VerifyPlaybackRefreshAsync();

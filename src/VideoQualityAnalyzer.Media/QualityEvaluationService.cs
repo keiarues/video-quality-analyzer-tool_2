@@ -40,15 +40,25 @@ public sealed class QualityEvaluationService(string executable, Action<QualityEv
 {
     public async Task<QualityResult> EvaluateAsync(VideoDescriptor reference, VideoDescriptor candidate,
         QualityMetric metric, IProgress<TimeSpan>? progress, CancellationToken token)
-        => DisplayRasterEvaluationService.RequiresNormalization(reference, candidate)
+    {
+        ValidateFrameRates(reference, candidate, token);
+        return DisplayRasterEvaluationService.RequiresNormalization(reference, candidate)
             ? await new DisplayRasterEvaluationService(executable, timing).EvaluateAsync(reference, candidate, metric, null, progress, token)
             : (await EvaluateCoreAsync(reference, candidate, metric, progress, token)) with
               { EvaluationRasterDescription = DisplayRasterEvaluationService.RasterDescription(reference, candidate) };
+    }
+
+    private static void ValidateFrameRates(VideoDescriptor reference, VideoDescriptor candidate, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (reference.IsVariableFrameRate || candidate.IsVariableFrameRate)
+            throw new ArgumentException("可変フレームレートの動画は品質評価に対応していません。");
+    }
 
     public async Task<QualityResult> EvaluatePartialAsync(VideoDescriptor reference, VideoDescriptor candidate,
         QualityMetric metric, IReadOnlyList<EvaluationFrameRange> ranges, IProgress<TimeSpan>? progress, CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
+        ValidateFrameRates(reference, candidate, token);
         if (DisplayRasterEvaluationService.RequiresNormalization(reference, candidate))
             return await new DisplayRasterEvaluationService(executable, timing)
                 .EvaluateAsync(reference, candidate, metric, ranges, progress, token);

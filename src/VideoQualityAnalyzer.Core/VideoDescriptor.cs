@@ -18,8 +18,9 @@ public sealed record VideoDescriptor(
     BitrateSource BitrateSource = BitrateSource.Unknown)
 {
     public double? AverageBitrateKbps => AverageBitrate is > 0 ? AverageBitrate.Value / 1000d : null;
-    // 公称値と平均値の差によるVFR推定。全フレームの時刻を検査した判定ではない。
-    public bool IsVariableFrameRate => AverageFrameRate > 0 && NominalFrameRate > 0 &&
+    // 先頭の映像パケットで確認した変動。全編の固定性を保証するものではない。
+    public bool HasVariablePresentationIntervals { get; init; }
+    public bool IsVariableFrameRate => HasVariablePresentationIntervals || AverageFrameRate > 0 && NominalFrameRate > 0 &&
         Math.Abs(AverageFrameRate - NominalFrameRate) > 0.01;
 
     public string Name => System.IO.Path.GetFileName(Path);

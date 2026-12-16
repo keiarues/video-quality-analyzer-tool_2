@@ -5,6 +5,31 @@ namespace VideoQualityAnalyzer.App;
 
 public partial class MainWindow
 {
+    private async Task VerifyMainVfrAsync()
+    {
+        try
+        {
+            var candidates = videos.Where(entry => !entry.IsReference).ToArray();
+            if (candidates.Length != 2 || videos.Single(entry => entry.IsReference).Descriptor.IsVariableFrameRate)
+                throw new InvalidDataException("CFR基準動画とVFR比較動画2本を指定してください。");
+            foreach (var candidate in candidates)
+            {
+                VideoList.SelectedItem = candidate;
+                await comparisonChangeTask;
+                if (!candidate.FrameRateText.Contains("可変") || comparisonActive ||
+                    !WipeUnavailableText.Text.Contains("可変") || !HeatmapUnavailableText.Text.Contains("可変"))
+                    throw new InvalidDataException("VFRの一覧表示または比較制限が不正です。");
+                evaluationMetrics = [Media.QualityMetric.Ssim];
+                await EvaluateMainSelectionAsync([candidate.Descriptor]);
+                if (qualityResults.Count != 0 || !WindowStatusText.Text.Contains("可変"))
+                    throw new InvalidDataException("VFRの評価制限が不正です。" + WindowStatusText.Text);
+            }
+            Console.WriteLine("主画面のVFR一覧表示・比較制限・全編評価の拒否が合格");
+            Application.Current.Shutdown(0);
+        }
+        catch (Exception error) { Console.Error.WriteLine(error); Application.Current.Shutdown(1); }
+    }
+
     private async Task VerifyMainMixedComparisonAsync()
     {
         try
