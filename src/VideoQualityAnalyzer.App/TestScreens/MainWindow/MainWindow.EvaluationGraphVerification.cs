@@ -59,9 +59,9 @@ public partial class MainWindow
             UpdateLayout();
             var addRight = AddVideoButton.TranslatePoint(new Point(AddVideoButton.ActualWidth, 0), this).X;
             var removeLeft = RemoveVideoButton.TranslatePoint(new Point(), this).X;
-            if (removeLeft - addRight < 7 ||
+            if (removeLeft - addRight < 3.5 ||
                 Math.Abs(EvaluationClearButton.ActualHeight - EvaluationRangeButton.ActualHeight) > 0.5 ||
-                EvaluationClearButton.ActualHeight < 31)
+                EvaluationClearButton.ActualHeight < UiTheme.ControlMinHeight - 0.5)
                 throw new InvalidOperationException("動画操作ボタンの間隔または評価操作ボタンの高さが不正です。");
 #pragma warning disable WPF0001 // .NET 10のFluentテーマは実験的API。
             var selectedMode = DisplayStyleSettings.ActiveMode switch

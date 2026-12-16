@@ -89,7 +89,7 @@ public sealed class GroupWindow : Window
             var applyRight = apply.TranslatePoint(new Point(apply.ActualWidth, 0), this).X;
             var cancelLeft = cancel.TranslatePoint(new Point(), this).X;
             if (cancelLeft - applyRight < 7 ||
-                Math.Abs(apply.ActualHeight - cancel.ActualHeight) > 0.5 || apply.ActualHeight < 31)
+                Math.Abs(apply.ActualHeight - cancel.ActualHeight) > 0.5 || apply.ActualHeight < UiTheme.ActionButtonHeight - 0.5)
                 throw new InvalidOperationException("グループ設定ボタンの間隔または高さが不正です。");
             if (verifyExisting) name.SelectedItem = groups.First();
             else name.Text = "検証グループ";

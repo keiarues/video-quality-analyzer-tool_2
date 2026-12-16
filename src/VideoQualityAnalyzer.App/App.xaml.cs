@@ -9,6 +9,13 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             RecordStartup("未処理エラー: " + args.Exception);
+            if (e.Args.Any(arg => arg.StartsWith("--verify-", StringComparison.Ordinal) || arg == "--auto"))
+            {
+                Console.Error.WriteLine(args.Exception);
+                args.Handled = true;
+                Shutdown(1);
+                return;
+            }
             MessageBox.Show("起動処理でエラーが発生しました。\n" + args.Exception.GetBaseException().Message +
                 "\n\n詳細: " + StartupLogPath, "起動エラー", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;

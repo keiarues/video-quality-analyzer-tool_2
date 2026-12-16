@@ -29,8 +29,12 @@ $blue = Join-Path $workspace 'measurement-results/quality-smoke/blue.mkv'
 if ($LASTEXITCODE -ne 0) { throw '主画面の評価開始・中止の試験に失敗しました。' }
 & $dotnet $app --verify-evaluation $red $blue
 if ($LASTEXITCODE -ne 0) { throw '評価結果の再利用・グラフ画面の試験に失敗しました。' }
+& $dotnet $app --verify-graph-image-save $red $blue
+if ($LASTEXITCODE -ne 0) { throw '主画面のグラフ画像保存試験に失敗しました。' }
+# シークとグラフの試験では先頭の基準動画と続く2本で比較再生する。VFR素材も一覧試験に残す。
 $videos = Get-ChildItem -LiteralPath (Join-Path $workspace 'test-data/自動テスト用/500_比較再生と品質評価') -File |
     Where-Object { $_.Extension -in '.mkv', '.mp4' } |
+    Sort-Object { $_.Name -notlike "*_reference.mkv" }, { $_.Name -like "*VFR*" }, Name |
     Select-Object -ExpandProperty FullName
 & $dotnet $app --verify-main-features @videos
 if ($LASTEXITCODE -ne 0) { throw '主画面の選択・結果破棄の試験に失敗しました。' }
