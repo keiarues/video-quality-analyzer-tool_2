@@ -9,7 +9,7 @@ public partial class MainWindow
     private double PlaybackRate => Math.Min(left.Video!.AverageFrameRate, right.Video!.AverageFrameRate);
     private bool updatingEvaluatedPlayback;
     private bool evaluatedPlaybackEnded;
-    private bool evaluatedAudioPending;
+    private bool comparisonAudioPending;
 
     private void EvaluatedOnlyCheck_Changed(object sender, RoutedEventArgs e)
     {
@@ -56,7 +56,6 @@ public partial class MainWindow
         evaluatedPlaybackEnded = false;
         if (seekOnChange && comparisonActive)
         {
-            if (isPlaying) BeginEvaluatedAudioTransition(position);
             ApplySeek(position);
         }
     }
@@ -69,17 +68,17 @@ public partial class MainWindow
         return TimeSpan.FromSeconds(frame / PlaybackRate);
     }
 
-    private void BeginEvaluatedAudioTransition(TimeSpan target)
+    private void PrepareComparisonAudio(TimeSpan target)
     {
-        evaluatedAudioPending = true;
+        comparisonAudioPending = true;
         if (left.AudioReady) LeftMedia.Pause();
         if (left.AudioReady) LeftMedia.Position = target;
     }
 
-    private void OnEvaluatedPlaybackFrameShown()
+    private void ResumeComparisonAudio()
     {
-        if (!evaluatedAudioPending || !isPlaying) return;
-        evaluatedAudioPending = false;
-        if (left.AudioReady) { LeftMedia.Position = comparisonPanel!.Position; LeftMedia.Play(); }
+        if (!comparisonAudioPending || !isPlaying) return;
+        comparisonAudioPending = false;
+        if (left.AudioReady) LeftMedia.Play();
     }
 }

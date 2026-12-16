@@ -28,6 +28,7 @@ public partial class MainWindow
         if (!comparisonActive)
         {
             ++comparisonGeneration;
+            comparisonAudioPending = false;
             if (comparisonPanel is not null && wasComparisonVisible) InitialPreviewTabs.SelectedIndex = comparisonPanel.SelectedModeIndex;
             comparisonPanel?.Clear(position);
             comparisonLeftId = comparisonRightId = null;
@@ -57,6 +58,8 @@ public partial class MainWindow
         {
             comparisonPanel = new ComparisonPanel(string.Empty, string.Empty, 0,
                 videoPaths: videos.Select(entry => entry.Descriptor.Path), showBlur: false, embedded: true);
+            comparisonPanel.AudioPosition = () => isPlaying && left.AudioReady && !comparisonAudioPending && LeftMedia.HasAudio
+                ? LeftMedia.Position : null;
             comparisonPanel.EnableZoom(controls: PreviewZoomControls, buttonControls: PreviewZoomButtons);
 
             comparisonPanel.SourcesRequested += (leftPath, rightPath) =>
@@ -67,14 +70,14 @@ public partial class MainWindow
             };
             ComparisonHost.Content = comparisonPanel;
             comparisonPanel.SetPlaybackRanges(evaluatedPlaybackPlan?.Ranges);
-            comparisonPanel.PlaybackSegmentStarting += target => { if (evaluatedPlaybackPlan is not null) BeginEvaluatedAudioTransition(target); };
-            comparisonPanel.FrameShown += () => { OnEvaluatedPlaybackFrameShown(); RequestPlaybackRefresh(); };
+            comparisonPanel.PlaybackSegmentStarting += target => { if (evaluatedPlaybackPlan is not null) PrepareComparisonAudio(target); };
+            comparisonPanel.FrameShown += () => { ResumeComparisonAudio(); RequestPlaybackRefresh(); };
             comparisonPanel.PlaybackEnded += () =>
             {
                 if (!comparisonActive) return;
                 basePosition = comparisonPanel.Position;
                 evaluatedPlaybackEnded = evaluatedPlaybackPlan is not null;
-                evaluatedAudioPending = false;
+                comparisonAudioPending = false;
                 isPlaying = false;
                 playbackClock.Stop();
                 if (left.AudioReady) LeftMedia.Pause();
@@ -87,7 +90,7 @@ public partial class MainWindow
     {
         try
         {
-            if (evaluatedPlaybackPlan is not null && isPlaying) BeginEvaluatedAudioTransition(position);
+            if (isPlaying) PrepareComparisonAudio(position);
             await comparisonPanel!.SetSourcesAsync(leftVideo, rightVideo, position, false);
             if (!IsCurrentComparisonRequest(generation)) return;
             left.Ready = right.Ready = comparisonPanel.IsReady;

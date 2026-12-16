@@ -143,6 +143,7 @@ public partial class ComparisonPanel : UserControl, IDisposable
     private double sourceFrameRate = 30;
     private TimeSpan requestedPosition;
     public event Action? PlaybackEnded;
+    public Func<TimeSpan?>? AudioPosition { get; set; }
     public event Action? FrameShown;
     public event Action<string, string>? SourcesRequested;
     public bool IsPlaying => playbackCancellation is not null && !playbackPaused;
@@ -408,6 +409,9 @@ public partial class ComparisonPanel : UserControl, IDisposable
                     benchmarkFrameRate = frameRate;
                 });
             var clock = new Stopwatch();
+            var adjustment = TimeSpan.Zero;
+            var sampledAt = TimeSpan.Zero;
+            TimeSpan? previousAudio = null;
             var displayed = 0;
             var skipped = 0;
             var measuredSubmitted = new List<long>();
@@ -434,6 +438,8 @@ public partial class ComparisonPanel : UserControl, IDisposable
                     pendingPair = null;
                     nextFrame = firstFrameNumber = nextRange.Start;
                     clock.Reset();
+                    adjustment = sampledAt = TimeSpan.Zero;
+                    previousAudio = null;
                 }
                 var pair = pendingPair ?? await reader.ReadNextAsync(token);
                 pendingPair = null;
@@ -449,7 +455,7 @@ public partial class ComparisonPanel : UserControl, IDisposable
                 if (playbackPlan is not null && !playbackPlan.Contains(left.FrameNumber))
                     throw new InvalidDataException("評価対象外のフレームを再生しようとしました。");
                 if (benchmarkMode && left.FrameNumber >= afterMeasured) break;
-                var due = TimeSpan.FromSeconds((left.FrameNumber - firstFrameNumber) / frameRate);
+                var due = TimeSpan.FromSeconds((left.FrameNumber - firstFrameNumber) / frameRate) + adjustment;
                 var wait = due - clock.Elapsed;
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, token);
                 if (clock.Elapsed - due > TimeSpan.FromMilliseconds(100) && (playbackPlan is null || left.FrameNumber != playbackPlan.LastFrame))
@@ -479,6 +485,21 @@ public partial class ComparisonPanel : UserControl, IDisposable
                     UpdatePlayingBitmaps(left, right, difference);
                     FrameShown?.Invoke();
                     presented = true;
+                    // 音声が進行中のときだけ映像時計を補正する。音声の再シークは行わない。
+                    var elapsed = clock.Elapsed;
+                    if (AudioPosition != null && elapsed - sampledAt >= TimeSpan.FromMilliseconds(200))
+                    {
+                        var audio = AudioPosition();
+                        if (audio is { } current && previousAudio is { } previous &&
+                            current > previous && ((current - previous) - (elapsed - sampledAt)).Duration() < TimeSpan.FromMilliseconds(50))
+                        {
+                            var error = TimeSpan.FromSeconds(firstFrameNumber / frameRate) + elapsed - adjustment - current;
+                            if (error.Duration() > TimeSpan.FromMilliseconds(60) && error.Duration() < TimeSpan.FromSeconds(1))
+                                adjustment += TimeSpan.FromMilliseconds(Math.Clamp(error.TotalMilliseconds, -30, 200));
+                        }
+                        previousAudio = audio;
+                        sampledAt = elapsed;
+                    }
                     if (captureBenchmark) UpdateCaptureMarker(left.FrameNumber);
                     displayed++;
                     if (benchmarkMode && left.FrameNumber >= firstMeasured)

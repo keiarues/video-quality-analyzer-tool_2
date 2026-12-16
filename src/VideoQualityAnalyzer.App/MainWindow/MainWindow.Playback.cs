@@ -54,7 +54,7 @@ public partial class MainWindow
         // 映像の準備完了はFFmpeg側の最初のフレーム提示で判定する。
         slot.AudioReady = true;
         slot.Media.Position = ClampToVideo(CurrentPosition(), video);
-        if (isPlaying && !evaluatedAudioPending)
+        if (isPlaying && !comparisonAudioPending)
             slot.Media.Play();
         else
             slot.Media.Pause();
@@ -107,9 +107,9 @@ public partial class MainWindow
         {
             isPlaying = true;
             UpdatePlayPauseButton();
-            if (evaluatedPlaybackPlan is not null && !comparisonPanel.IsReady) evaluatedAudioPending = true;
+            comparisonAudioPending = !comparisonPanel.IsReady;
             comparisonPanel.Play();
-            if (left.AudioReady) { left.Media.Position = CurrentPosition(); if (!evaluatedAudioPending) left.Media.Play(); }
+            if (left.AudioReady) { left.Media.Position = CurrentPosition(); if (!comparisonAudioPending) left.Media.Play(); }
             return;
         }
         basePosition = ClampToCommon(basePosition);
@@ -140,6 +140,7 @@ public partial class MainWindow
             return;
         basePosition = ClampToCommon(CurrentPosition());
         playbackDrift.Reset();
+        comparisonAudioPending = false;
         comparisonPanel?.Pause();
         playbackClock.Stop();
         isPlaying = false;
@@ -161,7 +162,7 @@ public partial class MainWindow
         isPlaying = false;
         UpdatePlayPauseButton();
         left.LastShownPosition = right.LastShownPosition = null;
-        evaluatedPlaybackEnded = evaluatedAudioPending = false;
+        evaluatedPlaybackEnded = comparisonAudioPending = false;
         basePosition = evaluatedPlaybackPlan is { } plan && left.Video != null && right.Video != null ? TimeSpan.FromSeconds(plan.FirstFrame / PlaybackRate) : TimeSpan.Zero;
         if (comparisonActive && comparisonPanel is not null) comparisonChangeTask = comparisonPanel.SeekAsync(basePosition, false);
         if (left.Av1.IsOpen) left.Av1.Seek(basePosition);
@@ -188,12 +189,12 @@ public partial class MainWindow
         left.LastShownPosition = right.LastShownPosition = null;
         evaluatedPlaybackEnded = false;
         basePosition = ClampToCommon(NormalizeEvaluatedSeek(position, direction));
-        if (isPlaying && evaluatedPlaybackPlan is not null) BeginEvaluatedAudioTransition(basePosition);
+        if (isPlaying && comparisonActive) PrepareComparisonAudio(basePosition);
         if (comparisonActive && comparisonPanel is not null) comparisonChangeTask = comparisonPanel.SeekAsync(basePosition, isPlaying);
         if (isPlaying)
             playbackClock.Restart();
         if (left.Av1.IsOpen) left.Av1.Seek(basePosition);
-        if (left.AudioReady) left.Media.Position = ClampToVideo(basePosition, left.Video);
+        if (left.AudioReady && !comparisonAudioPending) left.Media.Position = ClampToVideo(basePosition, left.Video);
         if (right.Av1.IsOpen) right.Av1.Seek(basePosition);
         log.Record("seek_requested", "both", left.Video.Id, "position_set_not_presented",
             detail: $"target_ms={basePosition.TotalMilliseconds:F0};presented_at=unmeasured");
