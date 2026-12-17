@@ -157,7 +157,7 @@ public partial class MainWindow
     private void SetEvaluationState(bool running)
     {
         if (running) WindowStatusText.Foreground = UiTheme.Emphasis;
-        EvaluationClearButton.IsEnabled = !running;
+        StatisticsButton.IsEnabled = EvaluationClearButton.IsEnabled = !running;
         EvaluationRangeButton.Content = running ? "評価を中止" : "評価を開始";
         EvaluationRangeButton.IsEnabled = true;
         AddVideoButton.IsEnabled = SetReferenceButton.IsEnabled = EncodeVideoButton.IsEnabled = RemoveVideoButton.IsEnabled = !running;

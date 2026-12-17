@@ -10,7 +10,9 @@ public partial class App
         string[] Files() => e.Args.Where(System.IO.File.Exists).ToArray();
         Func<Window>? createWindow = null;
 
-        if (e.Args.Contains("--test-group-folder-drop"))
+        if (e.Args.Contains("--test-quality-statistics"))
+            createWindow = () => QualityStatisticsWindow.Test(automatic);
+        else if (e.Args.Contains("--test-group-folder-drop"))
             createWindow = () => new GroupFolderDropTestWindow(automatic);
         else if (e.Args.Contains("--test-encoding-resolution"))
             createWindow = () => new ResolutionEncodingTestWindow(automatic);

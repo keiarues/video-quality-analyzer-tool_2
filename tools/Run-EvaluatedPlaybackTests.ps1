@@ -27,6 +27,8 @@ if ($Main) {
     $mixed = Join-Path $directory 'candidate24.mp4'
     & $ffmpeg -hide_banner -loglevel error -y -i $reference -an -vf fps=24 -c:v libx264 -g 24 $mixed
     if ($LASTEXITCODE -ne 0) { throw '24fps動画の生成に失敗しました。' }
+    & $dotnet $app --verify-main-statistics $reference $mixed
+    if ($LASTEXITCODE -ne 0) { throw '異fps部分評価の詳細統計・最低値シーク試験に失敗しました。' }
     foreach ($pair in @(@($candidate, $mixed), @($mixed, $candidate))) {
         & $dotnet $app --test-evaluated-playback $pair[0] $pair[1]
         if ($LASTEXITCODE -ne 0) { throw '専用画面の異fps区間再生試験に失敗しました。' }

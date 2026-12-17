@@ -1,0 +1,38 @@
+<Window x:Class="VideoQualityAnalyzer.App.QualityStatisticsWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Style="{StaticResource {x:Type Window}}" Title="品質評価の詳細統計" WindowStartupLocation="CenterOwner"
+ Width="1170" Height="620" MinWidth="730" MinHeight="500">
+ <Grid Background="{StaticResource BackgroundBrush}">
+  <Grid Margin="12">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/><RowDefinition Height="1.2*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <TextBlock Name="Scope" Style="{StaticResource UiSectionStyle}" TextTrimming="CharacterEllipsis"/>
+   <DockPanel Grid.Row="1" Margin="0,10" LastChildFill="False">
+    <Button Content="統計をCSV保存" Name="Save" DockPanel.Dock="Right" Click="Save_Click"/>
+    <TextBlock Text="評価指標" VerticalAlignment="Center"/>
+    <ComboBox Name="Metric" Width="105" Margin="8,0,18,0"/>
+    <TextBlock Text="しきい値" VerticalAlignment="Center"/>
+    <TextBox Name="Threshold" Width="86" VerticalContentAlignment="Center" Margin="8,0"/>
+    <TextBlock Name="Unit" VerticalAlignment="Center"/>
+    <TextBlock Name="Error" Foreground="{StaticResource UiWarningBrush}" VerticalAlignment="Center"/>
+   </DockPanel>
+   <DataGrid Grid.Row="2" Name="Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+    SelectionMode="Single" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
+   <DockPanel Grid.Row="3" Margin="0,10,0,6">
+    <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
+    <TextBlock Name="Detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <Canvas Name="Plot" Grid.Row="4" ClipToBounds="True"/>
+   <TextBlock Grid.Row="5" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" Margin="0,6">
+    青はフレーム評価値、破線はしきい値、丸印は最低値です。空白は未評価または有限値のない区間です。
+   </TextBlock>
+   <DockPanel Grid.Row="6">
+    <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>
+    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="分布と標準偏差は有限値のみで集計します。しきい値未満の割合は評価済みの全フレームが分母です。"/>
+   </DockPanel>
+  </Grid>
+ </Grid>
+</Window>

@@ -26,6 +26,8 @@ $vfrRoot = Join-Path $fixtureRoot '500_可変フレームレートのテスト'
 & $dotnet $app --verify-main-vfr (Join-Path $fixtureRoot 'アニメまとめＰＲ_インタレなし29fps.mkv') `
     (Join-Path $vfrRoot 'アニメまとめＰＲ_VFR_間引き.mp4') (Join-Path $vfrRoot 'アニメまとめＰＲ_VFR_平均fps誤表示.mkv')
 if ($LASTEXITCODE -ne 0) { throw '主画面のVFR判定に失敗しました。' }
+& $dotnet $app --test-quality-statistics --auto
+if ($LASTEXITCODE -ne 0) { throw '詳細統計の専用画面試験に失敗しました。' }
 & $dotnet $app --verify-initial-preview
 if ($LASTEXITCODE -ne 0) { throw '初期プレビューのタブ表示試験に失敗しました。' }
 & $dotnet $app --verify-groups

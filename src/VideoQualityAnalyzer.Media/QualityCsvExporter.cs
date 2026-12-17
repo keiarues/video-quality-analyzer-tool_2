@@ -8,6 +8,23 @@ public sealed record QualityCsvItem(VideoDescriptor Video, string Group);
 
 public static class QualityCsvExporter
 {
+    public static string Statistics(VideoDescriptor reference, IEnumerable<QualityStatistics> rows, double threshold)
+    {
+        var builder = new StringBuilder("元動画名,比較動画名,グループ,ビットレートkbps,指標,評価条件,評価fps,評価数,有限値数,全体値,中央値,下位1%点,下位5%点,最低値,最高値,母標準偏差,最低フレーム番号,最低時刻秒,しきい値,未満フレーム数,未満割合%,未満秒数,評価格子\r\n");
+        foreach (var row in rows)
+        {
+            var count = row.Below(threshold);
+            AppendRow(builder, [Escape(reference.Name), Escape(row.Name), Escape(row.Group), Number(row.Video.AverageBitrateKbps),
+                QualityMetricName.Display(row.Result.Metric), Escape(row.Result.Selection.Description), Number(row.Rate),
+                Integer(row.Count), Integer(row.FiniteCount), Number(row.Overall), Number(row.Median), Number(row.P01),
+                Number(row.P05), Number(row.Minimum), Number(row.Maximum), Number(row.Deviation),
+                row.MinimumFrame is long frame ? Integer(frame) : "", Number(row.MinimumSeconds), Number(threshold),
+                Integer(count), Number(row.Count > 0 ? 100d * count / row.Count : null),
+                Number(row.Rate > 0 ? count / row.Rate : null), Escape(row.Result.EvaluationRasterDescription ?? "")]);
+        }
+        return builder.ToString();
+    }
+
     public static string Summary(VideoDescriptor reference, IEnumerable<QualityCsvItem> videos,
         IDictionary<(string VideoId, QualityMetric Metric), QualityResult> results)
     {
