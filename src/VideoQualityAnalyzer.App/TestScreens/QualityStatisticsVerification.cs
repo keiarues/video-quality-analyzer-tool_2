@@ -34,13 +34,17 @@ public partial class QualityStatisticsWindow
                 graph.Smooth.IsChecked = true;
                 window.UpdateLayout();
                 var curves = graph.Plot.Children.OfType<System.Windows.Shapes.Path>().ToArray();
-                var areas = graph.Plot.Children.OfType<System.Windows.Shapes.Rectangle>().ToArray();
-                if (curves.Length != 6 || curves.Take(3).Any(c => c.Opacity >= 0.3) ||
+                var areas = graph.Bands.Children.OfType<System.Windows.Shapes.Rectangle>().ToArray();
+                if (curves.Length != 4 || curves[0].Opacity != 0.2 || !Equals(curves[0].ToolTip, window.Selected!.Stats.Name) ||
+                    curves.Skip(1).Take(2).Any(c => c.Opacity != 0.28) ||
+                    !graph.Plot.Children.OfType<System.Windows.Controls.TextBlock>().Where(l => Equals(l.Tag, "下位ライン"))
+                        .Select(l => l.Text).Order().SequenceEqual(new[] { "下位10%", "下位5%" }.Order()) ||
+                    graph.Chart.Children.IndexOf(graph.Bands) >= graph.Chart.Children.IndexOf(graph.Plot) ||
                     curves.Last().Opacity != 1 || areas.Length != 2 || areas[0].Height >= areas[1].Height ||
                     graph.First.Text != "5" || graph.Second.Text != "10")
                     throw new InvalidDataException("全件・移動平均・下位背景の検証に失敗しました。");
                 graph.First.Text = "0";
-                if (graph.Plot.Children.OfType<System.Windows.Shapes.Rectangle>().Count() != 1)
+                if (graph.Bands.Children.OfType<System.Windows.Shapes.Rectangle>().Count() != 1)
                     throw new InvalidDataException("下位範囲の入力検証に失敗しました。");
                 graph.First.Text = "25";
                 graph.Second.SelectedItem = 30;
@@ -76,11 +80,27 @@ public partial class QualityStatisticsWindow
                 var directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/statistics"));
                 Directory.CreateDirectory(directory);
                 using (var file = File.Create(Path.Combine(directory, "statistics.png"))) encoder.Save(file);
+                graph.ShowAll.IsChecked = false;
+                window.ClearSelection.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                window.Threshold.Text = "86";
+                window.Metric.SelectedIndex = 1;
+                curves = graph.Plot.Children.OfType<System.Windows.Shapes.Path>().ToArray();
+                if (window.Selected != null || window.Jump.IsEnabled || graph.ShowAll.IsChecked != true ||
+                    curves.Length != 3 || curves.Any(c => c.Opacity != 1) || graph.Bands.Children.Count != 0)
+                    throw new InvalidDataException("選択解除後の全件表示に失敗しました。");
+                window.Table.SelectedIndex = 1;
+                if (graph.ShowAll.IsChecked != false || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 2)
+                    throw new InvalidDataException("再選択後の表示に失敗しました。");
+                graph.ShowAll.IsChecked = true;
+                graph.Smooth.IsChecked = false;
+                if (graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count(c => c.Opacity == 0.28) != 2)
+                    throw new InvalidDataException("選択外の元データの濃淡が不正です。");
+                graph.Smooth.IsChecked = true;
                 for (int i = 0; i < 4; i++)
                 {
                     window.Metric.SelectedIndex = i;
                     window.UpdateLayout();
-                    if (window.Table.Items.Count != 3 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 6 || !window.Jump.IsEnabled)
+                    if (window.Table.Items.Count != 3 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 4 || !window.Jump.IsEnabled)
                         throw new InvalidDataException("統計一覧・グラフ・最低値位置の検証に失敗しました。");
                     window.Threshold.SelectedIndex = 1;
                     if (window.thresholds[window.Current] != double.Parse(window.Threshold.Text))

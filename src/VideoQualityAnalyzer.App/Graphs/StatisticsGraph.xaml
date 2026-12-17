@@ -5,7 +5,7 @@
  <DockPanel>
   <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
    <CheckBox Name="ShowAll" Content="全グラフ表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
-   <CheckBox Name="Smooth" Content="移動平均線" ToolTip="約1秒の移動平均と薄い元データを表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
+   <CheckBox Name="Smooth" Content="移動平均線" ToolTip="約1秒の移動平均と選択動画の薄い元データを表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
    <TextBlock Text="下位" VerticalAlignment="Center"/>
    <ComboBox Name="First" IsEditable="True" IsTextSearchEnabled="False" Width="68" Margin="5,0"/>
    <Border BorderBrush="{DynamicResource GraphSeries2Brush}" BorderThickness="0,0,0,2"><TextBlock Name="FirstValue" VerticalAlignment="Center"/></Border>
@@ -14,6 +14,7 @@
    <Border BorderBrush="{DynamicResource GraphSeries3Brush}" BorderThickness="0,0,0,2"><TextBlock Name="SecondValue" VerticalAlignment="Center"/></Border>
   </WrapPanel>
   <Grid Name="Chart" ClipToBounds="True" Background="{DynamicResource GraphPlotBrush}">
+   <Canvas Name="Bands" IsHitTestVisible="False"/>
    <Canvas Name="Plot" Background="Transparent" Cursor="SizeWE"/>
    <Canvas Name="Overlay" Visibility="Collapsed">
     <Line Name="CursorLine" Stroke="{DynamicResource GraphSelectionBrush}" StrokeThickness="1.5" IsHitTestVisible="False"/>

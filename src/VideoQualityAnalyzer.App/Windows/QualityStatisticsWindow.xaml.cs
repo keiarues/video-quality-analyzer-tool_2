@@ -20,6 +20,8 @@ public partial class QualityStatisticsWindow : Window
     }
 
     private bool changingMetric;
+    private bool refreshing;
+    private bool unselected;
     private readonly VideoDescriptor reference;
     private readonly QualityStatistics[] data;
     private readonly QualityMetric[] metrics;
@@ -40,17 +42,30 @@ public partial class QualityStatisticsWindow : Window
         metrics = QualityMetricDisplayOrder.All.Where(m => data.Any(s => s.Result.Metric == m)).ToArray();
         Scope.Text = $"元動画　{reference.Name}　／　{data[0].Result.Selection.Description}";
         Scope.ToolTip = Scope.Text;
-        foreach (var control in new Control[] { Metric, Threshold, Save, Jump }) UiTheme.ApplyStandardSizing(control);
+        foreach (var control in new Control[] { Metric, Threshold, Save, Jump, ClearSelection }) UiTheme.ApplyStandardSizing(control);
         Metric.ItemsSource = metrics.Select(QualityMetricName.Display).ToArray();
         Metric.SelectionChanged += (_, _) => ChangeMetric();
         DependencyPropertyDescriptor.FromProperty(ComboBox.TextProperty, typeof(ComboBox))
             .AddValueChanged(Threshold, (_, _) => { if (!changingMetric) UpdateThreshold(); });
-        Table.SelectionChanged += (_, _) => Draw();
+        Table.SelectionChanged += (_, _) =>
+        {
+            if (refreshing) return;
+            unselected = Selected == null;
+            Draw();
+        };
+        ClearSelection.Click += (_, _) => Table.UnselectAll();
+        Table.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Escape) return;
+            Table.UnselectAll();
+            e.Handled = true;
+        };
         Metric.SelectedIndex = Math.Max(0, Array.IndexOf(metrics, initial));
     }
 
     private void ChangeMetric()
     {
+        refreshing = true;
         Table.ItemsSource = null;
         Table.Columns.Clear();
         void Column(string label, string path, string? format = null)
@@ -100,14 +115,23 @@ public partial class QualityStatisticsWindow : Window
         Save.IsEnabled = valid;
         Error.Text = valid ? "" : "数値を入力してください。";
         var id = Selected?.Stats.Video.Id;
-        if (!valid) { Table.ItemsSource = null; return; }
+        refreshing = true;
+        if (!valid)
+        {
+            Table.ItemsSource = null;
+            refreshing = false;
+            Draw();
+            return;
+        }
         thresholds[Current] = value;
         var order = Table.Items.SortDescriptions.ToArray();
         var rows = data.Where(s => s.Result.Metric == Current).Select(s => new Row(s, s.Below(value))).ToArray();
         RankRows(rows);
         Table.ItemsSource = rows;
         foreach (var sort in order) Table.Items.SortDescriptions.Add(sort);
-        Table.SelectedItem = rows.FirstOrDefault(r => r.Stats.Video.Id == id) ?? rows[0];
+        Table.SelectedItem = unselected ? null : rows.FirstOrDefault(r => r.Stats.Video.Id == id) ?? rows[0];
+        refreshing = false;
+        Draw();
     }
 
     private static void RankRows(Row[] rows)
@@ -153,10 +177,11 @@ public partial class QualityStatisticsWindow : Window
     {
         var s = Selected?.Stats;
         Jump.IsEnabled = s?.MinimumSeconds != null;
-        Detail.Text = s == null ? "" : $"{s.Name}　 評価 {s.Count:N0} 枚 ／ 有限値 {s.FiniteCount:N0} 枚" +
+        ClearSelection.IsEnabled = s != null;
+        Detail.Text = s == null ? (Save.IsEnabled ? "未選択　全動画を表示中。行を選ぶと下位ラインと最低値を表示します。" : "") : $"{s.Name}　 評価 {s.Count:N0} 枚 ／ 有限値 {s.FiniteCount:N0} 枚" +
             (s.MinimumSeconds is double time ? $"　 最低値の位置　#{s.MinimumFrame}（{time:F3} 秒）" : "　 有限値なし");
         Detail.ToolTip = Detail.Text;
-        Graph.Update(s, data, reference.Duration.TotalSeconds, thresholds[Current]);
+        Graph.Update(s, Save.IsEnabled ? data.Where(item => item.Result.Metric == Current).ToArray() : [], reference.Duration.TotalSeconds, thresholds[Current]);
     }
 
     internal string Csv() => QualityCsvExporter.Statistics(reference,

@@ -25,11 +25,12 @@
     SelectionMode="Single" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
    <DockPanel Grid.Row="3" Margin="0,10,0,6">
     <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
+    <Button Name="ClearSelection" DockPanel.Dock="Right" Content="選択解除" Margin="0,0,8,0" ToolTip="選択を解除して全動画を表示（Esc）"/>
     <TextBlock Name="Detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
    <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>
    <TextBlock Grid.Row="5" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" Margin="0,6">
-    クリック・ドラッグで時刻と生の評価値を表示、右クリックで解除。青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線はしきい値、移動平均表示中の薄い線は生データです。
+    クリック・ドラッグで時刻と生の評価値を表示、右クリックで解除。青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線はしきい値、移動平均時は選択動画だけに生データを重ねます。
    </TextBlock>
    <DockPanel Grid.Row="6">
     <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>

@@ -12,6 +12,7 @@ public partial class StatisticsGraph : UserControl
     private QualityStatistics[] items = [];
     private double seconds, limit, duration;
     private double? cursorTime;
+    private bool showAllWhenSelected;
     private QualityStatistics[] displayed = [];
 
     public StatisticsGraph()
@@ -96,22 +97,27 @@ public partial class StatisticsGraph : UserControl
 
     internal void Update(QualityStatistics? selection, QualityStatistics[] results, double duration, double threshold)
     {
+        if (selected != null) showAllWhenSelected = ShowAll.IsChecked == true;
         selected = selection;
+        ShowAll.IsEnabled = First.IsEnabled = Second.IsEnabled = selection != null;
         items = results;
         seconds = duration;
         limit = threshold;
-        Draw();
+        var showAll = selection == null || showAllWhenSelected;
+        if (ShowAll.IsChecked == showAll) Draw();
+        else ShowAll.IsChecked = showAll;
     }
 
     private void Draw(TextBox? input = null, ComboBox? editing = null)
     {
+        Bands.Children.Clear();
         Plot.Children.Clear();
         Overlay.Visibility = Visibility.Collapsed;
         Values.Children.Clear();
         duration = 0;
         var s = selected;
         var palette = GraphPalette.Screen;
-        var bands = new List<(double Value, Brush Brush)>();
+        var bands = new List<(double Value, Brush Brush, int Percent)>();
         void Read(ComboBox box, TextBlock label, Brush brush)
         {
             var text = box == editing ? input!.Text : box.Text;
@@ -123,19 +129,19 @@ public partial class StatisticsGraph : UserControl
             label.Text = "%";
             if (s?.Percentile(p) is not double value) return;
             label.Text += s.Result.Metric == QualityMetric.Ssim ? $"（{value:F5}）" : $"（{value:F2}）";
-            bands.Add((value, brush));
+            bands.Add((value, brush, p));
         }
         Read(First, FirstValue, palette.Series[1]);
         Read(Second, SecondValue, palette.Series[2]);
         bool Valid(QualityStatistics item) => item.Minimum.HasValue && item.Rate > 0;
-        var series = items.Where(item => item.Result.Metric == s?.Result.Metric && Valid(item)
-            && (ShowAll.IsChecked == true || item == s)).OrderBy(item => item == s).ToArray();
-        if (s == null || series.Length == 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 110) return;
+        var series = items.Where(item => Valid(item)
+            && (s == null || ShowAll.IsChecked == true || item == s)).OrderBy(item => item == s).ToArray();
+        if (series.Length == 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 110) return;
         var (min, max) = QualityGraphScale.VerticalRange(series.SelectMany(item =>
             new[] { item.Minimum!.Value, item.Maximum!.Value }));
         var plot = QualityGraphPanel.PlotArea(Plot);
         duration = Math.Max(seconds, series.Max(item => (item.Result.Frames[^1].Number + 1) / item.Rate));
-        QualityGraphPanel.DrawAxes(Plot, plot, duration, min, max, "秒", s.Result.Metric, palette);
+        QualityGraphPanel.DrawAxes(Plot, plot, duration, min, max, "秒", series[0].Result.Metric, palette);
         double X(long number, double rate) => plot.Left + plot.Width * (number / rate / duration);
         double Y(double value) => plot.Top + plot.Height * ((max - value) / (max - min));
         if (limit >= min && limit <= max)
@@ -147,7 +153,7 @@ public partial class StatisticsGraph : UserControl
             var area = new Rectangle { Width = plot.Width, Height = plot.Bottom - top, Fill = band.Brush, Opacity = 0.15 };
             Canvas.SetLeft(area, plot.Left);
             Canvas.SetTop(area, top);
-            Plot.Children.Insert(0, area);
+            Bands.Children.Insert(0, area);
             Plot.Children.Add(new Line { X1 = plot.Left, X2 = plot.Right, Y1 = top, Y2 = top,
                 Stroke = band.Brush, StrokeDashArray = new DoubleCollection { 2, 2 }, StrokeThickness = 1.5 });
         }
@@ -184,15 +190,15 @@ public partial class StatisticsGraph : UserControl
                 Flush();
             }
             Plot.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Stroke = brush,
-                Opacity = raw ? 0.2 : item == s ? 1 : 0.72, StrokeThickness = item == s && !raw ? 1.8 : 1,
+                Opacity = raw ? 0.2 : s == null || item == s ? 1 : 0.28, StrokeThickness = item == s && !raw ? 1.8 : 1,
                 ToolTip = item.Name });
         }
         var smooth = Smooth.IsChecked == true;
-        Brush ColorFor(int index) => series[index] == s ? UiTheme.Emphasis :
+        Brush ColorFor(int index) => s == null ? palette.Series[index % palette.Series.Length] :
+            series[index] == s ? UiTheme.Emphasis :
             palette.Series[1 + index % (palette.Series.Length - 1)];
-        if (smooth)
-            for (int i = 0; i < series.Length; i++)
-                Curve(series[i], series[i].Result.Frames, ColorFor(i), true);
+        if (smooth && s != null && Valid(s))
+            Curve(s, s.Result.Frames, UiTheme.Emphasis, true);
         for (int i = 0; i < series.Length; i++)
         {
             var item = series[i];
@@ -204,7 +210,23 @@ public partial class StatisticsGraph : UserControl
             Values.Children.Add(new TextBlock { Foreground = ColorFor(i), FontSize = UiTheme.Small,
                 TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = series[i].Name });
         UpdateCursor(plot);
-        if (s.MinimumFrame is not long number || s.Rate <= 0) return;
+        double previousLeft = plot.Right;
+        double previousY = double.NegativeInfinity;
+        foreach (var band in bands.OrderByDescending(b => b.Value))
+        {
+            var label = new TextBlock { Text = $"下位{band.Percent}%", FontSize = UiTheme.Small,
+                Foreground = band.Brush, Background = palette.Plot, Padding = new Thickness(4, 0, 4, 0),
+                IsHitTestVisible = false, Tag = "下位ライン" };
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var y = Y(band.Value);
+            var right = y - previousY < label.DesiredSize.Height ? previousLeft - 4 : plot.Right;
+            previousLeft = right - label.DesiredSize.Width;
+            previousY = y;
+            Canvas.SetLeft(label, previousLeft);
+            Canvas.SetTop(label, y - label.DesiredSize.Height / 2);
+            Plot.Children.Add(label);
+        }
+        if (s?.MinimumFrame is not long number || s.Rate <= 0) return;
         var marker = new Ellipse { Width = 8, Height = 8, Fill = UiTheme.Warning };
         Canvas.SetLeft(marker, X(number, s.Rate) - 4);
         Canvas.SetTop(marker, Y(s.Minimum!.Value) - 4);
