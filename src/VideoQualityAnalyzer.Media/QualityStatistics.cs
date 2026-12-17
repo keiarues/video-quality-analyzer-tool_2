@@ -37,8 +37,11 @@ public sealed class QualityStatistics
         Deviation = Math.Sqrt(sorted.Average(v => (v - mean) * (v - mean)));
     }
 
-    private double? Percentile(int percent) => sorted.Length == 0 ? null :
-        sorted[(int)Math.Ceiling(sorted.Length * (percent / 100d)) - 1];
+    public double? Percentile(int percent)
+    {
+        if (percent is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(percent));
+        return sorted.Length == 0 ? null : sorted[(int)((sorted.Length * (long)percent - 1) / 100)];
+    }
 
     public int Below(double threshold)
     {

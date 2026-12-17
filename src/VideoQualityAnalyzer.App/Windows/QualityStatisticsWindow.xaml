@@ -1,5 +1,6 @@
 <Window x:Class="VideoQualityAnalyzer.App.QualityStatisticsWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:local="clr-namespace:VideoQualityAnalyzer.App"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Style="{StaticResource {x:Type Window}}" Title="品質評価の詳細統計" WindowStartupLocation="CenterOwner"
  Width="1170" Height="620" MinWidth="730" MinHeight="500">
@@ -25,9 +26,9 @@
     <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
     <TextBlock Name="Detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
-   <Canvas Name="Plot" Grid.Row="4" ClipToBounds="True"/>
+   <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>
    <TextBlock Grid.Row="5" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" Margin="0,6">
-    青はフレーム評価値、破線はしきい値、丸印は最低値です。空白は未評価または有限値のない区間です。
+    青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線はしきい値、移動平均表示中の薄い線は生データです。
    </TextBlock>
    <DockPanel Grid.Row="6">
     <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>

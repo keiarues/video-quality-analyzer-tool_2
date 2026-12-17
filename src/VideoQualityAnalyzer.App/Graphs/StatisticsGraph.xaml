@@ -1,0 +1,18 @@
+<UserControl x:Class="VideoQualityAnalyzer.App.StatisticsGraph"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Style="{StaticResource {x:Type UserControl}}">
+ <DockPanel>
+  <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+   <CheckBox Name="ShowAll" Content="全グラフ表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
+   <CheckBox Name="Smooth" Content="移動平均線" ToolTip="約1秒の移動平均と薄い元データを表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
+   <TextBlock Text="下位" VerticalAlignment="Center"/>
+   <ComboBox Name="First" IsEditable="True" IsTextSearchEnabled="False" Width="68" Margin="5,0"/>
+   <Border BorderBrush="{DynamicResource GraphSeries2Brush}" BorderThickness="0,0,0,2"><TextBlock Name="FirstValue" VerticalAlignment="Center"/></Border>
+   <TextBlock Text="下位" VerticalAlignment="Center" Margin="12,0,0,0"/>
+   <ComboBox Name="Second" IsEditable="True" IsTextSearchEnabled="False" Width="68" Margin="5,0"/>
+   <Border BorderBrush="{DynamicResource GraphSeries3Brush}" BorderThickness="0,0,0,2"><TextBlock Name="SecondValue" VerticalAlignment="Center"/></Border>
+  </WrapPanel>
+  <Canvas Name="Plot" ClipToBounds="True"/>
+ </DockPanel>
+</UserControl>

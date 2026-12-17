@@ -25,10 +25,31 @@ public partial class QualityStatisticsWindow
             data.Add(new(video, "検証", new(metric, frames.Average(f => f.Value), frames)));
         }
         var window = new QualityStatisticsWindow(source, data.ToArray(), QualityMetric.Vmaf);
+        var graph = window.Graph;
         if (automatic) window.ContentRendered += (_, _) =>
         {
             try
             {
+                graph.ShowAll.IsChecked = true;
+                graph.Smooth.IsChecked = true;
+                window.UpdateLayout();
+                var curves = graph.Plot.Children.OfType<System.Windows.Shapes.Path>().ToArray();
+                var areas = graph.Plot.Children.OfType<System.Windows.Shapes.Rectangle>().ToArray();
+                if (curves.Length != 6 || curves.Take(3).Any(c => c.Opacity >= 0.3) ||
+                    curves.Last().Opacity != 1 || areas.Length != 2 || areas[0].Height >= areas[1].Height ||
+                    graph.First.Text != "5" || graph.Second.Text != "10")
+                    throw new InvalidDataException("全件・移動平均・下位背景の検証に失敗しました。");
+                graph.First.Text = "0";
+                if (graph.Plot.Children.OfType<System.Windows.Shapes.Rectangle>().Count() != 1)
+                    throw new InvalidDataException("下位範囲の入力検証に失敗しました。");
+                graph.First.Text = "25";
+                graph.Second.SelectedItem = 30;
+                if (!graph.FirstValue.Text.Contains($"{window.Selected!.Stats.Percentile(25):F2}") ||
+                    !graph.SecondValue.Text.Contains($"{window.Selected.Stats.Percentile(30):F2}"))
+                    throw new InvalidDataException("下位ラインの変更に失敗しました。");
+                graph.First.Text = "5";
+                graph.Second.SelectedItem = 10;
+                window.UpdateLayout();
                 var image = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth,
                     (int)window.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
                 image.Render((System.Windows.Media.Visual)window.Content);
@@ -41,7 +62,7 @@ public partial class QualityStatisticsWindow
                 {
                     window.Metric.SelectedIndex = i;
                     window.UpdateLayout();
-                    if (window.Table.Items.Count != 3 || window.Plot.Children.Count < 12 || !window.Jump.IsEnabled)
+                    if (window.Table.Items.Count != 3 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 6 || !window.Jump.IsEnabled)
                         throw new InvalidDataException("統計一覧・グラフ・最低値位置の検証に失敗しました。");
                     window.Threshold.Text = "不正";
                     if (window.Save.IsEnabled || window.Jump.IsEnabled) throw new InvalidDataException("入力検証に失敗しました。");
