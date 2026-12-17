@@ -31,11 +31,15 @@ public sealed partial class QualityGraphPanel
     private static double Bitrate(VideoDescriptor video) => video.AverageBitrateKbps ?? 0;
 
     // 軸・目盛りと描画データは同じ領域を基準に配置する。
-    private Rect PlotArea(Canvas canvas) => new(88, 28,
+    internal static Rect PlotArea(Canvas canvas) => new(88, 28,
         Math.Max(1, canvas.ActualWidth - 114), Math.Max(1, canvas.ActualHeight - 82));
 
     private void DrawAxes(Canvas canvas, Rect area, double maximumX, double minimumY, double maximumY,
-        string unit, QualityMetric selected)
+        string unit, QualityMetric selected) =>
+        DrawAxes(canvas, area, maximumX, minimumY, maximumY, unit, selected, palette);
+
+    internal static void DrawAxes(Canvas canvas, Rect area, double maximumX, double minimumY, double maximumY,
+        string unit, QualityMetric selected, GraphPalette palette)
     {
         const int divisions = 5;
         for (var index = 0; index <= divisions; index++)
@@ -47,14 +51,14 @@ public sealed partial class QualityGraphPanel
                 Stroke = palette.Grid, StrokeThickness = 1, Tag = "グリッド", IsHitTestVisible = false });
             canvas.Children.Add(new Line { X1 = area.Left, X2 = area.Right, Y1 = y, Y2 = y,
                 Stroke = palette.Grid, StrokeThickness = 1, Tag = "グリッド", IsHitTestVisible = false });
-            AddTick(canvas, (maximumX * fraction).ToString(unit == "kbps" ? "N0" : "0.##") + (unit == "kbps" ? " kbps" : "秒"), x, area.Bottom + 6, true);
-            AddTick(canvas, (minimumY + (maximumY - minimumY) * fraction).ToString("G4"), area.Left - 7, y, false);
+            AddTick(palette, canvas, (maximumX * fraction).ToString(unit == "kbps" ? "N0" : "0.##") + (unit == "kbps" ? " kbps" : "秒"), x, area.Bottom + 6, true);
+            AddTick(palette, canvas, (minimumY + (maximumY - minimumY) * fraction).ToString("G4"), area.Left - 7, y, false);
         }
         canvas.Children.Add(new Polyline { Stroke = palette.Axis, StrokeThickness = 1,
             IsHitTestVisible = false, Tag = "軸", Points = new PointCollection
                 { new(area.Left, area.Top), new(area.Left, area.Bottom), new(area.Right, area.Bottom) } });
         var axisName = new TextBlock { Text = QualityMetricName.Display(selected),
-            FontSize = (double)FindResource("UiFontMedium"), Foreground = palette.Text,
+            FontSize = (double)canvas.FindResource("UiFontMedium"), Foreground = palette.Text,
             RenderTransform = new RotateTransform(-90), Tag = "縦軸名", IsHitTestVisible = false };
         axisName.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(axisName, 6);
@@ -65,14 +69,14 @@ public sealed partial class QualityGraphPanel
         Canvas.SetLeft(qualityGuide, area.Left + 4);
         Canvas.SetTop(qualityGuide, 2);
         canvas.Children.Add(qualityGuide);
-        var caption = new TextBlock { Text = unit, FontSize = (double)FindResource("UiFontMedium"), Foreground = palette.Text, IsHitTestVisible = false };
+        var caption = new TextBlock { Text = unit, FontSize = (double)canvas.FindResource("UiFontMedium"), Foreground = palette.Text, IsHitTestVisible = false };
         caption.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(caption, area.Left + (area.Width - caption.DesiredSize.Width) / 2);
         Canvas.SetTop(caption, area.Bottom + 28);
         canvas.Children.Add(caption);
     }
 
-    private void AddTick(Canvas canvas, string text, double x, double y, bool horizontal)
+    private static void AddTick(GraphPalette palette, Canvas canvas, string text, double x, double y, bool horizontal)
     {
         var label = new TextBlock { Text = text, Foreground = palette.Text, FontSize = UiTheme.Small,
             Tag = "目盛り", IsHitTestVisible = false };

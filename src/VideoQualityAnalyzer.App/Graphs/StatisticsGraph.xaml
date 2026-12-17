@@ -13,6 +13,19 @@
    <ComboBox Name="Second" IsEditable="True" IsTextSearchEnabled="False" Width="68" Margin="5,0"/>
    <Border BorderBrush="{DynamicResource GraphSeries3Brush}" BorderThickness="0,0,0,2"><TextBlock Name="SecondValue" VerticalAlignment="Center"/></Border>
   </WrapPanel>
-  <Canvas Name="Plot" ClipToBounds="True"/>
+  <Grid Name="Chart" ClipToBounds="True" Background="{DynamicResource GraphPlotBrush}">
+   <Canvas Name="Plot" Background="Transparent" Cursor="SizeWE"/>
+   <Canvas Name="Overlay" Visibility="Collapsed">
+    <Line Name="CursorLine" Stroke="{DynamicResource GraphSelectionBrush}" StrokeThickness="1.5" IsHitTestVisible="False"/>
+    <Border Name="Readout" Padding="6,3" Background="{DynamicResource GraphSurfaceBrush}" CornerRadius="3">
+     <StackPanel>
+      <TextBlock Name="TimeLabel" Style="{StaticResource UiSmallTextStyle}"/>
+      <ScrollViewer Name="ResultsScroll" VerticalScrollBarVisibility="Auto">
+       <StackPanel Name="Values"/>
+      </ScrollViewer>
+     </StackPanel>
+    </Border>
+   </Canvas>
+  </Grid>
  </DockPanel>
 </UserControl>

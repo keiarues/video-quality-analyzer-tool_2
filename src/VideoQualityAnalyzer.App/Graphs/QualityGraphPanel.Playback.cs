@@ -60,7 +60,12 @@ public sealed partial class QualityGraphPanel
         if (video is null || video.Id == playbackReferenceId ||
             metric.SelectedItem is not TabItem { Tag: QualityMetric selected } ||
             !playbackResults.TryGetValue((video.Id, selected), out var result)) return "--";
-        var number = (long)Math.Floor(playbackPosition.TotalSeconds * result.FrameRateFor(video) + 0.000001);
+        return FrameValueAt(result, video, playbackPosition.TotalSeconds);
+    }
+
+    internal static string FrameValueAt(QualityResult result, VideoDescriptor video, double seconds)
+    {
+        var number = (long)Math.Floor(seconds * result.FrameRateFor(video) + 0.000001);
         // 長時間動画でも毎回全フレームを走査しない。
         var lower = 0;
         var upper = result.Frames.Count - 1;

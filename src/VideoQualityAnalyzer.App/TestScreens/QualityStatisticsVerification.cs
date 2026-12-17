@@ -50,6 +50,24 @@ public partial class QualityStatisticsWindow
                 graph.First.Text = "5";
                 graph.Second.SelectedItem = 10;
                 window.UpdateLayout();
+                var plot = QualityGraphPanel.PlotArea(graph.Plot);
+                graph.MoveCursor(plot.Left + plot.Width * 0.4);
+                window.UpdateLayout();
+                if (graph.Plot.Children.OfType<System.Windows.Shapes.Line>().Count(l => Equals(l.Tag, "グリッド")) != 12 ||
+                    graph.Values.Children.Count != 3 || graph.TimeLabel.Text != "24秒" ||
+                    !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.Contains("比較動画1.mp4") ||
+                    !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith(window.Selected!.Stats.Minimum!.Value.ToString("F4")))
+                    throw new InvalidDataException("目盛り・時刻・ファイル名・評価値の検証に失敗しました。");
+                graph.MoveCursor(plot.Right + 10);
+                if (graph.CursorLine.X1 != plot.Right || ((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith("--"))
+                    throw new InvalidDataException("末尾の評価値の検証に失敗しました。");
+                graph.MoveCursor(plot.Left + plot.Width * 0.4);
+                window.UpdateLayout();
+                var ranks = Enumerable.Range(0, 7).Select(n => new Row(data[0], n)).ToArray();
+                RankRows(ranks);
+                if (ranks[3].Colors["Below"] != null || ranks.Any(r => r.Colors["Overall"] != null) ||
+                    !ranks.Select(r => Math.Round(r.Colors["Below"]?.Opacity ?? 0, 2)).SequenceEqual(new[] { .45, .30, .15, 0, .15, .30, .45 }))
+                    throw new InvalidDataException("順位の濃淡・同順位の検証に失敗しました。");
                 var image = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth,
                     (int)window.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
                 image.Render((System.Windows.Media.Visual)window.Content);
@@ -64,6 +82,9 @@ public partial class QualityStatisticsWindow
                     window.UpdateLayout();
                     if (window.Table.Items.Count != 3 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 6 || !window.Jump.IsEnabled)
                         throw new InvalidDataException("統計一覧・グラフ・最低値位置の検証に失敗しました。");
+                    window.Threshold.SelectedIndex = 1;
+                    if (window.thresholds[window.Current] != double.Parse(window.Threshold.Text))
+                        throw new InvalidDataException("しきい値の候補選択に失敗しました。");
                     window.Threshold.Text = "不正";
                     if (window.Save.IsEnabled || window.Jump.IsEnabled) throw new InvalidDataException("入力検証に失敗しました。");
                     window.Threshold.Text = "100";

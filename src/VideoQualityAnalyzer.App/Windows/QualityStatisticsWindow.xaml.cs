@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.ComponentModel;
+using System.Windows.Media;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -12,10 +14,12 @@ public partial class QualityStatisticsWindow : Window
 {
     private sealed record Row(QualityStatistics Stats, int Below)
     {
+        public Dictionary<string, Brush?> Colors { get; } = new();
         public double? Percent => Stats.Count > 0 ? 100d * Below / Stats.Count : null;
         public double? Seconds => Stats.Rate > 0 ? Below / Stats.Rate : null;
     }
 
+    private bool changingMetric;
     private readonly VideoDescriptor reference;
     private readonly QualityStatistics[] data;
     private readonly QualityMetric[] metrics;
@@ -39,7 +43,8 @@ public partial class QualityStatisticsWindow : Window
         foreach (var control in new Control[] { Metric, Threshold, Save, Jump }) UiTheme.ApplyStandardSizing(control);
         Metric.ItemsSource = metrics.Select(QualityMetricName.Display).ToArray();
         Metric.SelectionChanged += (_, _) => ChangeMetric();
-        Threshold.TextChanged += (_, _) => UpdateThreshold();
+        DependencyPropertyDescriptor.FromProperty(ComboBox.TextProperty, typeof(ComboBox))
+            .AddValueChanged(Threshold, (_, _) => { if (!changingMetric) UpdateThreshold(); });
         Table.SelectionChanged += (_, _) => Draw();
         Metric.SelectedIndex = Math.Max(0, Array.IndexOf(metrics, initial));
     }
@@ -51,7 +56,10 @@ public partial class QualityStatisticsWindow : Window
         void Column(string label, string path, string? format = null)
         {
             var binding = new Binding(path) { TargetNullValue = "—", StringFormat = format };
-            Table.Columns.Add(new DataGridTextColumn { Header = label, Binding = binding, SortMemberPath = path,
+            var style = new Style(typeof(TextBlock), DataGridTextColumn.DefaultElementStyle);
+            if (format != null || path is "Below" or "Stats.Count" or "Stats.FiniteCount")
+                style.Setters.Add(new Setter(TextBlock.BackgroundProperty, new Binding($"Colors[{path.Split('.').Last()}]")));
+            Table.Columns.Add(new DataGridTextColumn { ElementStyle = style, Header = label, Binding = binding, SortMemberPath = path,
                 MinWidth = path == "Stats.Name" ? 145 : 60, Width = path == "Stats.Name" ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.Auto });
         }
         var fmt = Current == QualityMetric.Ssim ? "F5" : "F2";
@@ -72,8 +80,17 @@ public partial class QualityStatisticsWindow : Window
         Column("グループ", "Stats.Group");
         Unit.Text = Current is QualityMetric.Psnr or QualityMetric.Xpsnr ? "dB" : "";
         var value = thresholds[Current].ToString(CultureInfo.CurrentCulture);
-        if (Threshold.Text == value) UpdateThreshold();
-        else Threshold.Text = value;
+        changingMetric = true;
+        var presets = Current switch
+        {
+            QualityMetric.Ssim => Enumerable.Range(0, 101).Select(n => (n / 100d).ToString("F2")),
+            QualityMetric.Vmaf => Enumerable.Range(0, 101).Select(n => n.ToString()),
+            _ => Enumerable.Range(0, 81).Select(n => n.ToString())
+        };
+        Threshold.ItemsSource = presets.Reverse().ToArray();
+        Threshold.Text = value;
+        changingMetric = false;
+        UpdateThreshold();
     }
 
     private void UpdateThreshold()
@@ -87,9 +104,49 @@ public partial class QualityStatisticsWindow : Window
         thresholds[Current] = value;
         var order = Table.Items.SortDescriptions.ToArray();
         var rows = data.Where(s => s.Result.Metric == Current).Select(s => new Row(s, s.Below(value))).ToArray();
+        RankRows(rows);
         Table.ItemsSource = rows;
         foreach (var sort in order) Table.Items.SortDescriptions.Add(sort);
         Table.SelectedItem = rows.FirstOrDefault(r => r.Stats.Video.Id == id) ?? rows[0];
+    }
+
+    private static void RankRows(Row[] rows)
+    {
+        int digits = rows[0].Stats.Result.Metric == QualityMetric.Ssim ? 5 : 2;
+        var palette = GraphPalette.Screen;
+        void Rank(string key, Func<Row, double?> read, bool lowerBetter = false, int? decimals = null)
+        {
+            // 一覧で同じ数値に見える項目は同順位にする。
+            double? get(Row row) => read(row) is double value ? Math.Round(value, decimals ?? digits) : null;
+            var values = rows.Select(get).OfType<double>().Where(double.IsFinite).Distinct().Order().ToArray();
+            if (!lowerBetter) Array.Reverse(values);
+            var colors = new Dictionary<double, Brush>();
+            for (int i = 0; i < values.Length; i++)
+            {
+                int opposite = values.Length - i - 1;
+                int depth = Math.Min(i, opposite);
+                if (depth >= 3 || i == opposite) continue;
+                var brush = palette.Series[i < opposite ? 2 : 1].Clone();
+                brush.Opacity = 0.45 - 0.15 * depth;
+                brush.Freeze();
+                colors[values[i]] = brush;
+            }
+            foreach (var row in rows)
+                row.Colors[key] = get(row) is double value ? colors.GetValueOrDefault(value) : null;
+        }
+        Rank("AverageBitrateKbps", r => r.Stats.Video.AverageBitrateKbps, true, 0);
+        Rank("Overall", r => r.Stats.Overall);
+        Rank("Median", r => r.Stats.Median);
+        Rank("P01", r => r.Stats.P01);
+        Rank("P05", r => r.Stats.P05);
+        Rank("Minimum", r => r.Stats.Minimum);
+        Rank("Maximum", r => r.Stats.Maximum);
+        Rank("Deviation", r => r.Stats.Deviation, true);
+        Rank("Below", r => r.Below, true);
+        Rank("Percent", r => r.Percent, true, 2);
+        Rank("Seconds", r => r.Seconds, true, 3);
+        Rank("Count", r => r.Stats.Count);
+        Rank("FiniteCount", r => r.Stats.FiniteCount);
     }
 
     private void Draw()

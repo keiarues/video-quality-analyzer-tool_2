@@ -3,7 +3,7 @@
  xmlns:local="clr-namespace:VideoQualityAnalyzer.App"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Style="{StaticResource {x:Type Window}}" Title="品質評価の詳細統計" WindowStartupLocation="CenterOwner"
- Width="1170" Height="620" MinWidth="730" MinHeight="500">
+ Width="1170" Height="735" MinWidth="730" MinHeight="610">
  <Grid Background="{StaticResource BackgroundBrush}">
   <Grid Margin="12">
    <Grid.RowDefinitions>
@@ -16,9 +16,10 @@
     <TextBlock Text="評価指標" VerticalAlignment="Center"/>
     <ComboBox Name="Metric" Width="105" Margin="8,0,18,0"/>
     <TextBlock Text="しきい値" VerticalAlignment="Center"/>
-    <TextBox Name="Threshold" Width="86" VerticalContentAlignment="Center" Margin="8,0"/>
+    <ComboBox Name="Threshold" Width="105" IsEditable="True" IsTextSearchEnabled="False" ToolTip="候補から選択、または数値を直接入力" Margin="8,0"/>
     <TextBlock Name="Unit" VerticalAlignment="Center"/>
     <TextBlock Name="Error" Foreground="{StaticResource UiWarningBrush}" VerticalAlignment="Center"/>
+    <TextBlock VerticalAlignment="Center" Margin="10,0" Text="緑は上位、橙は下位（各3位まで）" ToolTip="kbps・標準偏差・しきい値未満は小さい順、他は大きい順です。同値は同色で、両端から同順位の値は無着色です。"/>
    </DockPanel>
    <DataGrid Grid.Row="2" Name="Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
     SelectionMode="Single" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
@@ -28,7 +29,7 @@
    </DockPanel>
    <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>
    <TextBlock Grid.Row="5" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" Margin="0,6">
-    青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線はしきい値、移動平均表示中の薄い線は生データです。
+    クリック・ドラッグで時刻と生の評価値を表示、右クリックで解除。青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線はしきい値、移動平均表示中の薄い線は生データです。
    </TextBlock>
    <DockPanel Grid.Row="6">
     <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>
