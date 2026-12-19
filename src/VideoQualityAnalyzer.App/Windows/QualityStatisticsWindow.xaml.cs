@@ -12,13 +12,15 @@ namespace VideoQualityAnalyzer.App;
 
 public partial class QualityStatisticsWindow : Window
 {
-    private sealed record Row(QualityStatistics Stats, int Below)
+    private sealed record Row(QualityStatistics Stats, int Below, double? FirstPoint, double? SecondPoint)
     {
         public Dictionary<string, Brush?> Colors { get; } = new();
         public double? Percent => Stats.Count > 0 ? 100d * Below / Stats.Count : null;
         public double? Seconds => Stats.Rate > 0 ? Below / Stats.Rate : null;
     }
 
+    private ComboBox Threshold => Graph.Threshold;
+    private static string PointHeader(int? percent) => percent is int p ? $"下位{p}%点" : "下位—%点";
     private bool changingMetric;
     private bool refreshing;
     private bool unselected;
@@ -45,8 +47,16 @@ public partial class QualityStatisticsWindow : Window
         foreach (var control in new Control[] { Metric, Threshold, Save, Jump, ClearSelection }) UiTheme.ApplyStandardSizing(control);
         Metric.ItemsSource = metrics.Select(QualityMetricName.Display).ToArray();
         Metric.SelectionChanged += (_, _) => ChangeMetric();
-        DependencyPropertyDescriptor.FromProperty(ComboBox.TextProperty, typeof(ComboBox))
-            .AddValueChanged(Threshold, (_, _) => { if (!changingMetric) UpdateThreshold(); });
+        var textProperty = DependencyPropertyDescriptor.FromProperty(ComboBox.TextProperty, typeof(ComboBox));
+        void Refresh(object? sender, EventArgs e)
+        {
+            if (!changingMetric) UpdateRows();
+        }
+        foreach (var box in new[] { Threshold, Graph.First, Graph.Second })
+        {
+            textProperty.AddValueChanged(box, Refresh);
+            Closed += (_, _) => textProperty.RemoveValueChanged(box, Refresh);
+        }
         Table.SelectionChanged += (_, _) =>
         {
             if (refreshing) return;
@@ -84,15 +94,15 @@ public partial class QualityStatisticsWindow : Window
         Column("kbps", "Stats.Video.AverageBitrateKbps", "F0");
         Column(Current is QualityMetric.Vmaf or QualityMetric.Ssim ? "平均値" : "全体値", "Stats.Overall", fmt);
         Column("中央値", "Stats.Median", fmt);
-        Column("下位1%点", "Stats.P01", fmt);
-        Column("下位5%点", "Stats.P05", fmt);
+        Column(PointHeader(Graph.FirstPercent), nameof(Row.FirstPoint), fmt);
+        Column(PointHeader(Graph.SecondPercent), nameof(Row.SecondPoint), fmt);
         Column("最低値", "Stats.Minimum", fmt);
         Column("最高値", "Stats.Maximum", fmt);
         Column("標準偏差", "Stats.Deviation", fmt);
         Column("基準割れ", "Below");
         Column("基準割れ％", "Percent", "F2");
         Column("基準割れ秒", "Seconds", "F3");
-        Unit.Text = Current is QualityMetric.Psnr or QualityMetric.Xpsnr ? "dB" : "";
+        Graph.Unit.Text = Current is QualityMetric.Psnr or QualityMetric.Xpsnr ? "dB" : "";
         var value = thresholds[Current].ToString(CultureInfo.CurrentCulture);
         changingMetric = true;
         var presets = Current switch
@@ -104,15 +114,22 @@ public partial class QualityStatisticsWindow : Window
         Threshold.ItemsSource = presets.Reverse().ToArray();
         Threshold.Text = value;
         changingMetric = false;
-        UpdateThreshold();
+        UpdateRows();
     }
 
-    private void UpdateThreshold()
+    private void UpdateRows()
     {
+        var first = Graph.FirstPercent;
+        var second = Graph.SecondPercent;
+        foreach (var column in Table.Columns)
+        {
+            if (column.SortMemberPath == nameof(Row.FirstPoint)) column.Header = PointHeader(first);
+            if (column.SortMemberPath == nameof(Row.SecondPoint)) column.Header = PointHeader(second);
+        }
         var valid = double.TryParse(Threshold.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value)
             && double.IsFinite(value);
         Save.IsEnabled = valid;
-        Error.Text = valid ? "" : "数値を入力してください。";
+        Graph.Error.Text = valid ? "" : "数値を入力してください。";
         var id = Selected?.Stats.Video.Id;
         refreshing = true;
         if (!valid)
@@ -124,7 +141,8 @@ public partial class QualityStatisticsWindow : Window
         }
         thresholds[Current] = value;
         var order = Table.Items.SortDescriptions.ToArray();
-        var rows = data.Where(s => s.Result.Metric == Current).Select(s => new Row(s, s.Below(value))).ToArray();
+        var rows = data.Where(s => s.Result.Metric == Current).Select(s => new Row(s, s.Below(value),
+            first is int p ? s.Percentile(p) : null, second is int q ? s.Percentile(q) : null)).ToArray();
         RankRows(rows);
         Table.ItemsSource = rows;
         foreach (var sort in order) Table.Items.SortDescriptions.Add(sort);
@@ -160,8 +178,8 @@ public partial class QualityStatisticsWindow : Window
         Rank("AverageBitrateKbps", r => r.Stats.Video.AverageBitrateKbps, true, 0);
         Rank("Overall", r => r.Stats.Overall);
         Rank("Median", r => r.Stats.Median);
-        Rank("P01", r => r.Stats.P01);
-        Rank("P05", r => r.Stats.P05);
+        Rank(nameof(Row.FirstPoint), r => r.FirstPoint);
+        Rank(nameof(Row.SecondPoint), r => r.SecondPoint);
         Rank("Minimum", r => r.Stats.Minimum);
         Rank("Maximum", r => r.Stats.Maximum);
         Rank("Deviation", r => r.Stats.Deviation, true);

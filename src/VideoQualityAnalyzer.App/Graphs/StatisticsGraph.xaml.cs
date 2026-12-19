@@ -18,8 +18,8 @@ public partial class StatisticsGraph : UserControl
     public StatisticsGraph()
     {
         InitializeComponent();
-        Configure(First, 5);
-        Configure(Second, 10);
+        Configure(First, 1);
+        Configure(Second, 5);
         foreach (var check in new[] { ShowAll, Smooth })
         {
             check.Checked += (_, _) => Draw();
@@ -89,17 +89,19 @@ public partial class StatisticsGraph : UserControl
         box.ItemsSource = Enumerable.Range(1, 100).ToArray();
         box.SelectedItem = initial;
         box.ToolTip = "1～100の整数を選択または入力";
-        box.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler((_, e) =>
-        {
-            if (e.OriginalSource is TextBox input) Draw(input, box);
-        }));
     }
+
+    private static int? Percent(ComboBox box) =>
+        int.TryParse(box.Text, out var value) && value is >= 1 and <= 100 ? value : null;
+
+    internal int? FirstPercent => Percent(First);
+    internal int? SecondPercent => Percent(Second);
 
     internal void Update(QualityStatistics? selection, QualityStatistics[] results, double duration, double threshold)
     {
         if (selected != null) showAllWhenSelected = ShowAll.IsChecked == true;
         selected = selection;
-        ShowAll.IsEnabled = First.IsEnabled = Second.IsEnabled = selection != null;
+        ShowAll.IsEnabled = selection != null;
         items = results;
         seconds = duration;
         limit = threshold;
@@ -108,7 +110,7 @@ public partial class StatisticsGraph : UserControl
         else ShowAll.IsChecked = showAll;
     }
 
-    private void Draw(TextBox? input = null, ComboBox? editing = null)
+    private void Draw()
     {
         Bands.Children.Clear();
         Plot.Children.Clear();
@@ -118,10 +120,9 @@ public partial class StatisticsGraph : UserControl
         var s = selected;
         var palette = GraphPalette.Screen;
         var bands = new List<(double Value, Brush Brush, int Percent)>();
-        void Read(ComboBox box, TextBlock label, Brush brush)
+        void Read(int? percent, TextBlock label, Brush brush)
         {
-            var text = box == editing ? input!.Text : box.Text;
-            if (!int.TryParse(text, out var p) || p is < 1 or > 100)
+            if (percent is not int p)
             {
                 label.Text = "%（1～100の整数）";
                 return;
@@ -131,8 +132,8 @@ public partial class StatisticsGraph : UserControl
             label.Text += s.Result.Metric == QualityMetric.Ssim ? $"（{value:F5}）" : $"（{value:F2}）";
             bands.Add((value, brush, p));
         }
-        Read(First, FirstValue, palette.Series[1]);
-        Read(Second, SecondValue, palette.Series[2]);
+        Read(FirstPercent, FirstValue, palette.Series[1]);
+        Read(SecondPercent, SecondValue, palette.Series[2]);
         bool Valid(QualityStatistics item) => item.Minimum.HasValue && item.Rate > 0;
         var series = items.Where(item => Valid(item)
             && (s == null || ShowAll.IsChecked == true || item == s)).OrderBy(item => item == s).ToArray();

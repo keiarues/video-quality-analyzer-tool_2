@@ -6,6 +6,12 @@
   <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
    <CheckBox Name="ShowAll" Content="全グラフ表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
    <CheckBox Name="Smooth" Content="移動平均線" ToolTip="約1秒の移動平均と選択動画の薄い元データを表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
+   <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+    <TextBlock Text="基準値" VerticalAlignment="Center"/>
+    <ComboBox Name="Threshold" Width="105" IsEditable="True" IsTextSearchEnabled="False" ToolTip="候補から選択、または数値を直接入力" Margin="8,0"/>
+    <TextBlock Name="Unit" VerticalAlignment="Center"/>
+    <TextBlock Name="Error" Foreground="{StaticResource UiWarningBrush}" VerticalAlignment="Center"/>
+   </StackPanel>
    <TextBlock Text="下位" VerticalAlignment="Center"/>
    <ComboBox Name="First" IsEditable="True" IsTextSearchEnabled="False" Width="68" Margin="5,0"/>
    <Border BorderBrush="{DynamicResource GraphSeries2Brush}" BorderThickness="0,0,0,2"><TextBlock Name="FirstValue" VerticalAlignment="Center"/></Border>

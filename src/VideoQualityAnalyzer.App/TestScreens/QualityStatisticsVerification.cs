@@ -38,21 +38,28 @@ public partial class QualityStatisticsWindow
                 if (curves.Length != 4 || curves[0].Opacity != 0.2 || !Equals(curves[0].ToolTip, window.Selected!.Stats.Name) ||
                     curves.Skip(1).Take(2).Any(c => c.Opacity != 0.28) ||
                     !graph.Plot.Children.OfType<System.Windows.Controls.TextBlock>().Where(l => Equals(l.Tag, "下位ライン"))
-                        .Select(l => l.Text).Order().SequenceEqual(new[] { "下位10%", "下位5%" }.Order()) ||
+                        .Select(l => l.Text).Order().SequenceEqual(new[] { "下位1%", "下位5%" }.Order()) ||
                     graph.Chart.Children.IndexOf(graph.Bands) >= graph.Chart.Children.IndexOf(graph.Plot) ||
                     curves.Last().Opacity != 1 || areas.Length != 2 || areas[0].Height >= areas[1].Height ||
-                    graph.First.Text != "5" || graph.Second.Text != "10")
+                    graph.First.Text != "1" || graph.Second.Text != "5")
                     throw new InvalidDataException("全件・移動平均・下位背景の検証に失敗しました。");
                 graph.First.Text = "0";
                 if (graph.Bands.Children.OfType<System.Windows.Shapes.Rectangle>().Count() != 1)
                     throw new InvalidDataException("下位範囲の入力検証に失敗しました。");
+                window.Table.Items.SortDescriptions.Add(new SortDescription(nameof(Row.FirstPoint), ListSortDirection.Ascending));
                 graph.First.Text = "25";
                 graph.Second.SelectedItem = 30;
                 if (!graph.FirstValue.Text.Contains($"{window.Selected!.Stats.Percentile(25):F2}") ||
                     !graph.SecondValue.Text.Contains($"{window.Selected.Stats.Percentile(30):F2}"))
                     throw new InvalidDataException("下位ラインの変更に失敗しました。");
-                graph.First.Text = "5";
-                graph.Second.SelectedItem = 10;
+                var rows = window.Table.Items.Cast<Row>().ToArray();
+                if (!Equals(window.Table.Columns[6].Header, "下位25%点") || !Equals(window.Table.Columns[7].Header, "下位30%点") ||
+                    rows.Any(r => r.FirstPoint != r.Stats.Percentile(25) || r.SecondPoint != r.Stats.Percentile(30)) ||
+                    !rows.SequenceEqual(rows.OrderBy(r => r.FirstPoint)) || rows[0].Colors[nameof(Row.FirstPoint)] == null)
+                    throw new InvalidDataException("下位点の列・並べ替え・順位の連動に失敗しました。");
+                window.Table.Items.SortDescriptions.Clear();
+                graph.First.Text = "1";
+                graph.Second.SelectedItem = 5;
                 window.UpdateLayout();
                 var plot = QualityGraphPanel.PlotArea(graph.Plot);
                 graph.MoveCursor(plot.Left + plot.Width * 0.4);
@@ -67,7 +74,7 @@ public partial class QualityStatisticsWindow
                     throw new InvalidDataException("末尾の評価値の検証に失敗しました。");
                 graph.MoveCursor(plot.Left + plot.Width * 0.4);
                 window.UpdateLayout();
-                var ranks = Enumerable.Range(0, 7).Select(n => new Row(data[0], n)).ToArray();
+                var ranks = Enumerable.Range(0, 7).Select(n => new Row(data[0], n, null, null)).ToArray();
                 RankRows(ranks);
                 if (ranks[3].Colors["Below"] != null || ranks.Any(r => r.Colors["Overall"] != null) ||
                     !ranks.Select(r => Math.Round(r.Colors["Below"]?.Opacity ?? 0, 2)).SequenceEqual(new[] { .45, .30, .15, 0, .15, .30, .45 }))
