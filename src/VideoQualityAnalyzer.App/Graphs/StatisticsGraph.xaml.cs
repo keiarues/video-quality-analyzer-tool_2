@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 using System.Windows.Shapes;
 using VideoQualityAnalyzer.Media;
 
@@ -27,6 +28,12 @@ public partial class StatisticsGraph : UserControl
         }
         Chart.MouseRightButtonDown += (_, e) =>
         {
+            if (dragging != null)
+            {
+                Plot.ReleaseMouseCapture();
+                e.Handled = true;
+                return;
+            }
             cursorTime = null;
             Overlay.Visibility = Visibility.Collapsed;
             e.Handled = true;
@@ -34,19 +41,38 @@ public partial class StatisticsGraph : UserControl
         Chart.MouseLeftButtonDown += (_, e) =>
         {
             var point = e.GetPosition(Plot);
-            if (duration <= 0 || !QualityGraphPanel.PlotArea(Plot).Contains(point) || !Plot.CaptureMouse()) return;
-            MoveCursor(point.X);
+            if (duration <= 0 || Plot.IsMouseCaptured) return;
+            var guide = HitGuide(point);
+            if (guide == null && !plotArea.Contains(point)) return;
+            if (!Plot.CaptureMouse()) return;
+            if (guide != null) BeginGuide(guide, point.Y);
+            else MoveCursor(point.X);
             e.Handled = true;
         };
         Plot.MouseMove += (_, e) =>
         {
-            if (Plot.IsMouseCaptured) MoveCursor(e.GetPosition(Plot).X);
+            var point = e.GetPosition(Plot);
+            if (dragging != null) PreviewGuide(point.Y);
+            else if (Plot.IsMouseCaptured) MoveCursor(point.X);
+            else Plot.Cursor = HitGuide(point) == null ? Cursors.SizeWE : Cursors.SizeNS;
         };
         Plot.MouseLeftButtonUp += (_, e) =>
         {
             if (!Plot.IsMouseCaptured) return;
-            MoveCursor(e.GetPosition(Plot).X);
+            var point = e.GetPosition(Plot);
+            if (dragging != null)
+            {
+                PreviewGuide(point.Y);
+                CommitGuide();
+            }
+            else MoveCursor(point.X);
             Plot.ReleaseMouseCapture();
+        };
+        Plot.LostMouseCapture += (_, _) =>
+        {
+            if (dragging == null) return;
+            dragging = null;
+            Draw();
         };
         Plot.SizeChanged += (_, _) => Draw();
     }
@@ -112,6 +138,12 @@ public partial class StatisticsGraph : UserControl
 
     private void Draw()
     {
+        if (dragging != null)
+        {
+            dragging = null;
+            if (Plot.IsMouseCaptured) Plot.ReleaseMouseCapture();
+        }
+        guides.Clear();
         Bands.Children.Clear();
         Plot.Children.Clear();
         Overlay.Visibility = Visibility.Collapsed;
@@ -119,8 +151,8 @@ public partial class StatisticsGraph : UserControl
         duration = 0;
         var s = selected;
         var palette = GraphPalette.Screen;
-        var bands = new List<(double Value, Brush Brush, int Percent)>();
-        void Read(int? percent, TextBlock label, Brush brush)
+        var bands = new List<(double Value, Brush Brush, int Percent, ComboBox Box)>();
+        void Read(ComboBox box, int? percent, TextBlock label, Brush brush)
         {
             if (percent is not int p)
             {
@@ -130,10 +162,10 @@ public partial class StatisticsGraph : UserControl
             label.Text = "%";
             if (s?.Percentile(p) is not double value) return;
             label.Text += s.Result.Metric == QualityMetric.Ssim ? $"（{value:F5}）" : $"（{value:F2}）";
-            bands.Add((value, brush, p));
+            bands.Add((value, brush, p, box));
         }
-        Read(FirstPercent, FirstValue, palette.Series[1]);
-        Read(SecondPercent, SecondValue, palette.Series[2]);
+        Read(First, FirstPercent, FirstValue, palette.Series[1]);
+        Read(Second, SecondPercent, SecondValue, palette.Series[2]);
         bool Valid(QualityStatistics item) => item.Minimum.HasValue && item.Rate > 0;
         var series = items.Where(item => Valid(item)
             && (s == null || ShowAll.IsChecked == true || item == s)).OrderBy(item => item == s).ToArray();
@@ -145,19 +177,13 @@ public partial class StatisticsGraph : UserControl
         QualityGraphPanel.DrawAxes(Plot, plot, duration, min, max, "秒", series[0].Result.Metric, palette);
         double X(long number, double rate) => plot.Left + plot.Width * (number / rate / duration);
         double Y(double value) => plot.Top + plot.Height * ((max - value) / (max - min));
+        plotArea = plot;
+        minimum = min;
+        maximum = max;
         if (limit >= min && limit <= max)
-            Plot.Children.Add(new Line { X1 = plot.Left, X2 = plot.Right, Y1 = Y(limit), Y2 = Y(limit),
-                Stroke = UiTheme.Warning, StrokeDashArray = new DoubleCollection { 5, 3 } });
+            AddGuide(Threshold, limit, UiTheme.Warning, null);
         foreach (var band in bands.OrderByDescending(b => b.Value))
-        {
-            var top = Y(band.Value);
-            var area = new Rectangle { Width = plot.Width, Height = plot.Bottom - top, Fill = band.Brush, Opacity = 0.15 };
-            Canvas.SetLeft(area, plot.Left);
-            Canvas.SetTop(area, top);
-            Bands.Children.Insert(0, area);
-            Plot.Children.Add(new Line { X1 = plot.Left, X2 = plot.Right, Y1 = top, Y2 = top,
-                Stroke = band.Brush, StrokeDashArray = new DoubleCollection { 2, 2 }, StrokeThickness = 1.5 });
-        }
+            AddGuide(band.Box, band.Value, band.Brush, band.Percent);
         void Curve(QualityStatistics item, IReadOnlyList<QualityFrame> frames, Brush brush, bool raw)
         {
             // 画面の1画素ごとの上下端を残す。欠番の前後は接続しない。
@@ -211,22 +237,7 @@ public partial class StatisticsGraph : UserControl
             Values.Children.Add(new TextBlock { Foreground = ColorFor(i), FontSize = UiTheme.Small,
                 TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = series[i].Name });
         UpdateCursor(plot);
-        double previousLeft = plot.Right;
-        double previousY = double.NegativeInfinity;
-        foreach (var band in bands.OrderByDescending(b => b.Value))
-        {
-            var label = new TextBlock { Text = $"下位{band.Percent}%", FontSize = UiTheme.Small,
-                Foreground = band.Brush, Background = palette.Plot, Padding = new Thickness(4, 0, 4, 0),
-                IsHitTestVisible = false, Tag = "下位ライン" };
-            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var y = Y(band.Value);
-            var right = y - previousY < label.DesiredSize.Height ? previousLeft - 4 : plot.Right;
-            previousLeft = right - label.DesiredSize.Width;
-            previousY = y;
-            Canvas.SetLeft(label, previousLeft);
-            Canvas.SetTop(label, y - label.DesiredSize.Height / 2);
-            Plot.Children.Add(label);
-        }
+        LayoutGuides();
         if (s?.MinimumFrame is not long number || s.Rate <= 0) return;
         var marker = new Ellipse { Width = 8, Height = 8, Fill = UiTheme.Warning };
         Canvas.SetLeft(marker, X(number, s.Rate) - 4);

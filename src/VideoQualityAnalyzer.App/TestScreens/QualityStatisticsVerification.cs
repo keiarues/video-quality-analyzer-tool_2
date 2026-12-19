@@ -88,6 +88,7 @@ public partial class QualityStatisticsWindow
                 graph.Second.SelectedItem = 5;
                 window.UpdateLayout();
                 var plot = QualityGraphPanel.PlotArea(graph.Plot);
+                graph.VerifyGuideDrag();
                 graph.MoveCursor(plot.Left + plot.Width * 0.4);
                 window.UpdateLayout();
                 if (graph.Plot.Children.OfType<System.Windows.Shapes.Line>().Count(l => Equals(l.Tag, "グリッド")) != 12 ||

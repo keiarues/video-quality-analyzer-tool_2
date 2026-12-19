@@ -26,7 +26,7 @@
    </DockPanel>
    <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>
    <TextBlock Grid.Row="5" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" Margin="0,6">
-    クリック・ドラッグで時刻と生の評価値を表示、右クリックで解除。青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線は基準値、移動平均時は選択動画だけに生データを重ねます。
+    水平線・ラベルを上下にドラッグして基準値や下位％を変更。右クリックで取消。ほかの位置をクリックすると時刻と評価値を表示。青線・色帯・最低点は選択動画が基準です。
    </TextBlock>
    <DockPanel Grid.Row="6">
     <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>
