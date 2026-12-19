@@ -72,27 +72,26 @@ public partial class QualityStatisticsWindow : Window
         {
             var binding = new Binding(path) { TargetNullValue = "—", StringFormat = format };
             var style = new Style(typeof(TextBlock), DataGridTextColumn.DefaultElementStyle);
-            if (format != null || path is "Below" or "Stats.Count" or "Stats.FiniteCount")
+            if (format != null || path == "Below")
                 style.Setters.Add(new Setter(TextBlock.BackgroundProperty, new Binding($"Colors[{path.Split('.').Last()}]")));
             Table.Columns.Add(new DataGridTextColumn { ElementStyle = style, Header = label, Binding = binding, SortMemberPath = path,
                 MinWidth = path == "Stats.Name" ? 145 : 60, Width = path == "Stats.Name" ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.Auto });
         }
         var fmt = Current == QualityMetric.Ssim ? "F5" : "F2";
-        Column("比較動画", "Stats.Name");
+        Column("ファイル名", "Stats.Name");
+        Column("グループ", "Stats.Group");
+        Column("コーデック", "Stats.Video.Codec");
         Column("kbps", "Stats.Video.AverageBitrateKbps", "F0");
-        Column("全体値", "Stats.Overall", fmt);
+        Column(Current is QualityMetric.Vmaf or QualityMetric.Ssim ? "平均値" : "全体値", "Stats.Overall", fmt);
         Column("中央値", "Stats.Median", fmt);
         Column("下位1%点", "Stats.P01", fmt);
         Column("下位5%点", "Stats.P05", fmt);
         Column("最低値", "Stats.Minimum", fmt);
         Column("最高値", "Stats.Maximum", fmt);
         Column("標準偏差", "Stats.Deviation", fmt);
-        Column("未満数", "Below");
-        Column("未満 %", "Percent", "F2");
-        Column("未満 秒", "Seconds", "F3");
-        Column("評価数", "Stats.Count");
-        Column("有限値数", "Stats.FiniteCount");
-        Column("グループ", "Stats.Group");
+        Column("基準割れ", "Below");
+        Column("基準割れ％", "Percent", "F2");
+        Column("基準割れ秒", "Seconds", "F3");
         Unit.Text = Current is QualityMetric.Psnr or QualityMetric.Xpsnr ? "dB" : "";
         var value = thresholds[Current].ToString(CultureInfo.CurrentCulture);
         changingMetric = true;
@@ -169,8 +168,6 @@ public partial class QualityStatisticsWindow : Window
         Rank("Below", r => r.Below, true);
         Rank("Percent", r => r.Percent, true, 2);
         Rank("Seconds", r => r.Seconds, true, 3);
-        Rank("Count", r => r.Stats.Count);
-        Rank("FiniteCount", r => r.Stats.FiniteCount);
     }
 
     private void Draw()
@@ -178,7 +175,7 @@ public partial class QualityStatisticsWindow : Window
         var s = Selected?.Stats;
         Jump.IsEnabled = s?.MinimumSeconds != null;
         ClearSelection.IsEnabled = s != null;
-        Detail.Text = s == null ? (Save.IsEnabled ? "未選択　全動画を表示中。行を選ぶと下位ラインと最低値を表示します。" : "") : $"{s.Name}　 評価 {s.Count:N0} 枚 ／ 有限値 {s.FiniteCount:N0} 枚" +
+        Detail.Text = s == null ? (Save.IsEnabled ? "未選択　全動画を表示中。行を選ぶと下位ラインと最低値を表示します。" : "") : $"{s.Name}" +
             (s.MinimumSeconds is double time ? $"　 最低値の位置　#{s.MinimumFrame}（{time:F3} 秒）" : "　 有限値なし");
         Detail.ToolTip = Detail.Text;
         Graph.Update(s, Save.IsEnabled ? data.Where(item => item.Result.Metric == Current).ToArray() : [], reference.Duration.TotalSeconds, thresholds[Current]);

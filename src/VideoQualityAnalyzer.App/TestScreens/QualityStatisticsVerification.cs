@@ -100,20 +100,26 @@ public partial class QualityStatisticsWindow
                 {
                     window.Metric.SelectedIndex = i;
                     window.UpdateLayout();
+                    var aggregate = window.Current is QualityMetric.Vmaf or QualityMetric.Ssim ? "平均値" : "全体値";
+                    string[] headers = ["ファイル名", "グループ", "コーデック", "kbps", aggregate, "中央値",
+                        "下位1%点", "下位5%点", "最低値", "最高値", "標準偏差", "基準割れ", "基準割れ％", "基準割れ秒"];
+                    if (!window.Table.Columns.Select(c => c.Header as string).SequenceEqual(headers) ||
+                        window.Table.Columns[2].SortMemberPath != "Stats.Video.Codec")
+                        throw new InvalidDataException("統計一覧の列名・順序・コーデックの検証に失敗しました。");
                     if (window.Table.Items.Count != 3 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 4 || !window.Jump.IsEnabled)
                         throw new InvalidDataException("統計一覧・グラフ・最低値位置の検証に失敗しました。");
                     window.Threshold.SelectedIndex = 1;
                     if (window.thresholds[window.Current] != double.Parse(window.Threshold.Text))
-                        throw new InvalidDataException("しきい値の候補選択に失敗しました。");
+                        throw new InvalidDataException("基準値の候補選択に失敗しました。");
                     window.Threshold.Text = "不正";
                     if (window.Save.IsEnabled || window.Jump.IsEnabled) throw new InvalidDataException("入力検証に失敗しました。");
                     window.Threshold.Text = "100";
                     window.Table.Items.SortDescriptions.Add(new SortDescription("Stats.Name", ListSortDirection.Descending));
                     window.Threshold.Text = "101";
                     if (window.Selected?.Below != 1800 || !window.Csv().Split('\n')[1].Contains("比較動画3.mp4"))
-                        throw new InvalidDataException("しきい値・並べ替え・CSVの検証に失敗しました。");
+                        throw new InvalidDataException("基準値・並べ替え・CSVの検証に失敗しました。");
                 }
-                Console.WriteLine("詳細統計の専用画面：4指標、グラフ、しきい値、並べ替え、CSV合格");
+                Console.WriteLine("詳細統計の専用画面：4指標、グラフ、基準値、並べ替え、CSV合格");
                 Application.Current.Shutdown(0);
             }
             catch (Exception error) { Console.Error.WriteLine(error); Application.Current.Shutdown(1); }

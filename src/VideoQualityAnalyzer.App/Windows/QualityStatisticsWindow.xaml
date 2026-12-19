@@ -15,11 +15,11 @@
     <Button Content="統計をCSV保存" Name="Save" DockPanel.Dock="Right" Click="Save_Click"/>
     <TextBlock Text="評価指標" VerticalAlignment="Center"/>
     <ComboBox Name="Metric" Width="105" Margin="8,0,18,0"/>
-    <TextBlock Text="しきい値" VerticalAlignment="Center"/>
+    <TextBlock Text="基準値" VerticalAlignment="Center"/>
     <ComboBox Name="Threshold" Width="105" IsEditable="True" IsTextSearchEnabled="False" ToolTip="候補から選択、または数値を直接入力" Margin="8,0"/>
     <TextBlock Name="Unit" VerticalAlignment="Center"/>
     <TextBlock Name="Error" Foreground="{StaticResource UiWarningBrush}" VerticalAlignment="Center"/>
-    <TextBlock VerticalAlignment="Center" Margin="10,0" Text="緑は上位、橙は下位（各3位まで）" ToolTip="kbps・標準偏差・しきい値未満は小さい順、他は大きい順です。同値は同色で、両端から同順位の値は無着色です。"/>
+    <TextBlock VerticalAlignment="Center" Margin="10,0" Text="緑は上位、橙は下位（各3位まで）" ToolTip="kbps・標準偏差・基準割れは小さい順、他は大きい順です。同値は同色で、両端から同順位の値は無着色です。"/>
    </DockPanel>
    <DataGrid Grid.Row="2" Name="Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
     SelectionMode="Single" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
@@ -30,11 +30,11 @@
    </DockPanel>
    <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>
    <TextBlock Grid.Row="5" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" Margin="0,6">
-    クリック・ドラッグで時刻と生の評価値を表示、右クリックで解除。青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線はしきい値、移動平均時は選択動画だけに生データを重ねます。
+    クリック・ドラッグで時刻と生の評価値を表示、右クリックで解除。青線・下位の色帯・最低値の丸印は選択動画が基準です。長い破線は基準値、移動平均時は選択動画だけに生データを重ねます。
    </TextBlock>
    <DockPanel Grid.Row="6">
     <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>
-    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="分布と標準偏差は有限値のみで集計します。しきい値未満の割合は評価済みの全フレームが分母です。"/>
+    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="分布と標準偏差は有限値のみで集計します。基準割れは基準値を下回ったフレーム数です。割合は評価済みの全フレームが分母です。"/>
    </DockPanel>
   </Grid>
  </Grid>
