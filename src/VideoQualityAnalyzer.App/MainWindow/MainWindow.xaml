@@ -28,7 +28,14 @@
     <DockPanel Background="{StaticResource BackgroundBrush}">
         <Menu Name="MainMenu" DockPanel.Dock="Top" Margin="0,-6,0,-6"
               FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource UiFontMedium}">
-            <MenuItem Header="ファイル">
+            <MenuItem Header="ファイル" SubmenuOpened="ProjectProfiles_Opened">
+                <MenuItem Header="プロジェクトを開く…" Click="OpenProject_Click" />
+                <MenuItem Header="プロジェクトを保存" Click="SaveProject_Click" />
+                <MenuItem Header="名前を付けてプロジェクトを保存…" Click="SaveProjectAs_Click" />
+                <MenuItem x:Name="ProjectProfiles" Header="評価条件を切り替える">
+                    <MenuItem Header="評価結果がありません" IsEnabled="False" />
+                </MenuItem>
+                <Separator />
                 <MenuItem Header="動画を読み込む" Click="Add_Click"
                           IsEnabled="{Binding IsEnabled, ElementName=AddVideoButton}" />
                 <MenuItem Header="動画をすべて削除" Click="RemoveAll_Click"

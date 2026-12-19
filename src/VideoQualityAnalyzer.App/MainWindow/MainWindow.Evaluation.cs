@@ -17,9 +17,9 @@ public partial class MainWindow
     private void EvaluationRange_Click(object sender, RoutedEventArgs e)
     {
         if (evaluationCancellation is not null) return;
-        var reference = videos.FirstOrDefault(entry => entry.IsReference)?.Descriptor;
+        var reference = videos.FirstOrDefault(entry => entry.IsReference && !entry.Missing)?.Descriptor;
         if (reference is null) { SetWindowStatus("元動画を登録してください。"); return; }
-        var candidates = SelectedOrAllVideoEntries().Where(entry => !entry.IsReference).Select(entry => entry.Descriptor).ToArray();
+        var candidates = SelectedOrAllVideoEntries().Where(entry => !entry.IsReference && !entry.Missing).Select(entry => entry.Descriptor).ToArray();
         var warning = EvaluationStartWarning.Message(reference, candidates);
         if (warning is not null)
         {
@@ -75,6 +75,8 @@ public partial class MainWindow
         var reference = videos.FirstOrDefault(entry => entry.Descriptor.Id == referenceId)?.Descriptor;
         var candidates = selectedCandidates ?? SelectedOrAllVideoEntries().Where(entry => !entry.IsReference).Select(entry => entry.Descriptor).ToArray();
         var selected = evaluationMetrics.ToArray();
+        if (videos.Any(v => v.Missing && (v.IsReference || candidates.Contains(v.Descriptor))))
+        { SetWindowStatus("動画ファイルなしのため評価できません。"); return; }
         if (reference is null || candidates.Length == 0 || selected.Length == 0)
         { SetWindowStatus("元動画、比較動画と評価指標を選択してください。", evaluation: true); return; }
         var executable = FfmpegRgbReader.FindExecutable();

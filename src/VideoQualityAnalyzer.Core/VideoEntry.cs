@@ -9,7 +9,8 @@ public sealed class VideoEntry(VideoDescriptor descriptor) : INotifyPropertyChan
     public long RegistrationOrder { get; } = Interlocked.Increment(ref nextOrder);
     public bool IsReference { get; set; }
     public string Group { get; set; } = "";
-    public string DisplayName => Descriptor.Name;
+    public bool Missing { get; init; }
+    public string DisplayName => Missing ? $"【動画ファイルなし】{Descriptor.Name}" : Descriptor.Name;
     public string Resolution => $"{Descriptor.Width}×{Descriptor.Height}";
     public string FrameRateText => $"{Descriptor.AverageFrameRate:F3}" + (Descriptor.IsVariableFrameRate ? "（可変）" : "");
     public double? AverageBitrateKbps => Descriptor.AverageBitrateKbps;

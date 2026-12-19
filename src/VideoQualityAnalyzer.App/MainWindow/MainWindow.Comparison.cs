@@ -42,7 +42,7 @@ public partial class MainWindow
         right.Av1.Close();
         left.LastShownPosition = right.LastShownPosition = null;
         InitializePreviewZoomControls();
-        comparisonPanel.SetVideoChoices(videos.Select(entry => entry.Descriptor.Path));
+        comparisonPanel.SetVideoChoices(videos.Where(entry => !entry.Missing).Select(entry => entry.Descriptor.Path));
         if (!wasComparisonVisible) comparisonPanel.SelectMode(InitialPreviewTabs.SelectedIndex);
         if (comparisonLeftId == leftVideo!.Id && comparisonRightId == rightVideo!.Id) return;
         comparisonLeftId = leftVideo.Id;

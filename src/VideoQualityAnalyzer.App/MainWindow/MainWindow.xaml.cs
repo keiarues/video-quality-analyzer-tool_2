@@ -103,6 +103,14 @@ public partial class MainWindow : Window
             FitFileListColumnsToContents();
             if (TryRunStartupVerification()) return;
             var arguments = Environment.GetCommandLineArgs();
+            if (arguments.Contains("--verify-main-project")) { await VerifyProjectAsync(); return; }
+            var projectIndex = Array.IndexOf(arguments, "--project");
+            if (projectIndex >= 0)
+            {
+                if (projectIndex + 1 < arguments.Length) await OpenProjectAsync(arguments[projectIndex + 1]);
+                else SetWindowStatus("プロジェクトファイルを指定してください。");
+                return;
+            }
             var verifyConcurrentAdd = arguments.Contains("--verify-concurrent-add");
             var startupFiles = arguments.Skip(1).Where(File.Exists).ToArray();
             if (startupFiles.Length > 0 && !verifyConcurrentAdd)
@@ -143,11 +151,23 @@ public partial class MainWindow : Window
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (closing) return;
+        if (projectBusy) { e.Cancel = true; return; }
         if (evaluationCancellation is not null)
         {
             e.Cancel = true;
             evaluationCloseRequested = true;
             evaluationCancellation.Cancel();
+            return;
+        }
+        if (!skipProjectPrompt && !Environment.GetCommandLineArgs().Any(a => a.StartsWith("--verify-")) && ProjectChanged())
+        {
+            e.Cancel = true;
+            Dispatcher.InvokeAsync(async () =>
+            {
+                if (!await ConfirmProjectAsync()) { evaluationCloseRequested = false; return; }
+                skipProjectPrompt = true;
+                Close();
+            });
             return;
         }
         closing = true;

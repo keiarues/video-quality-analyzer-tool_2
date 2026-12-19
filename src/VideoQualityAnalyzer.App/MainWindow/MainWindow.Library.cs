@@ -33,7 +33,7 @@ public partial class MainWindow
     {
         if (evaluationCancellation is not null) return;
         var entry = VideoList.SelectedItem as VideoEntry ?? ReferenceList.SelectedItem as VideoEntry;
-        new EncodingWindow(entry?.Descriptor.Path, RegisterEncodedReferenceAsync) { Owner = this }.Show();
+        new EncodingWindow(entry is { Missing: false } ? entry.Descriptor.Path : null, RegisterEncodedReferenceAsync) { Owner = this }.Show();
     }
 
     private async Task<bool> RegisterEncodedReferenceAsync(string path)

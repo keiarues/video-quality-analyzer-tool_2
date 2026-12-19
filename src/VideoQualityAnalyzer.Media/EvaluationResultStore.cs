@@ -8,6 +8,26 @@ public sealed class EvaluationResultStore
     public EvaluationSelection Selection { get; private set; } = EvaluationSelection.Full;
     public bool HasResults => Results.Count > 0 || profiles.Values.Any(results => results.Count > 0);
 
+    public ProjectResult[] Snapshot() => profiles.Where(pair => pair.Key != Selection)
+        .Select(pair => pair.Value).Append(Results).SelectMany(results => results)
+        .Select(pair => new ProjectResult(pair.Key.VideoId, pair.Value)).ToArray();
+
+    public void Restore(ProjectData data)
+    {
+        Clear();
+        Selection = data.Selection;
+        foreach (var row in data.Results)
+        {
+            var selection = row.Result.Selection;
+            if (selection == Selection) Results.Add((row.VideoId, row.Result.Metric), row.Result);
+            else
+            {
+                if (!profiles.TryGetValue(selection, out var saved)) profiles.Add(selection, saved = []);
+                saved.Add((row.VideoId, row.Result.Metric), row.Result);
+            }
+        }
+    }
+
     public void Switch(EvaluationSelection selection)
     {
         if (selection == Selection) { RemoveStale(); return; }

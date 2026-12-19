@@ -26,6 +26,12 @@ public partial class App : Application
         var mode = modeIndex >= 0 && modeIndex + 1 < e.Args.Length
             ? e.Args[modeIndex + 1] : DisplayStyleSettings.Load();
         DisplayStyleSettings.Apply(this, mode);
+        if (e.Args.Contains("--project-test") || e.Args.Contains("--verify-project"))
+        {
+            MainWindow = new ProjectTestWindow(e.Args.Contains("--verify-project"));
+            MainWindow.Show();
+            return;
+        }
         if (TryOpenTestWindow(e)) return;
         try
         {

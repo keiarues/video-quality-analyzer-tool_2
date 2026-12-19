@@ -57,8 +57,12 @@ public partial class MainWindow
         frameTimesCancellation.Cancel();
         frameTimesCancellation.Dispose();
         frameTimesCancellation = new CancellationTokenSource();
-        var leftVideo = ordered.FirstOrDefault(video => video.Id == choice.LeftVideoId);
-        var rightVideo = ordered.FirstOrDefault(video => video.Id == choice.RightVideoId);
+        var leftVideo = videos.FirstOrDefault(v => !v.Missing && v.Descriptor.Id == choice.LeftVideoId)?.Descriptor;
+        var rightVideo = videos.FirstOrDefault(v => !v.Missing && v.Descriptor.Id == choice.RightVideoId)?.Descriptor;
+        PlayPauseButton.IsEnabled = leftVideo != null;
+        if (evaluationCancellation is null)
+            EvaluationRangeButton.IsEnabled = !videos.Any(v => v.IsReference && v.Missing) &&
+                (!videos.Any(v => v.Missing) || SelectedOrAllVideoEntries().Any(v => !v.IsReference && !v.Missing));
         comparisonActive = CanCompare(leftVideo, rightVideo);
         SetSlot(left, leftVideo);
         SetSlot(right, rightVideo);

@@ -25,7 +25,7 @@ public partial class MainWindow
 
     private async Task AddFilesAsync(IEnumerable<string> paths, string[]? droppedFolders = null)
     {
-        if (closing) return;
+        if (closing || projectBusy) return;
         if (probe is null)
         {
             SetWindowStatus("動画を読み込むにはFFmpegとFFprobeが必要です。オプション → 設定でフォルダーを指定し、再起動してください。");
