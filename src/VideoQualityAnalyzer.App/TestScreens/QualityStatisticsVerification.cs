@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using VideoQualityAnalyzer.Core;
 using VideoQualityAnalyzer.Media;
 
@@ -8,6 +11,16 @@ namespace VideoQualityAnalyzer.App;
 
 public partial class QualityStatisticsWindow
 {
+    internal static void ClickRow(DataGrid grid, object item)
+    {
+        grid.ScrollIntoView(item);
+        grid.UpdateLayout();
+        var cell = grid.Columns[0].GetCellContent(item)!;
+        cell.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+            Environment.TickCount, System.Windows.Input.MouseButton.Left)
+            { RoutedEvent = UIElement.PreviewMouseDownEvent });
+    }
+
     internal static Window Test(bool automatic)
     {
         var source = new VideoDescriptor("ref", "元動画.mkv", 1280, 720, "ffv1", 30, 30, TimeSpan.FromSeconds(60), false, 1800, 1);
@@ -31,6 +44,13 @@ public partial class QualityStatisticsWindow
         {
             try
             {
+                var grid = window.Table;
+                grid.SelectionMode = DataGridSelectionMode.Extended;
+                grid.SelectedItems.Add(grid.Items[1]);
+                ClickRow(grid, grid.Items[1]);
+                if (grid.SelectedItems.Count != 1 || grid.SelectedItem != grid.Items[0])
+                    throw new InvalidDataException("複数選択からの個別解除に失敗しました。");
+                grid.SelectionMode = DataGridSelectionMode.Single;
                 graph.ShowAll.IsChecked = true;
                 graph.Smooth.IsChecked = true;
                 window.UpdateLayout();
@@ -93,6 +113,18 @@ public partial class QualityStatisticsWindow
                 var directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/statistics"));
                 Directory.CreateDirectory(directory);
                 using (var file = File.Create(Path.Combine(directory, "statistics.png"))) encoder.Save(file);
+                var tip = new ToolTip { Content = window.Explain(window.Table.Columns[4]), PlacementTarget = window.Table };
+                tip.IsOpen = true;
+                tip.UpdateLayout();
+                if (tip.Background != window.FindResource("PanelBrush") || tip.Foreground != window.FindResource("TextBrush"))
+                    throw new InvalidDataException("ツールチップがテーマ配色と一致しません。");
+                var capture = new RenderTargetBitmap((int)Math.Ceiling(tip.ActualWidth), (int)Math.Ceiling(tip.ActualHeight),
+                    96, 96, PixelFormats.Pbgra32);
+                capture.Render(tip);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(capture));
+                using (var file = File.Create(Path.Combine(directory, $"tooltip-{DisplayStyleSettings.ActivePalette}.png"))) png.Save(file);
+                tip.IsOpen = false;
                 graph.ShowAll.IsChecked = false;
                 window.Table.Items.SortDescriptions.Add(new SortDescription("File.Video.Name", ListSortDirection.Descending));
                 var descending = Order();
@@ -101,10 +133,7 @@ public partial class QualityStatisticsWindow
                 window.UpdateLayout();
                 if (!Order().SequenceEqual(descending) || window.Selected?.File.Video.Id != selected)
                     throw new InvalidDataException("指標切り替え後の順序・選択の維持に失敗しました。");
-                var cell = window.Table.Columns[0].GetCellContent(window.Selected)!;
-                cell.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
-                    Environment.TickCount, System.Windows.Input.MouseButton.Left)
-                    { RoutedEvent = UIElement.PreviewMouseDownEvent });
+                ClickRow(window.Table, window.Selected!);
                 if (window.Table.SelectedItems.Count != 0)
                     throw new InvalidDataException("選択行の再クリックによる解除に失敗しました。");
                 window.Threshold.Text = "86";

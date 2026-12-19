@@ -44,6 +44,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        VideoList.PreviewMouseDown += FileListSelection.DeselectOnRepeatClick;
+        ReferenceList.PreviewMouseDown += FileListSelection.DeselectOnRepeatClick;
         App.RecordStartup("メイン画面XAMLの読み込み完了");
         left = new SlotState("left", LeftMedia, LeftAv1Image, LeftName);
         right = new SlotState("right", RightMedia, RightAv1Image, RightName);

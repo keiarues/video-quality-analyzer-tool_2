@@ -33,6 +33,24 @@ public partial class MainWindow
                 Math.Abs(CurrentPosition().TotalSeconds - expected.Number / result.FrameRateFor(candidate.Descriptor)) > 0.001)
                 throw new InvalidDataException("統計CSVまたは最低値シークの不一致");
             await comparisonPanel.VerifyCurrentPixelsAsync();
+            if (VideoList.Items.Count > 1)
+            {
+                var other = VideoList.Items.Cast<object>().First(item => item != candidate);
+                VideoList.SelectedItems.Add(other);
+                await comparisonChangeTask;
+                QualityStatisticsWindow.ClickRow(VideoList, other);
+                await comparisonChangeTask;
+                if (VideoList.SelectedItems.Count != 1 || VideoList.SelectedItem != candidate)
+                    throw new InvalidDataException("再クリックで別の比較動画まで解除されました。");
+            }
+            QualityStatisticsWindow.ClickRow(VideoList, candidate);
+            await comparisonChangeTask;
+            if (VideoList.SelectedItems.Count != 0)
+                throw new InvalidDataException("比較動画の選択が残っています。");
+            ReferenceList.SelectedIndex = 0;
+            QualityStatisticsWindow.ClickRow(ReferenceList, ReferenceList.Items[0]);
+            if (ReferenceList.SelectedItems.Count != 0 || VideoList.SelectedItems.Count != 0)
+                throw new InvalidDataException("元動画の再クリック後に選択が残っています。");
             var directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/statistics"));
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, "mixed.csv");

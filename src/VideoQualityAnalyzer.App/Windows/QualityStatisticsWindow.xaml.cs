@@ -68,13 +68,7 @@ public partial class QualityStatisticsWindow : Window
             selectedId = Selected?.File.Video.Id;
             Draw();
         };
-        Table.PreviewMouseDown += (_, e) =>
-        {
-            if (e.ChangedButton != System.Windows.Input.MouseButton.Left || e.OriginalSource is not DependencyObject source ||
-                ItemsControl.ContainerFromElement(Table, source) is not DataGridRow { IsSelected: true }) return;
-            e.Handled = true;
-            Table.UnselectAll();
-        };
+        Table.PreviewMouseDown += FileListSelection.DeselectOnRepeatClick;
         Table.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Escape) return;
