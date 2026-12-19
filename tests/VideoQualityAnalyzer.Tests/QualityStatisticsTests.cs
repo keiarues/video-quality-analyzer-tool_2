@@ -25,6 +25,16 @@ public sealed class QualityStatisticsTests
     }
 
     [TestMethod]
+    public void StatisticsCsvUsesBothSelectedPercentilesInDisplayOrder()
+    {
+        var frames = Enumerable.Range(1, 100).Select(i => new QualityFrame(i, i)).ToArray();
+        var stats = new QualityStatistics(Video, "", new(QualityMetric.Xpsnr, 51, frames));
+        var csv = QualityCsvExporter.Statistics(Video, [stats], 35, 30, 7);
+        StringAssert.Contains(csv, ",平均値,中央値,下位30%点,下位7%点,");
+        StringAssert.Contains(csv, ",51,50.5,30,7,1,100,");
+    }
+
+    [TestMethod]
     public void NonFiniteAndUnevaluatedFramesStayDistinct()
     {
         var stats = new QualityStatistics(Video, "組", new(QualityMetric.Psnr, 31,

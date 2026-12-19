@@ -12,7 +12,7 @@
    </Grid.RowDefinitions>
    <TextBlock Name="Scope" Style="{StaticResource UiSectionStyle}" TextTrimming="CharacterEllipsis"/>
    <DockPanel Grid.Row="1" Margin="0,10" LastChildFill="False">
-    <Button Content="統計をCSV保存" Name="Save" ToolTip="CSVの下位点は1%と5%で固定です" DockPanel.Dock="Right" Click="Save_Click"/>
+    <Button Content="統計をCSV保存" Name="Save" ToolTip="画面の下位点設定で評価済みの行を保存します" DockPanel.Dock="Right" Click="Save_Click"/>
     <TextBlock Text="評価指標" VerticalAlignment="Center"/>
     <ComboBox Name="Metric" Width="105" Margin="8,0,18,0"/>
     <TextBlock VerticalAlignment="Center" Margin="10,0" Text="緑は上位、橙は下位（各3位まで）" ToolTip="kbps・標準偏差・基準割れは小さい順、他は大きい順です。同値は同色で、両端から同順位の値は無着色です。"/>

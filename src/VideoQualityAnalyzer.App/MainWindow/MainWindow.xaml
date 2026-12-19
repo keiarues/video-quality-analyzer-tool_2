@@ -118,7 +118,7 @@
                     </StackPanel>
                     <StackPanel Name="EvaluationControls" DockPanel.Dock="Bottom" Margin="0,4,0,0">
                         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
-                            <Button Name="StatisticsButton" Content="詳細統計" Click="Statistics_Click" ToolTip="選択した評価済み動画の分布としきい値未満の割合を表示します。未選択の場合は全件が対象です。" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" Margin="0,0,4,0" BorderBrush="{StaticResource UiControlBorderBrush}" />
+                            <Button Name="StatisticsButton" Content="詳細統計" Click="Statistics_Click" ToolTip="登録済みの全比較動画を一覧に表示します。未評価の統計値は「—」で示します。" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" Margin="0,0,4,0" BorderBrush="{StaticResource UiControlBorderBrush}" />
                             <Button Name="EvaluationClearButton" Content="評価クリア" Click="ClearEvaluation_Click" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" Margin="0,0,4,0" BorderBrush="{StaticResource UiControlBorderBrush}" />
                             <Button Name="EvaluationRangeButton" Content="評価を開始" Click="Evaluate_Click" MinWidth="160" MinHeight="{StaticResource UiControlMinHeight}" Padding="{StaticResource UiButtonPadding}" BorderBrush="{StaticResource UiControlBorderBrush}" />
                         </WrapPanel>

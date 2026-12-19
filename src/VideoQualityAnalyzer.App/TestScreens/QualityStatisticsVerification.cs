@@ -24,7 +24,8 @@ public partial class QualityStatisticsWindow
             var frames = Enumerable.Range(0, 1800).Select(n => new QualityFrame(n, Value(n))).ToArray();
             data.Add(new(video, "検証", new(metric, frames.Average(f => f.Value), frames)));
         }
-        var window = new QualityStatisticsWindow(source, data.ToArray(), QualityMetric.Vmaf);
+        var files = data.Take(3).Select(s => new QualityCsvItem(s.Video, s.Group)).ToArray();
+        var window = new QualityStatisticsWindow(source, data.ToArray(), QualityMetric.Vmaf, files);
         var graph = window.Graph;
         if (automatic) window.ContentRendered += (_, _) =>
         {
@@ -35,7 +36,7 @@ public partial class QualityStatisticsWindow
                 window.UpdateLayout();
                 var curves = graph.Plot.Children.OfType<System.Windows.Shapes.Path>().ToArray();
                 var areas = graph.Bands.Children.OfType<System.Windows.Shapes.Rectangle>().ToArray();
-                if (curves.Length != 4 || curves[0].Opacity != 0.2 || !Equals(curves[0].ToolTip, window.Selected!.Stats.Name) ||
+                if (curves.Length != 4 || curves[0].Opacity != 0.2 || !Equals(curves[0].ToolTip, window.Selected!.Stats!.Name) ||
                     curves.Skip(1).Take(2).Any(c => c.Opacity != 0.28) ||
                     !graph.Plot.Children.OfType<System.Windows.Controls.TextBlock>().Where(l => Equals(l.Tag, "下位ライン"))
                         .Select(l => l.Text).Order().SequenceEqual(new[] { "下位1%", "下位5%" }.Order()) ||
@@ -48,16 +49,18 @@ public partial class QualityStatisticsWindow
                     throw new InvalidDataException("下位範囲の入力検証に失敗しました。");
                 graph.First.Text = "1";
                 window.Table.Items.SortDescriptions.Add(new SortDescription(nameof(Row.FirstPoint), ListSortDirection.Ascending));
-                string[] Order() => window.Table.Items.Cast<Row>().Select(r => r.Stats.Video.Id).ToArray();
+                string[] Order() => window.Table.Items.Cast<Row>().Select(r => r.File.Video.Id).ToArray();
                 var initialOrder = Order();
                 graph.First.Text = "25";
                 graph.Second.SelectedItem = 30;
-                if (!graph.FirstValue.Text.Contains($"{window.Selected!.Stats.Percentile(25):F2}") ||
-                    !graph.SecondValue.Text.Contains($"{window.Selected.Stats.Percentile(30):F2}"))
+                if (!graph.FirstValue.Text.Contains($"{window.Selected!.Stats!.Percentile(25):F2}") ||
+                    !graph.SecondValue.Text.Contains($"{window.Selected.Stats!.Percentile(30):F2}"))
                     throw new InvalidDataException("下位ラインの変更に失敗しました。");
+                if (!window.Csv().Contains(",下位25%点,下位30%点,"))
+                    throw new InvalidDataException("下位点のCSV連動に失敗しました。");
                 var rows = window.Table.Items.Cast<Row>().ToArray();
                 if (!Equals(window.Table.Columns[6].Header, "下位25%点") || !Equals(window.Table.Columns[7].Header, "下位30%点") ||
-                    rows.Any(r => r.FirstPoint != r.Stats.Percentile(25) || r.SecondPoint != r.Stats.Percentile(30)) ||
+                    rows.Any(r => r.FirstPoint != r.Stats!.Percentile(25) || r.SecondPoint != r.Stats!.Percentile(30)) ||
                     !Order().SequenceEqual(initialOrder) || rows.All(r => r.Colors[nameof(Row.FirstPoint)] == null))
                     throw new InvalidDataException("下位点の列・並べ替え・順位の連動に失敗しました。");
                 window.Table.Items.SortDescriptions.Clear();
@@ -70,15 +73,15 @@ public partial class QualityStatisticsWindow
                 if (graph.Plot.Children.OfType<System.Windows.Shapes.Line>().Count(l => Equals(l.Tag, "グリッド")) != 12 ||
                     graph.Values.Children.Count != 3 || graph.TimeLabel.Text != "24秒" ||
                     !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.Contains("比較動画1.mp4") ||
-                    !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith(window.Selected!.Stats.Minimum!.Value.ToString("F4")))
+                    !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith(window.Selected!.Stats!.Minimum!.Value.ToString("F4")))
                     throw new InvalidDataException("目盛り・時刻・ファイル名・評価値の検証に失敗しました。");
                 graph.MoveCursor(plot.Right + 10);
                 if (graph.CursorLine.X1 != plot.Right || ((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith("--"))
                     throw new InvalidDataException("末尾の評価値の検証に失敗しました。");
                 graph.MoveCursor(plot.Left + plot.Width * 0.4);
                 window.UpdateLayout();
-                var ranks = Enumerable.Range(0, 7).Select(n => new Row(data[0], n, null, null)).ToArray();
-                RankRows(ranks);
+                var ranks = Enumerable.Range(0, 7).Select(n => new Row(files[0], data[0], n, null, null)).ToArray();
+                RankRows(ranks, QualityMetric.Vmaf);
                 if (ranks[3].Colors["Below"] != null || ranks.Any(r => r.Colors["Overall"] != null) ||
                     !ranks.Select(r => Math.Round(r.Colors["Below"]?.Opacity ?? 0, 2)).SequenceEqual(new[] { .45, .30, .15, 0, .15, .30, .45 }))
                     throw new InvalidDataException("順位の濃淡・同順位の検証に失敗しました。");
@@ -91,12 +94,12 @@ public partial class QualityStatisticsWindow
                 Directory.CreateDirectory(directory);
                 using (var file = File.Create(Path.Combine(directory, "statistics.png"))) encoder.Save(file);
                 graph.ShowAll.IsChecked = false;
-                window.Table.Items.SortDescriptions.Add(new SortDescription("Stats.Name", ListSortDirection.Descending));
+                window.Table.Items.SortDescriptions.Add(new SortDescription("File.Video.Name", ListSortDirection.Descending));
                 var descending = Order();
-                var selected = window.Selected!.Stats.Video.Id;
+                var selected = window.Selected!.File.Video.Id;
                 window.Metric.SelectedIndex = 2;
                 window.UpdateLayout();
-                if (!Order().SequenceEqual(descending) || window.Selected?.Stats.Video.Id != selected)
+                if (!Order().SequenceEqual(descending) || window.Selected?.File.Video.Id != selected)
                     throw new InvalidDataException("指標切り替え後の順序・選択の維持に失敗しました。");
                 var cell = window.Table.Columns[0].GetCellContent(window.Selected)!;
                 cell.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
@@ -122,11 +125,13 @@ public partial class QualityStatisticsWindow
                 {
                     window.Metric.SelectedIndex = i;
                     window.UpdateLayout();
-                    var aggregate = window.Current is QualityMetric.Vmaf or QualityMetric.Ssim ? "平均値" : "全体値";
+                    const string aggregate = "平均値";
                     string[] headers = ["ファイル名", "グループ", "コーデック", "kbps", aggregate, "中央値",
                         "下位1%点", "下位5%点", "最低値", "最高値", "標準偏差", "基準割れ", "基準割れ％", "基準割れ秒"];
+                    if (window.Table.Columns.Skip(3).Any(c => !window.Explain(c)!.Contains("良い方向") || c.HeaderStyle == null))
+                        throw new InvalidDataException("統計列の説明がありません。");
                     if (!window.Table.Columns.Select(c => c.Header as string).SequenceEqual(headers) ||
-                        window.Table.Columns[2].SortMemberPath != "Stats.Video.Codec")
+                        window.Table.Columns[2].SortMemberPath != "File.Video.Codec")
                         throw new InvalidDataException("統計一覧の列名・順序・コーデックの検証に失敗しました。");
                     if (window.Table.Items.Count != 3 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 4 || !window.Jump.IsEnabled)
                         throw new InvalidDataException("統計一覧・グラフ・最低値位置の検証に失敗しました。");
@@ -136,12 +141,22 @@ public partial class QualityStatisticsWindow
                     window.Threshold.Text = "不正";
                     if (window.Save.IsEnabled || window.Jump.IsEnabled) throw new InvalidDataException("入力検証に失敗しました。");
                     window.Threshold.Text = "100";
-                    if (!Order().SequenceEqual(descending) || window.Selected?.Stats.Video.Id != descending[1])
+                    if (!Order().SequenceEqual(descending) || window.Selected?.File.Video.Id != descending[1])
                         throw new InvalidDataException("基準値の再入力後の順序・選択の維持に失敗しました。");
                     window.Threshold.Text = "101";
                     if (window.Selected?.Below != 1800 || !window.Csv().Split('\n')[1].Contains("比較動画3.mp4"))
                         throw new InvalidDataException("基準値・並べ替え・CSVの検証に失敗しました。");
                 }
+                var mixed = new QualityStatisticsWindow(source, [data[0]], QualityMetric.Vmaf, files);
+                mixed.Table.SelectedIndex = 1;
+                if (mixed.Table.Items.Count != 3 || mixed.Selected?.Stats != null || mixed.Jump.IsEnabled ||
+                    mixed.Csv().Contains("比較動画2.mp4"))
+                    throw new InvalidDataException("未評価ファイルの扱いが不正です。");
+                mixed.Close();
+                var empty = new QualityStatisticsWindow(source, [], QualityMetric.Xpsnr, files);
+                if (empty.Table.Items.Count != 3 || empty.Save.IsEnabled || empty.Jump.IsEnabled)
+                    throw new InvalidDataException("全件未評価時の一覧が不正です。");
+                empty.Close();
                 Console.WriteLine("詳細統計の専用画面：4指標、グラフ、基準値、並べ替え、CSV合格");
                 Application.Current.Shutdown(0);
             }

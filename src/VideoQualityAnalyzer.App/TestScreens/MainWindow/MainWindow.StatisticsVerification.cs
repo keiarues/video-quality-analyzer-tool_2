@@ -11,7 +11,7 @@ public partial class MainWindow
     {
         try
         {
-            var candidate = videos.Single(v => !v.IsReference);
+            var candidate = videos.First(v => !v.IsReference);
             VideoList.SelectedItem = candidate;
             await comparisonChangeTask;
             ApplyEvaluationSelection(new EvaluationSelection(PartialEvaluationMode.TimeRange, 1, 2));
@@ -20,13 +20,15 @@ public partial class MainWindow
             var result = qualityResults[(candidate.Descriptor.Id, QualityMetric.Ssim)];
             var expected = result.Frames.MinBy(f => f.Value)!;
             string? csv = null;
+            int listed = 0;
             await ShowStatisticsAsync(window => window.ContentRendered += (_, _) =>
             {
+                listed = window.Table.Items.Count;
                 csv = window.Csv();
                 window.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if (window.IsVisible) window.Close();
             });
-            if (csv == null || !csv.Contains(candidate.Descriptor.Name) || !csv.Contains("SSIM") ||
+            if (listed != videos.Count(v => !v.IsReference) || csv == null || !csv.Contains(candidate.Descriptor.Name) || !csv.Contains("SSIM") ||
                 comparisonPanel?.CurrentFrameNumber != expected.Number ||
                 Math.Abs(CurrentPosition().TotalSeconds - expected.Number / result.FrameRateFor(candidate.Descriptor)) > 0.001)
                 throw new InvalidDataException("統計CSVまたは最低値シークの不一致");

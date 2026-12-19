@@ -15,13 +15,15 @@ public partial class MainWindow
     {
         if (evaluationCancellation != null || !StatisticsButton.IsEnabled) return;
         var reference = videos.FirstOrDefault(v => v.IsReference)?.Descriptor;
-        var inputs = SelectedOrAllVideoEntries().Where(v => !v.IsReference)
+        var registered = videos.Where(v => !v.IsReference)
+            .Select(v => new QualityCsvItem(v.Descriptor, v.Group)).ToArray();
+        var inputs = registered
             .SelectMany(v => QualityMetricDisplayOrder.All.Select(m =>
-                (Video: v.Descriptor, v.Group, Result: qualityResults.GetValueOrDefault((v.Descriptor.Id, m)))))
+                (Video: v.Video, v.Group, Result: qualityResults.GetValueOrDefault((v.Video.Id, m)))))
             .Where(item => item.Result != null).ToArray();
-        if (reference == null || inputs.Length == 0)
+        if (reference == null || registered.Length == 0)
         {
-            SetWindowStatus("対象の評価結果がありません。評価済みの動画を選ぶか、一覧の選択を解除してください。");
+            SetWindowStatus("元動画と比較動画を登録してください。");
             return;
         }
         StatisticsButton.IsEnabled = false;
@@ -31,9 +33,10 @@ public partial class MainWindow
             var data = await Task.Run(() => inputs.Select(item =>
                 new QualityStatistics(item.Video, item.Group, item.Result!)).ToArray());
             if (closing || evaluationCancellation != null || reference.Id != referenceId ||
+                !registered.Select(v => v.Video.Id).SequenceEqual(videos.Where(v => !v.IsReference).Select(v => v.Descriptor.Id)) ||
                 data.Any(s => !ReferenceEquals(s.Result, qualityResults.GetValueOrDefault((s.Video.Id, s.Result.Metric)))))
                 return;
-            var window = new QualityStatisticsWindow(reference, data, initial) { Owner = this };
+            var window = new QualityStatisticsWindow(reference, data, initial, registered) { Owner = this };
             verify?.Invoke(window);
             if (window.ShowDialog() != true || window.Target is not { MinimumSeconds: double seconds } target) return;
             var entry = videos.Single(v => v.Descriptor.Id == target.Video.Id);
