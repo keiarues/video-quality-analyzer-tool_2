@@ -46,7 +46,10 @@ public partial class QualityStatisticsWindow
                 graph.First.Text = "0";
                 if (graph.Bands.Children.OfType<System.Windows.Shapes.Rectangle>().Count() != 1)
                     throw new InvalidDataException("下位範囲の入力検証に失敗しました。");
+                graph.First.Text = "1";
                 window.Table.Items.SortDescriptions.Add(new SortDescription(nameof(Row.FirstPoint), ListSortDirection.Ascending));
+                string[] Order() => window.Table.Items.Cast<Row>().Select(r => r.Stats.Video.Id).ToArray();
+                var initialOrder = Order();
                 graph.First.Text = "25";
                 graph.Second.SelectedItem = 30;
                 if (!graph.FirstValue.Text.Contains($"{window.Selected!.Stats.Percentile(25):F2}") ||
@@ -55,7 +58,7 @@ public partial class QualityStatisticsWindow
                 var rows = window.Table.Items.Cast<Row>().ToArray();
                 if (!Equals(window.Table.Columns[6].Header, "下位25%点") || !Equals(window.Table.Columns[7].Header, "下位30%点") ||
                     rows.Any(r => r.FirstPoint != r.Stats.Percentile(25) || r.SecondPoint != r.Stats.Percentile(30)) ||
-                    !rows.SequenceEqual(rows.OrderBy(r => r.FirstPoint)) || rows[0].Colors[nameof(Row.FirstPoint)] == null)
+                    !Order().SequenceEqual(initialOrder) || rows.All(r => r.Colors[nameof(Row.FirstPoint)] == null))
                     throw new InvalidDataException("下位点の列・並べ替え・順位の連動に失敗しました。");
                 window.Table.Items.SortDescriptions.Clear();
                 graph.First.Text = "1";
@@ -88,11 +91,23 @@ public partial class QualityStatisticsWindow
                 Directory.CreateDirectory(directory);
                 using (var file = File.Create(Path.Combine(directory, "statistics.png"))) encoder.Save(file);
                 graph.ShowAll.IsChecked = false;
-                window.ClearSelection.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                window.Table.Items.SortDescriptions.Add(new SortDescription("Stats.Name", ListSortDirection.Descending));
+                var descending = Order();
+                var selected = window.Selected!.Stats.Video.Id;
+                window.Metric.SelectedIndex = 2;
+                window.UpdateLayout();
+                if (!Order().SequenceEqual(descending) || window.Selected?.Stats.Video.Id != selected)
+                    throw new InvalidDataException("指標切り替え後の順序・選択の維持に失敗しました。");
+                var cell = window.Table.Columns[0].GetCellContent(window.Selected)!;
+                cell.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                    Environment.TickCount, System.Windows.Input.MouseButton.Left)
+                    { RoutedEvent = UIElement.PreviewMouseDownEvent });
+                if (window.Table.SelectedItems.Count != 0)
+                    throw new InvalidDataException("選択行の再クリックによる解除に失敗しました。");
                 window.Threshold.Text = "86";
                 window.Metric.SelectedIndex = 1;
                 curves = graph.Plot.Children.OfType<System.Windows.Shapes.Path>().ToArray();
-                if (window.Selected != null || window.Jump.IsEnabled || graph.ShowAll.IsChecked != true ||
+                if (!Order().SequenceEqual(descending) || window.Selected != null || window.Jump.IsEnabled || graph.ShowAll.IsChecked != true ||
                     curves.Length != 3 || curves.Any(c => c.Opacity != 1) || graph.Bands.Children.Count != 0)
                     throw new InvalidDataException("選択解除後の全件表示に失敗しました。");
                 window.Table.SelectedIndex = 1;
@@ -121,7 +136,8 @@ public partial class QualityStatisticsWindow
                     window.Threshold.Text = "不正";
                     if (window.Save.IsEnabled || window.Jump.IsEnabled) throw new InvalidDataException("入力検証に失敗しました。");
                     window.Threshold.Text = "100";
-                    window.Table.Items.SortDescriptions.Add(new SortDescription("Stats.Name", ListSortDirection.Descending));
+                    if (!Order().SequenceEqual(descending) || window.Selected?.Stats.Video.Id != descending[1])
+                        throw new InvalidDataException("基準値の再入力後の順序・選択の維持に失敗しました。");
                     window.Threshold.Text = "101";
                     if (window.Selected?.Below != 1800 || !window.Csv().Split('\n')[1].Contains("比較動画3.mp4"))
                         throw new InvalidDataException("基準値・並べ替え・CSVの検証に失敗しました。");

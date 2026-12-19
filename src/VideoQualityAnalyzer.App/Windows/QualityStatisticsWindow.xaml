@@ -21,7 +21,7 @@
     SelectionMode="Single" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
    <DockPanel Grid.Row="3" Margin="0,10,0,6">
     <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
-    <Button Name="ClearSelection" DockPanel.Dock="Right" Content="選択解除" Margin="0,0,8,0" ToolTip="選択を解除して全動画を表示（Esc）"/>
+    <TextBlock DockPanel.Dock="Right" Text="選択行を再クリックで解除" Style="{StaticResource UiSmallTextStyle}" VerticalAlignment="Center" Margin="8,0,12,0"/>
     <TextBlock Name="Detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
    <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>

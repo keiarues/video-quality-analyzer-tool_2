@@ -23,7 +23,9 @@ public partial class QualityStatisticsWindow : Window
     private static string PointHeader(int? percent) => percent is int p ? $"下位{p}%点" : "下位—%点";
     private bool changingMetric;
     private bool refreshing;
-    private bool unselected;
+    private string? selectedId;
+    private readonly List<string> fileOrder;
+    private SortDescription[] fileSort = [];
     private readonly VideoDescriptor reference;
     private readonly QualityStatistics[] data;
     private readonly QualityMetric[] metrics;
@@ -41,10 +43,11 @@ public partial class QualityStatisticsWindow : Window
         InitializeComponent();
         this.reference = reference;
         this.data = data;
+        fileOrder = data.Select(item => item.Video.Id).Distinct().ToList();
         metrics = QualityMetricDisplayOrder.All.Where(m => data.Any(s => s.Result.Metric == m)).ToArray();
         Scope.Text = $"元動画　{reference.Name}　／　{data[0].Result.Selection.Description}";
         Scope.ToolTip = Scope.Text;
-        foreach (var control in new Control[] { Metric, Threshold, Save, Jump, ClearSelection }) UiTheme.ApplyStandardSizing(control);
+        foreach (var control in new Control[] { Metric, Threshold, Save, Jump }) UiTheme.ApplyStandardSizing(control);
         Metric.ItemsSource = metrics.Select(QualityMetricName.Display).ToArray();
         Metric.SelectionChanged += (_, _) => ChangeMetric();
         var textProperty = DependencyPropertyDescriptor.FromProperty(ComboBox.TextProperty, typeof(ComboBox));
@@ -60,22 +63,44 @@ public partial class QualityStatisticsWindow : Window
         Table.SelectionChanged += (_, _) =>
         {
             if (refreshing) return;
-            unselected = Selected == null;
+            selectedId = Selected?.Stats.Video.Id;
             Draw();
         };
-        ClearSelection.Click += (_, _) => Table.UnselectAll();
+        Table.PreviewMouseDown += (_, e) =>
+        {
+            if (e.ChangedButton != System.Windows.Input.MouseButton.Left || e.OriginalSource is not DependencyObject source ||
+                ItemsControl.ContainerFromElement(Table, source) is not DataGridRow { IsSelected: true }) return;
+            e.Handled = true;
+            Table.UnselectAll();
+        };
         Table.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Escape) return;
             Table.UnselectAll();
             e.Handled = true;
         };
-        Metric.SelectedIndex = Math.Max(0, Array.IndexOf(metrics, initial));
+        int index = Math.Max(0, Array.IndexOf(metrics, initial));
+        selectedId = data.First(item => item.Result.Metric == metrics[index]).Video.Id;
+        Metric.SelectedIndex = index;
+    }
+
+    private void RememberOrder()
+    {
+        // 指標に結果がない動画の位置も残し、表示中の動画だけを現在の順序に入れ替える。
+        if (Table.Items.Count > 0 && Table.Items.SortDescriptions.Count > 0)
+        {
+            var visible = new Queue<string>(Table.Items.Cast<Row>().Select(row => row.Stats.Video.Id));
+            var ids = visible.ToHashSet();
+            for (int i = 0; i < fileOrder.Count; i++)
+                if (ids.Contains(fileOrder[i])) fileOrder[i] = visible.Dequeue();
+            fileSort = Table.Items.SortDescriptions.ToArray();
+        }
     }
 
     private void ChangeMetric()
     {
         refreshing = true;
+        RememberOrder();
         Table.ItemsSource = null;
         Table.Columns.Clear();
         void Column(string label, string path, string? format = null)
@@ -130,7 +155,7 @@ public partial class QualityStatisticsWindow : Window
             && double.IsFinite(value);
         Save.IsEnabled = valid;
         Graph.Error.Text = valid ? "" : "数値を入力してください。";
-        var id = Selected?.Stats.Video.Id;
+        RememberOrder();
         refreshing = true;
         if (!valid)
         {
@@ -140,13 +165,21 @@ public partial class QualityStatisticsWindow : Window
             return;
         }
         thresholds[Current] = value;
-        var order = Table.Items.SortDescriptions.ToArray();
-        var rows = data.Where(s => s.Result.Metric == Current).Select(s => new Row(s, s.Below(value),
+        var byId = data.Where(s => s.Result.Metric == Current).ToDictionary(s => s.Video.Id);
+        var rows = fileOrder.Where(byId.ContainsKey).Select(id => byId[id]).Select(s => new Row(s, s.Below(value),
             first is int p ? s.Percentile(p) : null, second is int q ? s.Percentile(q) : null)).ToArray();
         RankRows(rows);
         Table.ItemsSource = rows;
-        foreach (var sort in order) Table.Items.SortDescriptions.Add(sort);
-        Table.SelectedItem = unselected ? null : rows.FirstOrDefault(r => r.Stats.Video.Id == id) ?? rows[0];
+        // 再集計で変わる列には再ソートをかけない。
+        if (fileSort.Any(sort => sort.PropertyName is not ("Stats.Name" or "Stats.Group" or "Stats.Video.Codec" or "Stats.Video.AverageBitrateKbps")))
+            fileSort = [];
+        foreach (var column in Table.Columns) column.SortDirection = null;
+        foreach (var sort in fileSort)
+        {
+            Table.Items.SortDescriptions.Add(sort);
+            Table.Columns.First(c => c.SortMemberPath == sort.PropertyName).SortDirection = sort.Direction;
+        }
+        Table.SelectedItem = rows.FirstOrDefault(r => r.Stats.Video.Id == selectedId);
         refreshing = false;
         Draw();
     }
@@ -192,7 +225,6 @@ public partial class QualityStatisticsWindow : Window
     {
         var s = Selected?.Stats;
         Jump.IsEnabled = s?.MinimumSeconds != null;
-        ClearSelection.IsEnabled = s != null;
         Detail.Text = s == null ? (Save.IsEnabled ? "未選択　全動画を表示中。行を選ぶと下位ラインと最低値を表示します。" : "") : $"{s.Name}" +
             (s.MinimumSeconds is double time ? $"　 最低値の位置　#{s.MinimumFrame}（{time:F3} 秒）" : "　 有限値なし");
         Detail.ToolTip = Detail.Text;
