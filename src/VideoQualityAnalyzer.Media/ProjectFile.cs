@@ -19,6 +19,12 @@ public sealed record ProjectData(string? ReferenceId, ProjectVideo[] Videos, Pro
 
 public static class ProjectFile
 {
+    public static string DefaultFileName(string? referencePath)
+    {
+        var name = Path.GetFileNameWithoutExtension(referencePath);
+        return string.IsNullOrWhiteSpace(name) ? "VQA-Project.vqap" : $"VQA-Project_{name}.vqap";
+    }
+
     private sealed record Document(int Version, string? AppVersion, DateTimeOffset Saved, ProjectData Data);
     private static readonly JsonSerializerOptions Options = new()
     {

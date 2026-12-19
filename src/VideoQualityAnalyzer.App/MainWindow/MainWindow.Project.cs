@@ -75,7 +75,8 @@ public partial class MainWindow
         {
             var dialog = new SaveFileDialog { Filter = ProjectFilter, DefaultExt = ".vqap",
                 Title = "プロジェクトを保存（動画本体を含まず、フルパスを記録します）",
-                FileName = Path.GetFileName(path) ?? "動画評価.vqap" };
+                FileName = Path.GetFileName(path) ?? ProjectFile.DefaultFileName(
+                    videos.FirstOrDefault(v => v.Descriptor.Id == referenceId)?.Descriptor.Path) };
             if (dialog.ShowDialog(this) != true) return false;
             path = dialog.FileName;
         }

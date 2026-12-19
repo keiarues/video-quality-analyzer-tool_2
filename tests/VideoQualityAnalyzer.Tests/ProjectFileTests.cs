@@ -12,6 +12,14 @@ public sealed class ProjectFileTests
     [TestCleanup]
     public void Cleanup() => root.Delete(true);
 
+    [TestMethod]
+    public void DefaultNameUsesReferenceStem()
+    {
+        Assert.AreEqual("VQA-Project_夜景 4K.v2.vqap",
+            ProjectFile.DefaultFileName(Path.Combine(root.FullName, "夜景 4K.v2.mp4")));
+        Assert.AreEqual("VQA-Project.vqap", ProjectFile.DefaultFileName(null));
+    }
+
     private ProjectData Sample()
     {
         VideoDescriptor Video(string id) => new(id, Path.Combine(root.FullName, id + ".mp4"), 640, 360, "av1",
