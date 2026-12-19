@@ -23,7 +23,7 @@ public partial class QualityStatisticsWindow : Window
     private static string PointHeader(int? percent) => percent is int p ? $"下位{p}%点" : "下位—%点";
     private bool changingMetric;
     private bool refreshing;
-    private string? selectedId;
+    private readonly List<string> selectedIds = [];
     private readonly List<string> fileOrder;
     private readonly Dictionary<string, QualityCsvItem> files;
     private SortDescription[] fileSort = [];
@@ -36,7 +36,8 @@ public partial class QualityStatisticsWindow : Window
         [QualityMetric.Psnr] = 35, [QualityMetric.Xpsnr] = 35
     };
     private QualityMetric Current => metrics[Metric.SelectedIndex];
-    private Row? Selected => Table.SelectedItem as Row;
+    private Row? Selected => Table.SelectedItems.Cast<Row>().LastOrDefault(r => r.Stats != null)
+        ?? Table.SelectedItems.Cast<Row>().LastOrDefault();
     public QualityStatistics? Target { get; private set; }
 
     public QualityStatisticsWindow(VideoDescriptor reference, QualityStatistics[] data, QualityMetric initial, QualityCsvItem[] registered)
@@ -62,13 +63,28 @@ public partial class QualityStatisticsWindow : Window
             textProperty.AddValueChanged(box, Refresh);
             Closed += (_, _) => textProperty.RemoveValueChanged(box, Refresh);
         }
-        Table.SelectionChanged += (_, _) =>
+        Table.SelectionChanged += (_, e) =>
         {
-            if (refreshing) return;
-            selectedId = Selected?.File.Video.Id;
+            if (refreshing || e.OriginalSource != Table) return;
+            selectedIds.Clear();
+            selectedIds.AddRange(Table.SelectedItems.Cast<Row>().Select(row => row.File.Video.Id));
             Draw();
         };
         Table.PreviewMouseDown += FileListSelection.DeselectOnRepeatClick;
+        Table.PreviewMouseDown += (_, e) =>
+        {
+            if (e.ChangedButton != System.Windows.Input.MouseButton.Left) return;
+            var node = e.OriginalSource as DependencyObject;
+            while (node != null && node != Table)
+            {
+                if (node is DataGridRow or System.Windows.Controls.Primitives.DataGridColumnHeadersPresenter
+                    or System.Windows.Controls.Primitives.ScrollBar or System.Windows.Controls.Primitives.ButtonBase) return;
+                node = VisualTreeHelper.GetParent(node);
+            }
+            if (node != Table) return;
+            Table.UnselectAll();
+            e.Handled = true;
+        };
         Table.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Escape) return;
@@ -76,7 +92,8 @@ public partial class QualityStatisticsWindow : Window
             e.Handled = true;
         };
         int index = Math.Max(0, Array.IndexOf(metrics, initial));
-        selectedId = data.FirstOrDefault(item => item.Result.Metric == metrics[index])?.Video.Id;
+        if (data.FirstOrDefault(item => item.Result.Metric == metrics[index]) is { } initialRow)
+            selectedIds.Add(initialRow.Video.Id);
         Metric.SelectedIndex = index;
     }
 
@@ -212,7 +229,8 @@ public partial class QualityStatisticsWindow : Window
             Table.Items.SortDescriptions.Add(sort);
             Table.Columns.First(c => c.SortMemberPath == sort.PropertyName).SortDirection = sort.Direction;
         }
-        Table.SelectedItem = rows.FirstOrDefault(r => r.File.Video.Id == selectedId);
+        var rowsById = rows.ToDictionary(r => r.File.Video.Id);
+        foreach (var id in selectedIds) Table.SelectedItems.Add(rowsById[id]);
         refreshing = false;
         Draw();
     }
@@ -262,8 +280,10 @@ public partial class QualityStatisticsWindow : Window
             (s.MinimumSeconds is double time ? $"　 最低値の位置　#{s.MinimumFrame}（{time:F3} 秒）" : "　 有限値なし");
         if (Selected is { Stats: null } missing)
             Detail.Text = $"{missing.File.Video.Name}　この指標は未評価です。";
+        if (Table.SelectedItems.Count > 1)
+            Detail.Text = $"{Table.SelectedItems.Count}本選択　下位点・最低値の対象：{Detail.Text}";
         Detail.ToolTip = Detail.Text;
-        Graph.Update(s, Table.Items.Count > 0 ? data.Where(item => item.Result.Metric == Current).ToArray() : [], reference.Duration.TotalSeconds, thresholds[Current]);
+        Graph.Update(s, selectedIds.ToHashSet(), Table.Items.Count > 0 ? data.Where(item => item.Result.Metric == Current).ToArray() : [], reference.Duration.TotalSeconds, thresholds[Current]);
     }
 
     internal string Csv() => QualityCsvExporter.Statistics(reference,

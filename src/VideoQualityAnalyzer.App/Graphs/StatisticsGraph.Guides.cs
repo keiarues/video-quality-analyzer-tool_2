@@ -92,7 +92,7 @@ public partial class StatisticsGraph
         if (dragging is not { } guide) return;
         var top = Math.Clamp(originalY + y - startY, plotArea.Top, plotArea.Bottom);
         var value = maximum - (top - plotArea.Top) / plotArea.Height * (maximum - minimum);
-        int digits = displayed[0].Result.Metric == QualityMetric.Ssim ? 5 : 2;
+        int digits = items[0].Result.Metric == QualityMetric.Ssim ? 5 : 2;
         if (guide.Box == Threshold)
         {
             value = Math.Clamp(Math.Round(value, digits), minimum, maximum);

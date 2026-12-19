@@ -45,12 +45,12 @@ public partial class QualityStatisticsWindow
             try
             {
                 var grid = window.Table;
-                grid.SelectionMode = DataGridSelectionMode.Extended;
+                if (grid.SelectionMode != DataGridSelectionMode.Extended)
+                    throw new InvalidDataException("複数選択が無効です。");
                 grid.SelectedItems.Add(grid.Items[1]);
                 ClickRow(grid, grid.Items[1]);
                 if (grid.SelectedItems.Count != 1 || grid.SelectedItem != grid.Items[0])
                     throw new InvalidDataException("複数選択からの個別解除に失敗しました。");
-                grid.SelectionMode = DataGridSelectionMode.Single;
                 graph.ShowAll.IsChecked = true;
                 graph.Smooth.IsChecked = true;
                 window.UpdateLayout();
@@ -92,7 +92,7 @@ public partial class QualityStatisticsWindow
                 graph.MoveCursor(plot.Left + plot.Width * 0.4);
                 window.UpdateLayout();
                 if (graph.Plot.Children.OfType<System.Windows.Shapes.Line>().Count(l => Equals(l.Tag, "グリッド")) != 12 ||
-                    graph.Values.Children.Count != 3 || graph.TimeLabel.Text != "24秒" ||
+                    graph.Values.Children.Count != 1 || graph.TimeLabel.Text != "24秒" ||
                     !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.Contains("比較動画1.mp4") ||
                     !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith(window.Selected!.Stats!.Minimum!.Value.ToString("F4")))
                     throw new InvalidDataException("目盛り・時刻・ファイル名・評価値の検証に失敗しました。");
@@ -126,7 +126,30 @@ public partial class QualityStatisticsWindow
                 png.Frames.Add(BitmapFrame.Create(capture));
                 using (var file = File.Create(Path.Combine(directory, $"tooltip-{DisplayStyleSettings.ActivePalette}.png"))) png.Save(file);
                 tip.IsOpen = false;
+                grid.SelectedItems.Add(grid.Items[1]);
+                window.Threshold.Text = "86";
+                if (grid.SelectedItems.Count != 2 || !ReferenceEquals(window.Selected, grid.Items[1]) ||
+                    graph.Values.Children.Count != 2 || graph.Values.Children.OfType<TextBlock>().Any(l => l.Text.Contains("比較動画3.mp4")) ||
+                    graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count(p => p.Opacity == 1) != 2 ||
+                    graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count(p => p.Opacity == 0.2) != 2)
+                    throw new InvalidDataException("複数選択と時刻表示の連動に失敗しました。");
+                window.UpdateLayout();
+                var multi = new RenderTargetBitmap(image.PixelWidth, image.PixelHeight, 96, 96, PixelFormats.Pbgra32);
+                multi.Render((Visual)window.Content);
+                var multiEncoder = new PngBitmapEncoder();
+                multiEncoder.Frames.Add(BitmapFrame.Create(multi));
+                using (var file = File.Create(Path.Combine(directory, "statistics-multi.png"))) multiEncoder.Save(file);
                 graph.ShowAll.IsChecked = false;
+                window.Metric.SelectedIndex = 1;
+                window.UpdateLayout();
+                if (grid.SelectedItems.Count != 2 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 4)
+                    throw new InvalidDataException("指標変更後の複数選択に失敗しました。");
+                var blank = (UIElement)grid.InputHitTest(new Point(20, grid.ActualHeight - 24));
+                blank.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                    Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
+                if (grid.SelectedItems.Count != 0 || graph.Values.Children.Count != 3 || graph.ShowAll.IsChecked != true)
+                    throw new InvalidDataException("一覧の空白クリックで全件表示に戻りませんでした。");
+                grid.SelectedIndex = 0;
                 window.Table.Items.SortDescriptions.Add(new SortDescription("File.Video.Name", ListSortDirection.Descending));
                 var descending = Order();
                 var selected = window.Selected!.File.Video.Id;

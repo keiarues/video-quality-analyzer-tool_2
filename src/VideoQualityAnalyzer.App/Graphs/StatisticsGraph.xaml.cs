@@ -10,6 +10,8 @@ namespace VideoQualityAnalyzer.App;
 public partial class StatisticsGraph : UserControl
 {
     private QualityStatistics? selected;
+    private HashSet<string> selectedIds = [];
+    private bool IsSelected(QualityStatistics item) => selectedIds.Contains(item.Video.Id);
     private QualityStatistics[] items = [];
     private double seconds, limit, duration;
     private double? cursorTime;
@@ -123,15 +125,16 @@ public partial class StatisticsGraph : UserControl
     internal int? FirstPercent => Percent(First);
     internal int? SecondPercent => Percent(Second);
 
-    internal void Update(QualityStatistics? selection, QualityStatistics[] results, double duration, double threshold)
+    internal void Update(QualityStatistics? selection, HashSet<string> ids, QualityStatistics[] results, double duration, double threshold)
     {
-        if (selected != null) showAllWhenSelected = ShowAll.IsChecked == true;
+        if (selectedIds.Count > 0) showAllWhenSelected = ShowAll.IsChecked == true;
         selected = selection;
-        ShowAll.IsEnabled = selection != null;
+        selectedIds = ids;
+        ShowAll.IsEnabled = ids.Count > 0;
         items = results;
         seconds = duration;
         limit = threshold;
-        var showAll = selection == null || showAllWhenSelected;
+        var showAll = ids.Count == 0 || showAllWhenSelected;
         if (ShowAll.IsChecked == showAll) Draw();
         else ShowAll.IsChecked = showAll;
     }
@@ -168,7 +171,8 @@ public partial class StatisticsGraph : UserControl
         Read(Second, SecondPercent, SecondValue, palette.Series[2]);
         bool Valid(QualityStatistics item) => item.Minimum.HasValue && item.Rate > 0;
         var series = items.Where(item => Valid(item)
-            && (s == null || ShowAll.IsChecked == true || item == s)).OrderBy(item => item == s).ToArray();
+            && (ShowAll.IsChecked == true || IsSelected(item)))
+            .OrderBy(IsSelected).ThenBy(item => item == s).ToArray();
         if (series.Length == 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 110) return;
         var (min, max) = QualityGraphScale.VerticalRange(series.SelectMany(item =>
             new[] { item.Minimum!.Value, item.Maximum!.Value }));
@@ -217,23 +221,26 @@ public partial class StatisticsGraph : UserControl
                 Flush();
             }
             Plot.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Stroke = brush,
-                Opacity = raw ? 0.2 : s == null || item == s ? 1 : 0.28, StrokeThickness = item == s && !raw ? 1.8 : 1,
+                Opacity = raw ? 0.2 : selectedIds.Count == 0 || IsSelected(item) ? 1 : 0.28, StrokeThickness = IsSelected(item) && !raw ? 1.8 : 1,
                 ToolTip = item.Name });
         }
         var smooth = Smooth.IsChecked == true;
         Brush ColorFor(int index) => s == null ? palette.Series[index % palette.Series.Length] :
             series[index] == s ? UiTheme.Emphasis :
             palette.Series[1 + index % (palette.Series.Length - 1)];
-        if (smooth && s != null && Valid(s))
-            Curve(s, s.Result.Frames, UiTheme.Emphasis, true);
+        if (smooth)
+            for (int i = 0; i < series.Length; i++)
+                if (IsSelected(series[i])) Curve(series[i], series[i].Result.Frames, ColorFor(i), true);
         for (int i = 0; i < series.Length; i++)
         {
             var item = series[i];
             var frames = item.Result.Frames;
             Curve(item, smooth ? FrameGraphSmoothing.Average(frames, item.Rate) : frames, ColorFor(i), false);
         }
-        displayed = series.Reverse().ToArray();
-        for (int i = series.Length - 1; i >= 0; i--)
+        var readout = Enumerable.Range(0, series.Length).Reverse()
+            .Where(i => selectedIds.Count == 0 || IsSelected(series[i])).ToArray();
+        displayed = readout.Select(i => series[i]).ToArray();
+        foreach (int i in readout)
             Values.Children.Add(new TextBlock { Foreground = ColorFor(i), FontSize = UiTheme.Small,
                 TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = series[i].Name });
         UpdateCursor(plot);

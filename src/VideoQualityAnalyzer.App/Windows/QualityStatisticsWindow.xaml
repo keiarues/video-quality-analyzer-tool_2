@@ -8,7 +8,7 @@
   <Grid Margin="12">
    <Grid.RowDefinitions>
     <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
-    <RowDefinition Height="Auto"/><RowDefinition Height="1.2*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/><RowDefinition Height="1.2*"/><RowDefinition Height="Auto"/>
    </Grid.RowDefinitions>
    <TextBlock Name="Scope" Style="{StaticResource UiSectionStyle}" TextTrimming="CharacterEllipsis"/>
    <DockPanel Grid.Row="1" Margin="0,10" LastChildFill="False">
@@ -18,19 +18,15 @@
     <TextBlock VerticalAlignment="Center" Margin="10,0" Text="緑は上位、橙は下位（各3位まで）" ToolTip="kbps・標準偏差・基準割れは小さい順、他は大きい順です。同値は同色で、両端から同順位の値は無着色です。"/>
    </DockPanel>
    <DataGrid Grid.Row="2" Name="Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
-    SelectionMode="Single" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
+    SelectionMode="Extended" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
    <DockPanel Grid.Row="3" Margin="0,10,0,6">
     <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
-    <TextBlock DockPanel.Dock="Right" Text="選択行を再クリックで解除" Style="{StaticResource UiSmallTextStyle}" VerticalAlignment="Center" Margin="8,0,12,0"/>
+    <TextBlock DockPanel.Dock="Right" Text="Ctrl・Shiftで複数選択　空白クリックで全解除" Style="{StaticResource UiSmallTextStyle}" VerticalAlignment="Center" Margin="8,0,12,0"/>
     <TextBlock Name="Detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
    <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>
-   <TextBlock Grid.Row="5" TextWrapping="Wrap" Style="{StaticResource UiSmallTextStyle}" Margin="0,6">
-    水平線・ラベルを上下にドラッグして基準値や下位％を変更。右クリックで取消。ほかの位置をクリックすると時刻と評価値を表示。青線・色帯・最低点は選択動画が基準です。
-   </TextBlock>
-   <DockPanel Grid.Row="6">
+   <DockPanel Grid.Row="5" Margin="0,6,0,0" LastChildFill="False">
     <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>
-    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="分布と標準偏差は有限値のみで集計します。基準割れは基準値を下回ったフレーム数です。割合は評価済みの全フレームが分母です。"/>
    </DockPanel>
   </Grid>
  </Grid>
