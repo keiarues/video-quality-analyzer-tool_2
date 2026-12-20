@@ -140,7 +140,7 @@ public partial class QualityStatisticsWindow
                 window.UpdateLayout();
                 if (graph.Plot.Children.OfType<System.Windows.Shapes.Line>().Count(l => Equals(l.Tag, "グリッド")) != 12 ||
                     graph.Values.Children.Count != 1 || graph.TimeLabel.Text != "24秒" ||
-                    !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.Contains("比較動画1.mp4") ||
+                    ((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.Contains("比較動画1.mp4") ||
                     !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith(window.Selected!.Stats!.Minimum!.Value.ToString("F4")))
                     throw new InvalidDataException("目盛り・時刻・ファイル名・評価値の検証に失敗しました。");
                 graph.MoveCursor(plot.Right + 10);
@@ -194,6 +194,8 @@ public partial class QualityStatisticsWindow
                 grid.Columns[2].DisplayIndex = 1;
                 grid.Columns[2].Width = new DataGridLength(110);
                 graph.ShowAll.IsChecked = false;
+                if (!graph.Values.Children.OfType<TextBlock>().All(l => l.Text.Contains(".mp4")))
+                    throw new InvalidDataException("選択表示のファイル名がありません。");
                 window.Metric.SelectedIndex = 1;
                 window.UpdateLayout();
                 if (grid.Columns[2].DisplayIndex != 1 || grid.Columns[2].Width.Value != 110)
@@ -203,7 +205,7 @@ public partial class QualityStatisticsWindow
                 var blank = (UIElement)grid.InputHitTest(new Point(20, grid.ActualHeight - 24));
                 blank.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
                     Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
-                if (grid.SelectedItems.Count != 0 || graph.Values.Children.Count != 3 || graph.ShowAll.IsChecked != false || !graph.ShowAll.IsEnabled)
+                if (grid.SelectedItems.Count != 0 || graph.Values.Children.Count != 3 || graph.Values.Children.OfType<TextBlock>().Any(l => l.Text.Contains(".mp4")) || graph.ShowAll.IsChecked != false || !graph.ShowAll.IsEnabled)
                     throw new InvalidDataException("一覧の空白クリックで全件表示に戻りませんでした。");
                 var toggle = (System.Windows.Automation.Provider.IToggleProvider)
                     new System.Windows.Automation.Peers.CheckBoxAutomationPeer(graph.ShowAll);

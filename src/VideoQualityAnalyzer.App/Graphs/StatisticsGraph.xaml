@@ -9,23 +9,24 @@
    <CheckBox MinWidth="0" Name="Smooth" Content="移動平均線" ToolTip="約1秒の移動平均と選択動画の薄い元データを表示" VerticalAlignment="Center" Margin="0,0,8,0"/>
    <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
     <TextBlock Text="基準値" VerticalAlignment="Center"/>
-    <ComboBox Name="Threshold" Width="90" IsEditable="True" IsTextSearchEnabled="False" ToolTip="候補から選択、または数値を直接入力" Margin="3,0"/>
+    <ComboBox Name="Threshold" Width="82" IsEditable="True" IsTextSearchEnabled="False" ToolTip="候補から選択、または数値を直接入力" Margin="3,0"/>
     <TextBlock Name="Unit" VerticalAlignment="Center"/>
    </StackPanel>
    <TextBlock Text="下位" VerticalAlignment="Center"/>
-   <ComboBox Name="First" IsEditable="True" IsTextSearchEnabled="False" Width="76" Margin="3,0"/>
+   <ComboBox Name="First" IsEditable="True" IsTextSearchEnabled="False" Width="80" Margin="3,0"/>
    <Border BorderBrush="{DynamicResource GraphSeries2Brush}" BorderThickness="0,0,0,2"><TextBlock Name="FirstValue" VerticalAlignment="Center"/></Border>
    <TextBlock Name="SecondCaption" Text="下位" VerticalAlignment="Center" Margin="6,0,0,0"/>
-   <ComboBox Name="Second" IsEditable="True" IsTextSearchEnabled="False" Width="76" Margin="3,0"/>
+   <ComboBox Name="Second" IsEditable="True" IsTextSearchEnabled="False" Width="80" Margin="3,0"/>
    <Border BorderBrush="{DynamicResource GraphSeries3Brush}" BorderThickness="0,0,0,2"><TextBlock Name="SecondValue" VerticalAlignment="Center"/></Border>
    </StackPanel>
-   <Grid Name="ZoomBar" Margin="8,0,0,0" MaxWidth="390" HorizontalAlignment="Stretch">
+   <Grid Margin="4,0,0,0">
+   <Grid Name="ZoomBar" Width="400" HorizontalAlignment="Right">
     <Grid.ColumnDefinitions>
      <ColumnDefinition Width="*"/>
      <ColumnDefinition Width="Auto"/>
     </Grid.ColumnDefinitions>
-    <Slider Name="ZoomSlider" Minimum="100" Maximum="1000" Value="100" TickFrequency="10" SmallChange="10"
-     LargeChange="100" IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="時間軸の倍率"
+    <Slider Name="ZoomSlider" MinWidth="0" Minimum="0" Maximum="1" SmallChange="0.01"
+     LargeChange="0.1" VerticalAlignment="Center" AutomationProperties.Name="時間軸の拡大縮小"
      ToolTip="時間軸を拡大・縮小（グラフ上でCtrl＋ホイール）"/>
     <StackPanel Grid.Column="1" Orientation="Horizontal">
      <StackPanel.Resources>
@@ -35,11 +36,13 @@
        <Setter Property="MinWidth" Value="0"/>
       </Style>
      </StackPanel.Resources>
-     <TextBlock Name="ZoomLabel" Text="100%" Width="46" TextAlignment="Center" VerticalAlignment="Center"/>
-     <Button Name="Fit" Content="⛶" ToolTip="画面に合わせる" AutomationProperties.Name="画面に合わせる"/>
-     <Button Name="Zoom150" Content="150%"/>
-     <Button Name="Zoom200" Content="200%"/>
+     <ComboBox Name="RangeBox" Width="99" Margin="4,0,0,0" IsEditable="True" IsTextSearchEnabled="False"
+      AutomationProperties.Name="表示時間" ToolTip="表示時間を選択、または入力してEnter（例：90、1.5分、10秒）。単位なしは秒。"/>
+     <Button Name="Fit" Content="全体" ToolTip="画面に合わせる"/>
+     <Button Name="Minute" Content="1分"/>
+     <Button Name="TenSeconds" Content="10秒"/>
     </StackPanel>
+   </Grid>
    </Grid>
   </DockPanel>
   <ScrollBar Name="Timeline" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,3,0,0"

@@ -12,9 +12,10 @@ public partial class StatisticsGraph
     private Gesture gesture;
     private Point origin;
     private double originalStart, start, lastDuration;
-    private int zoom = 100, wheelDelta;
+    private int wheelDelta;
+    private double? requestedSpan;
     private bool syncing, compact;
-    private double Span => duration * (100d / zoom);
+    private double Span => Math.Min(duration, requestedSpan ?? duration);
     private double LastStart => Math.Max(0, duration - Span);
     private bool VisibleAt(double time) => time >= start - 1e-9 && time <= start + Span + 1e-9;
     private double Fraction(double x) => Math.Clamp((x - plotArea.Left) / plotArea.Width, 0, 1);
@@ -33,23 +34,43 @@ public partial class StatisticsGraph
 
     private void InitializeZoom()
     {
-        Fit.Click += (_, _) => SetZoom(100);
-        Zoom150.Click += (_, _) => SetZoom(150);
-        Zoom200.Click += (_, _) => SetZoom(200);
+        UiTheme.ApplyStandardSizing(RangeBox);
+        foreach (int seconds in new[] { 0, 3600, 1800, 1200, 600, 300, 180, 60, 30, 20, 10, 5, 3, 1 })
+            RangeBox.Items.Add(new ComboBoxItem { Content = seconds == 0 ? "全体" : FormatSpan(seconds), Tag = seconds });
+        RangeBox.SelectionChanged += (_, _) =>
+        {
+            if (!syncing && RangeBox.SelectedItem is ComboBoxItem { Tag: int value })
+                SetSpan(value == 0 ? duration : value);
+        };
+        RangeBox.PreviewKeyDown += (_, e) =>
+        {
+            if (RangeBox.IsDropDownOpen || e.Key is not (Key.Enter or Key.Escape)) return;
+            CommitRange(e.Key == Key.Enter);
+            e.Handled = true;
+        };
+        RangeBox.LostKeyboardFocus += (_, _) =>
+        {
+            if (!RangeBox.IsKeyboardFocusWithin && !RangeBox.IsDropDownOpen) CommitRange(true);
+        };
+        Fit.Click += (_, _) => SetSpan(duration);
+        Minute.Click += (_, _) => SetSpan(60);
+        TenSeconds.Click += (_, _) => SetSpan(10);
         ZoomSlider.ValueChanged += (_, e) =>
         {
-            if (!syncing) SetZoom((int)Math.Round(e.NewValue / 10) * 10);
+            if (!syncing) SetSpan(Math.Pow(duration, 1 - e.NewValue));
         };
+        Options.SizeChanged += (_, _) => ResizeZoomBar();
         Timeline.ValueChanged += (_, e) =>
         {
             if (!syncing) PanTo(e.NewValue);
         };
         SizeChanged += (_, _) =>
         {
-            var narrow = ActualWidth < 800;
+            var narrow = ActualWidth < 860;
             ShowAll.Content = narrow ? "全表示" : "全グラフ表示";
             Smooth.Content = narrow ? "平均線" : "移動平均線";
-            Threshold.Width = narrow ? 74 : 90;
+            ResizeZoomBar();
+            Threshold.Width = 82;
             First.Padding = Second.Padding = Threshold.Padding = new Thickness(2, 2, 2, 2);
             SecondCaption.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
             ShowAll.Margin = Smooth.Margin = new Thickness(0, 0, narrow ? 4 : 8, 0);
@@ -94,7 +115,7 @@ public partial class StatisticsGraph
             var point = e.GetPosition(Plot);
             if (Plot.IsMouseCaptured) MoveGesture(point);
             else Plot.Cursor = HitGuide(point) != null ? Cursors.SizeNS :
-                zoom > 100 && !OnCursor(point) ? Cursors.Hand : Cursors.SizeWE;
+                LastStart > 0 && !OnCursor(point) ? Cursors.Hand : Cursors.SizeWE;
         };
         Plot.MouseLeftButtonUp += (_, e) =>
         {
@@ -111,13 +132,42 @@ public partial class StatisticsGraph
         };
     }
 
+    private void ResizeZoomBar()
+    {
+        ZoomBar.Width = Math.Clamp(ActualWidth - Options.ActualWidth - 4, 0, 400);
+        Minute.Visibility = TenSeconds.Visibility = ZoomBar.Width < 270 ? Visibility.Collapsed : Visibility.Visible;
+        RangeBox.Width = ZoomBar.Width < 270 ? 96 : 122;
+    }
+
+    private static string FormatSpan(double value) => value % 60 == 0 ? $"{value / 60:0}分" : $"{value:0.###}秒";
+    private string RangeText => LastStart == 0 ? "全体" : FormatSpan(Span);
+
+    private void CommitRange(bool apply)
+    {
+        if (syncing || duration <= 0) return;
+        var text = RangeBox.Text.Trim();
+        if (apply && text == RangeText) return;
+        if (apply && text == "全体") SetSpan(duration);
+        else if (apply)
+        {
+            bool minutes = text.EndsWith('分');
+            if (minutes || text.EndsWith('秒')) text = text[..^1];
+            if (double.TryParse(text, System.Globalization.NumberStyles.Float, null, out var value))
+            {
+                value *= minutes ? 60 : 1;
+                if (value >= 1 && value <= duration) SetSpan(value);
+            }
+        }
+        RangeBox.Text = RangeText;
+    }
+
     private void SetDuration(double total)
     {
         duration = total;
         if (duration > 0)
         {
             if (lastDuration > 0 && lastDuration != total)
-                start += (lastDuration - total) * 50 / zoom;
+                start += (Math.Min(lastDuration, requestedSpan ?? lastDuration) - Span) / 2;
             lastDuration = duration;
             start = Math.Clamp(start, 0, LastStart);
         }
@@ -125,8 +175,13 @@ public partial class StatisticsGraph
         try
         {
             ZoomBar.IsEnabled = duration > 0;
-            ZoomSlider.Value = zoom;
-            ZoomLabel.Text = $"{zoom}%";
+            Minute.IsEnabled = duration >= 60;
+            TenSeconds.IsEnabled = duration >= 10;
+            ZoomSlider.IsEnabled = duration > 1;
+            ZoomSlider.Value = LastStart > 0 ? 1 - Math.Log(Span) / Math.Log(duration) : 0;
+            foreach (ComboBoxItem option in RangeBox.Items)
+                option.IsEnabled = (int)option.Tag <= duration;
+            if (RangeBox.Text != RangeText) RangeBox.Text = RangeText;
             Timeline.IsEnabled = LastStart > 0;
             Timeline.Maximum = LastStart;
             Timeline.ViewportSize = Span;
@@ -137,13 +192,13 @@ public partial class StatisticsGraph
         finally { syncing = false; }
     }
 
-    private void SetZoom(int percent, double? anchor = null)
+    private void SetSpan(double value, double? anchor = null)
     {
         if (duration <= 0 || gesture != Gesture.None) return;
         var position = anchor ?? (cursorTime is double time && VisibleAt(time) ?
             Math.Clamp((time - start) / Span, 0, 1) : 0.5);
         double oldSpan = Span;
-        zoom = Math.Clamp(percent, 100, 1000);
+        requestedSpan = value >= duration || duration <= 1 ? null : Math.Max(1, value);
         start = Math.Clamp(start + position * (oldSpan - Span), 0, LastStart);
         Draw();
     }
@@ -154,7 +209,7 @@ public partial class StatisticsGraph
         wheelDelta += delta;
         var steps = wheelDelta / Mouse.MouseWheelDeltaForOneLine;
         wheelDelta %= Mouse.MouseWheelDeltaForOneLine;
-        if (steps != 0) SetZoom(zoom + steps * 10, Fraction(x));
+        if (steps != 0) SetSpan(Span / Math.Pow(1.25, steps), Fraction(x));
     }
 
     private void PanTo(double seconds)
@@ -177,7 +232,7 @@ public partial class StatisticsGraph
             gesture = Gesture.Guide;
             BeginGuide(guide, point.Y);
         }
-        else if (guide != null || (zoom > 100 && !OnCursor(point)))
+        else if (guide != null || (LastStart > 0 && !OnCursor(point)))
             gesture = Gesture.Pending;
         else
         {
