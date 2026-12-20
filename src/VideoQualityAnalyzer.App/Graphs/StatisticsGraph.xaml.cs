@@ -47,16 +47,15 @@ public partial class StatisticsGraph : UserControl
         CursorLine.Y1 = area.Top;
         CursorLine.Y2 = area.Bottom;
         TimeLabel.Text = $"{time:0.###}秒";
-        bool hideNames = ShowAll.IsChecked == true || selectedIds.Count == 0 || items.All(IsSelected);
         for (int i = 0; i < displayed.Length; i++)
         {
             var item = displayed[i];
             // 右端ちょうどでは、直前のフレームを参照する。
             var sample = Math.Abs(time - duration) < 1e-9 ? Math.Max(0, time - 0.00001) : time;
             var value = QualityGraphPanel.FrameValueAt(item.Result, item.Video, sample);
-            ((TextBlock)Values.Children[i]).Text = hideNames ? value : $"{value}　{item.Name}";
+            ((TextBlock)Values.Children[i]).Text = $"{value}　{item.Name}";
         }
-        Readout.Width = Math.Min(hideNames ? 108 : 260, Math.Max(60, area.Width / 2 - 12));
+        Readout.Width = Math.Min(displayed.Length == 0 ? 108 : 260, Math.Max(60, area.Width / 2 - 12));
         ResultsScroll.MaxHeight = Math.Max(20, area.Height - 30);
         Canvas.SetLeft(Readout, x + Readout.Width + 6 <= area.Right ? x + 6 : x - Readout.Width - 6);
         Canvas.SetTop(Readout, area.Top + 2);
@@ -208,8 +207,9 @@ public partial class StatisticsGraph : UserControl
         }
         if (compact) return;
         var readout = Enumerable.Range(0, series.Length).Reverse()
-            .Where(i => selectedIds.Count == 0 || IsSelected(series[i])).ToArray();
+            .Where(i => IsSelected(series[i])).ToArray();
         displayed = readout.Select(i => series[i]).ToArray();
+        ResultsScroll.Visibility = displayed.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         foreach (int i in readout)
             Values.Children.Add(new TextBlock { Foreground = ColorFor(i), FontSize = UiTheme.Small,
                 TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = series[i].Name });

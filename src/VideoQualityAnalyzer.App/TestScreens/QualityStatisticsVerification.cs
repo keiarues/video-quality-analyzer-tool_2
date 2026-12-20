@@ -140,7 +140,7 @@ public partial class QualityStatisticsWindow
                 window.UpdateLayout();
                 if (graph.Plot.Children.OfType<System.Windows.Shapes.Line>().Count(l => Equals(l.Tag, "グリッド")) != 12 ||
                     graph.Values.Children.Count != 1 || graph.TimeLabel.Text != "24秒" ||
-                    ((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.Contains("比較動画1.mp4") ||
+                    !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.Contains("比較動画1.mp4") ||
                     !((System.Windows.Controls.TextBlock)graph.Values.Children[0]).Text.StartsWith(window.Selected!.Stats!.Minimum!.Value.ToString("F4")))
                     throw new InvalidDataException("目盛り・時刻・ファイル名・評価値の検証に失敗しました。");
                 graph.MoveCursor(plot.Right + 10);
@@ -179,7 +179,7 @@ public partial class QualityStatisticsWindow
                 grid.SelectedItems.Add(grid.Items[1]);
                 window.Threshold.Text = "86";
                 if (grid.SelectedItems.Count != 2 || !ReferenceEquals(window.Selected, grid.Items[1]) ||
-                    graph.Values.Children.Count != 2 || graph.Values.Children.OfType<TextBlock>().Any(l => l.Text.Contains("比較動画3.mp4")) ||
+                    graph.Values.Children.Count != 2 || graph.Values.Children.OfType<TextBlock>().Any(l => !l.Text.Contains(".mp4") || l.Text.Contains("比較動画3.mp4")) ||
                     graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count(p => p.Opacity == 1) != 2 ||
                     graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count(p => p.Opacity == 0.18) != 2)
                     throw new InvalidDataException("複数選択と時刻表示の連動に失敗しました。");
@@ -205,12 +205,13 @@ public partial class QualityStatisticsWindow
                 var blank = (UIElement)grid.InputHitTest(new Point(20, grid.ActualHeight - 24));
                 blank.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
                     Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
-                if (grid.SelectedItems.Count != 0 || graph.Values.Children.Count != 3 || graph.Values.Children.OfType<TextBlock>().Any(l => l.Text.Contains(".mp4")) || graph.ShowAll.IsChecked != false || !graph.ShowAll.IsEnabled)
+                if (grid.SelectedItems.Count != 0 || graph.Values.Children.Count != 0 || graph.TimeLabel.Text != "24秒" ||
+                    graph.ResultsScroll.Visibility != Visibility.Collapsed || graph.ShowAll.IsChecked != false || !graph.ShowAll.IsEnabled)
                     throw new InvalidDataException("一覧の空白クリックで全件表示に戻りませんでした。");
                 var toggle = (System.Windows.Automation.Provider.IToggleProvider)
                     new System.Windows.Automation.Peers.CheckBoxAutomationPeer(graph.ShowAll);
                 toggle.Toggle();
-                if (graph.ShowAll.IsChecked != true || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 3)
+                if (graph.ShowAll.IsChecked != true || graph.Values.Children.Count != 0 || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 3)
                     throw new InvalidDataException("未選択時に全グラフ表示をオンにできません。");
                 grid.SelectedIndex = 0;
                 if (graph.ShowAll.IsChecked != true || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count(p => p.Opacity == 0.28) != 2)
@@ -272,7 +273,7 @@ public partial class QualityStatisticsWindow
                 }
                 grid.SelectedItems.Add(grid.Items[0]);
                 VerifyEscape(grid);
-                if (graph.Values.Children.Count != 3) throw new InvalidDataException("Esc後の全件表示に失敗しました。");
+                if (graph.Values.Children.Count != 0) throw new InvalidDataException("Esc後の時刻のみの表示に失敗しました。");
                 var mixed = new QualityStatisticsWindow(source, [data[0]], QualityMetric.Vmaf, files, ["0"]);
                 mixed.Table.SelectedIndex = 1;
                 if (mixed.Table.Items.Count != 3 || mixed.Selected?.Stats != null || mixed.Jump.IsEnabled ||
