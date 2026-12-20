@@ -147,9 +147,16 @@ public partial class QualityStatisticsWindow
                 var blank = (UIElement)grid.InputHitTest(new Point(20, grid.ActualHeight - 24));
                 blank.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
                     Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
-                if (grid.SelectedItems.Count != 0 || graph.Values.Children.Count != 3 || graph.ShowAll.IsChecked != true)
+                if (grid.SelectedItems.Count != 0 || graph.Values.Children.Count != 3 || graph.ShowAll.IsChecked != false || !graph.ShowAll.IsEnabled)
                     throw new InvalidDataException("一覧の空白クリックで全件表示に戻りませんでした。");
+                var toggle = (System.Windows.Automation.Provider.IToggleProvider)
+                    new System.Windows.Automation.Peers.CheckBoxAutomationPeer(graph.ShowAll);
+                toggle.Toggle();
+                if (graph.ShowAll.IsChecked != true || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 3)
+                    throw new InvalidDataException("未選択時に全グラフ表示をオンにできません。");
                 grid.SelectedIndex = 0;
+                if (graph.ShowAll.IsChecked != true || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count(p => p.Opacity == 0.28) != 2)
+                    throw new InvalidDataException("未選択時に設定した全グラフ表示が選択後に反映されません。");
                 window.Table.Items.SortDescriptions.Add(new SortDescription("File.Video.Name", ListSortDirection.Descending));
                 var descending = Order();
                 var selected = window.Selected!.File.Video.Id;
@@ -166,6 +173,10 @@ public partial class QualityStatisticsWindow
                 if (!Order().SequenceEqual(descending) || window.Selected != null || window.Jump.IsEnabled || graph.ShowAll.IsChecked != true ||
                     curves.Length != 3 || curves.Any(c => c.Opacity != 1) || graph.Bands.Children.Count != 0)
                     throw new InvalidDataException("選択解除後の全件表示に失敗しました。");
+                toggle.Toggle();
+                if (graph.ShowAll.IsChecked != false || !graph.ShowAll.IsEnabled ||
+                    graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 3)
+                    throw new InvalidDataException("未選択時に全グラフ表示をオフにしても全件表示が必要です。");
                 window.Table.SelectedIndex = 1;
                 if (graph.ShowAll.IsChecked != false || graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Count() != 2)
                     throw new InvalidDataException("再選択後の表示に失敗しました。");

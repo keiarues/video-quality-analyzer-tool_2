@@ -15,7 +15,6 @@ public partial class StatisticsGraph : UserControl
     private QualityStatistics[] items = [];
     private double seconds, limit, duration;
     private double? cursorTime;
-    private bool showAllWhenSelected;
     private QualityStatistics[] displayed = [];
 
     public StatisticsGraph()
@@ -127,16 +126,12 @@ public partial class StatisticsGraph : UserControl
 
     internal void Update(QualityStatistics? selection, HashSet<string> ids, QualityStatistics[] results, double duration, double threshold)
     {
-        if (selectedIds.Count > 0) showAllWhenSelected = ShowAll.IsChecked == true;
         selected = selection;
         selectedIds = ids;
-        ShowAll.IsEnabled = ids.Count > 0;
         items = results;
         seconds = duration;
         limit = threshold;
-        var showAll = ids.Count == 0 || showAllWhenSelected;
-        if (ShowAll.IsChecked == showAll) Draw();
-        else ShowAll.IsChecked = showAll;
+        Draw();
     }
 
     private void Draw()
@@ -171,7 +166,7 @@ public partial class StatisticsGraph : UserControl
         Read(Second, SecondPercent, SecondValue, palette.Series[2]);
         bool Valid(QualityStatistics item) => item.Minimum.HasValue && item.Rate > 0;
         var series = items.Where(item => Valid(item)
-            && (ShowAll.IsChecked == true || IsSelected(item)))
+            && (selectedIds.Count == 0 || ShowAll.IsChecked == true || IsSelected(item)))
             .OrderBy(IsSelected).ThenBy(item => item == s).ToArray();
         if (series.Length == 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 110) return;
         var (min, max) = QualityGraphScale.VerticalRange(series.SelectMany(item =>
