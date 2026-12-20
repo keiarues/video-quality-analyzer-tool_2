@@ -12,7 +12,7 @@ namespace VideoQualityAnalyzer.App;
 
 public partial class QualityStatisticsWindow : Window
 {
-    private sealed record Row(QualityCsvItem File, QualityStatistics? Stats, int? Below, double? FirstPoint, double? SecondPoint)
+    private sealed record Row(VideoEntry File, QualityStatistics? Stats, int? Below, double? FirstPoint, double? SecondPoint)
     {
         public Dictionary<string, Brush?> Colors { get; } = new();
         public double? Percent => Stats?.Count > 0 ? 100d * Below / Stats.Count : null;
@@ -25,8 +25,8 @@ public partial class QualityStatisticsWindow : Window
     private bool refreshing;
     private readonly List<string> selectedIds = [];
     private readonly List<string> fileOrder;
-    private readonly Dictionary<string, QualityCsvItem> files;
-    private SortDescription[] fileSort = [];
+    private readonly Dictionary<string, VideoEntry> files;
+    private SortDescription? fileSort;
     private readonly VideoDescriptor reference;
     private readonly QualityStatistics[] data;
     private readonly QualityMetric[] metrics;
@@ -40,13 +40,13 @@ public partial class QualityStatisticsWindow : Window
         ?? Table.SelectedItems.Cast<Row>().LastOrDefault();
     public QualityStatistics? Target { get; private set; }
 
-    public QualityStatisticsWindow(VideoDescriptor reference, QualityStatistics[] data, QualityMetric initial, QualityCsvItem[] registered)
+    public QualityStatisticsWindow(VideoDescriptor reference, QualityStatistics[] data, QualityMetric initial, VideoEntry[] registered, IEnumerable<string> selection)
     {
         InitializeComponent();
         this.reference = reference;
         this.data = data;
-        files = registered.ToDictionary(item => item.Video.Id);
-        fileOrder = registered.Select(item => item.Video.Id).ToList();
+        files = registered.ToDictionary(item => item.Descriptor.Id);
+        fileOrder = registered.Select(item => item.Descriptor.Id).ToList();
         metrics = QualityMetricDisplayOrder.All.Where(m => data.Length == 0 || data.Any(s => s.Result.Metric == m)).ToArray();
         Scope.Text = $"元動画　{reference.Name}　／　{data.FirstOrDefault()?.Result.Selection.Description ?? "未評価"}";
         Scope.ToolTip = Scope.Text;
@@ -67,7 +67,7 @@ public partial class QualityStatisticsWindow : Window
         {
             if (refreshing || e.OriginalSource != Table) return;
             selectedIds.Clear();
-            selectedIds.AddRange(Table.SelectedItems.Cast<Row>().Select(row => row.File.Video.Id));
+            selectedIds.AddRange(Table.SelectedItems.Cast<Row>().Select(row => row.File.Descriptor.Id));
             Draw();
         };
         Table.PreviewMouseDown += FileListSelection.DeselectOnRepeatClick;
@@ -85,48 +85,72 @@ public partial class QualityStatisticsWindow : Window
             Table.UnselectAll();
             e.Handled = true;
         };
-        Table.PreviewKeyDown += (_, e) =>
+        Table.PreviewKeyDown += FileListSelection.ClearOnEscape;
+        Table.Sorting += (_, e) =>
         {
-            if (e.Key != System.Windows.Input.Key.Escape) return;
-            Table.UnselectAll();
             e.Handled = true;
+            SortRows(e.Column);
         };
-        int index = Math.Max(0, Array.IndexOf(metrics, initial));
-        if (data.FirstOrDefault(item => item.Result.Metric == metrics[index]) is { } initialRow)
-            selectedIds.Add(initialRow.Video.Id);
-        Metric.SelectedIndex = index;
+        selectedIds.AddRange(selection.Where(files.ContainsKey));
+        Metric.SelectedIndex = Math.Max(0, Array.IndexOf(metrics, initial));
     }
 
-    private void RememberOrder()
+    private void SortRows(DataGridColumn column)
     {
-        if (Table.Items.Count > 0 && Table.Items.SortDescriptions.Count > 0)
+        var descending = column.SortDirection == ListSortDirection.Ascending;
+        var path = column.SortMemberPath;
+        IComparable? Key(Row row) => path switch
         {
-            fileOrder.Clear();
-            fileOrder.AddRange(Table.Items.Cast<Row>().Select(row => row.File.Video.Id));
-            fileSort = Table.Items.SortDescriptions.ToArray();
-        }
+            "File.Descriptor.Name" => row.File.Descriptor.Name,
+            "File.Group" => row.File.Group,
+            "File.Descriptor.Codec" => row.File.Descriptor.Codec,
+            "File.Descriptor.AverageBitrateKbps" => row.File.AverageBitrateKbps,
+            "Stats.Overall" => row.Stats?.Overall,
+            "Stats.Median" => row.Stats?.Median,
+            nameof(Row.FirstPoint) => row.FirstPoint,
+            nameof(Row.SecondPoint) => row.SecondPoint,
+            "Stats.Minimum" => row.Stats?.Minimum,
+            "Stats.Maximum" => row.Stats?.Maximum,
+            "Stats.Deviation" => row.Stats?.Deviation,
+            nameof(Row.Below) => row.Below,
+            nameof(Row.Percent) => row.Percent,
+            nameof(Row.Seconds) => row.Seconds,
+            _ => throw new InvalidOperationException("並べ替え対象の列が不明です。")
+        };
+        var ordered = VideoLibrary.SortBy(Table.Items.Cast<Row>(), Key, row => row.File.RegistrationOrder, descending);
+        fileOrder.Clear();
+        fileOrder.AddRange(ordered.Select(row => row.File.Descriptor.Id));
+        fileSort = new SortDescription(path, descending ? ListSortDirection.Descending : ListSortDirection.Ascending);
+        ShowRows(ordered);
     }
 
     private void ChangeMetric()
     {
         refreshing = true;
-        RememberOrder();
         Table.ItemsSource = null;
-        Table.Columns.Clear();
+        int index = 0;
         void Column(string label, string path, string? format = null)
         {
             var binding = new Binding(path) { TargetNullValue = "—", FallbackValue = "—", StringFormat = format };
+            if (index++ < Table.Columns.Count)
+            {
+                ((DataGridTextColumn)Table.Columns[index - 1]).Binding = binding;
+                return;
+            }
             var style = new Style(typeof(TextBlock), DataGridTextColumn.DefaultElementStyle);
-            if (format != null || path == "Below")
+            var alignment = path == "File.Descriptor.Codec" ? TextAlignment.Center :
+                format != null || path == "Below" ? TextAlignment.Right : TextAlignment.Left;
+            style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty, alignment));
+            if (alignment == TextAlignment.Right)
                 style.Setters.Add(new Setter(TextBlock.BackgroundProperty, new Binding($"Colors[{path.Split('.').Last()}]")));
             Table.Columns.Add(new DataGridTextColumn { ElementStyle = style, Header = label, Binding = binding, SortMemberPath = path,
-                MinWidth = path == "File.Video.Name" ? 145 : 60, Width = path == "File.Video.Name" ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.Auto });
+                MinWidth = path == "File.Descriptor.Name" ? 145 : 60, Width = path == "File.Descriptor.Name" ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.Auto });
         }
         var fmt = Current == QualityMetric.Ssim ? "F5" : "F2";
-        Column("ファイル名", "File.Video.Name");
+        Column("ファイル名", "File.Descriptor.Name");
         Column("グループ", "File.Group");
-        Column("コーデック", "File.Video.Codec");
-        Column("kbps", "File.Video.AverageBitrateKbps", "F0");
+        Column("コーデック", "File.Descriptor.Codec");
+        Column("kbps", "File.Descriptor.AverageBitrateKbps", "F0");
         Column("平均値", "Stats.Overall", fmt);
         Column("中央値", "Stats.Median", fmt);
         Column(PointHeader(Graph.FirstPercent), nameof(Row.FirstPoint), fmt);
@@ -167,7 +191,7 @@ public partial class QualityStatisticsWindow : Window
             $"項目：{column.Header}\n数値の意味：{meaning}\nそこから分かること：{insight}\n良い方向：{direction}";
         return column.SortMemberPath switch
         {
-            "File.Video.AverageBitrateKbps" => Tip("1秒あたりの平均データ量（キロビット）", "同じ映像を保存するために必要なデータ量", "同じ画質なら数値が小さい方が良い"),
+            "File.Descriptor.AverageBitrateKbps" => Tip("1秒あたりの平均データ量（キロビット）", "同じ映像を保存するために必要なデータ量", "同じ画質なら数値が小さい方が良い"),
             "Stats.Overall" => Tip(average, "評価範囲の総合的な画質", high),
             "Stats.Median" => Tip("評価値を小さい順に並べた中央の値", "極端な劣化の影響を受けにくい普段の画質", high),
             nameof(Row.FirstPoint) or nameof(Row.SecondPoint) => Tip($"{column.Header}に相当する評価値（有限値を低い順に集計）", "指定した割合の低画質な場面と、それ以外の場面の境界", high),
@@ -189,11 +213,14 @@ public partial class QualityStatisticsWindow : Window
         {
             if (column.SortMemberPath == nameof(Row.FirstPoint)) column.Header = PointHeader(first);
             if (column.SortMemberPath == nameof(Row.SecondPoint)) column.Header = PointHeader(second);
-            if (Explain(column) is string help)
+            if (column.SortMemberPath is not ("File.Descriptor.Name" or "File.Group"))
             {
                 var type = typeof(System.Windows.Controls.Primitives.DataGridColumnHeader);
                 var style = new Style(type, TryFindResource(type) as Style);
-                style.Setters.Add(new Setter(ToolTipService.ToolTipProperty, help));
+                style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(3, 4, 3, 4)));
+                style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty,
+                    column.SortMemberPath == "File.Descriptor.Codec" ? HorizontalAlignment.Center : HorizontalAlignment.Right));
+                if (Explain(column) is string tip) style.Setters.Add(new Setter(ToolTipService.ToolTipProperty, tip));
                 column.HeaderStyle = style;
             }
         }
@@ -201,7 +228,6 @@ public partial class QualityStatisticsWindow : Window
             && double.IsFinite(value);
         Save.IsEnabled = valid && first.HasValue && second.HasValue && data.Length > 0;
         Graph.Error.Text = valid ? "" : "数値を入力してください。";
-        RememberOrder();
         refreshing = true;
         if (!valid)
         {
@@ -219,17 +245,19 @@ public partial class QualityStatisticsWindow : Window
                 first is int p ? stats?.Percentile(p) : null, second is int q ? stats?.Percentile(q) : null);
         }).ToArray();
         RankRows(rows, Current);
+        // 既に並べたファイル順を保ち、再計算で変わる数値列の矢印だけ外す。
+        if (fileSort?.PropertyName is not ("File.Descriptor.Name" or "File.Group" or "File.Descriptor.Codec" or "File.Descriptor.AverageBitrateKbps"))
+            fileSort = null;
+        ShowRows(rows);
+    }
+
+    private void ShowRows(Row[] rows)
+    {
+        refreshing = true;
         Table.ItemsSource = rows;
-        // 再集計で変わる列には再ソートをかけない。
-        if (fileSort.Any(sort => sort.PropertyName is not ("File.Video.Name" or "File.Group" or "File.Video.Codec" or "File.Video.AverageBitrateKbps")))
-            fileSort = [];
-        foreach (var column in Table.Columns) column.SortDirection = null;
-        foreach (var sort in fileSort)
-        {
-            Table.Items.SortDescriptions.Add(sort);
-            Table.Columns.First(c => c.SortMemberPath == sort.PropertyName).SortDirection = sort.Direction;
-        }
-        var rowsById = rows.ToDictionary(r => r.File.Video.Id);
+        foreach (var column in Table.Columns)
+            column.SortDirection = column.SortMemberPath == fileSort?.PropertyName ? fileSort?.Direction : null;
+        var rowsById = rows.ToDictionary(r => r.File.Descriptor.Id);
         foreach (var id in selectedIds) Table.SelectedItems.Add(rowsById[id]);
         refreshing = false;
         Draw();
@@ -259,7 +287,7 @@ public partial class QualityStatisticsWindow : Window
             foreach (var row in rows)
                 row.Colors[key] = get(row) is double value ? colors.GetValueOrDefault(value) : null;
         }
-        Rank("AverageBitrateKbps", r => r.File.Video.AverageBitrateKbps, true, 0);
+        Rank("AverageBitrateKbps", r => r.File.Descriptor.AverageBitrateKbps, true, 0);
         Rank("Overall", r => r.Stats?.Overall);
         Rank("Median", r => r.Stats?.Median);
         Rank(nameof(Row.FirstPoint), r => r.FirstPoint);
@@ -279,7 +307,7 @@ public partial class QualityStatisticsWindow : Window
         Detail.Text = s == null ? (Table.Items.Count > 0 ? "未選択　全動画を表示中。行を選ぶと下位ラインと最低値を表示します。" : "") : $"{s.Name}" +
             (s.MinimumSeconds is double time ? $"　 最低値の位置　#{s.MinimumFrame}（{time:F3} 秒）" : "　 有限値なし");
         if (Selected is { Stats: null } missing)
-            Detail.Text = $"{missing.File.Video.Name}　この指標は未評価です。";
+            Detail.Text = $"{missing.File.Descriptor.Name}　この指標は未評価です。";
         if (Table.SelectedItems.Count > 1)
             Detail.Text = $"{Table.SelectedItems.Count}本選択　下位点・最低値の対象：{Detail.Text}";
         Detail.ToolTip = Detail.Text;

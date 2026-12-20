@@ -183,6 +183,10 @@ public partial class StatisticsGraph : UserControl
             AddGuide(Threshold, limit, UiTheme.Warning, null);
         foreach (var band in bands.OrderByDescending(b => b.Value))
             AddGuide(band.Box, band.Value, band.Brush, band.Percent);
+        var colors = items.Where(item => double.IsFinite(item.Overall))
+            .Select((item, index) => (item, color: palette.Series[index % palette.Series.Length]))
+            .ToDictionary(pair => pair.item, pair => pair.color);
+        var smooth = Smooth.IsChecked == true;
         void Curve(QualityStatistics item, IReadOnlyList<QualityFrame> frames, Brush brush, bool raw)
         {
             // 画面の1画素ごとの上下端を残す。欠番の前後は接続しない。
@@ -216,13 +220,11 @@ public partial class StatisticsGraph : UserControl
                 Flush();
             }
             Plot.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Stroke = brush,
-                Opacity = raw ? 0.2 : selectedIds.Count == 0 || IsSelected(item) ? 1 : 0.28, StrokeThickness = IsSelected(item) && !raw ? 1.8 : 1,
+                Opacity = raw ? 0.18 : selectedIds.Count == 0 || IsSelected(item) ? 1 : 0.28,
+                StrokeThickness = raw || !smooth ? 1 : selectedIds.Count == 0 || IsSelected(item) ? 2.5 : 2,
                 ToolTip = item.Name });
         }
-        var smooth = Smooth.IsChecked == true;
-        Brush ColorFor(int index) => s == null ? palette.Series[index % palette.Series.Length] :
-            series[index] == s ? UiTheme.Emphasis :
-            palette.Series[1 + index % (palette.Series.Length - 1)];
+        Brush ColorFor(int index) => colors.GetValueOrDefault(series[index], palette.Series[0]);
         if (smooth)
             for (int i = 0; i < series.Length; i++)
                 if (IsSelected(series[i])) Curve(series[i], series[i].Result.Frames, ColorFor(i), true);

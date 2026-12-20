@@ -44,6 +44,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        VideoList.PreviewKeyDown += FileListSelection.ClearOnEscape;
+        ReferenceList.PreviewKeyDown += FileListSelection.ClearOnEscape;
         VideoList.PreviewMouseDown += FileListSelection.DeselectOnRepeatClick;
         ReferenceList.PreviewMouseDown += FileListSelection.DeselectOnRepeatClick;
         App.RecordStartup("メイン画面XAMLの読み込み完了");

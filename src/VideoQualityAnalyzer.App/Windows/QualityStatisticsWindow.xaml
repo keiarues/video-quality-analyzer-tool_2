@@ -18,7 +18,7 @@
     <TextBlock VerticalAlignment="Center" Margin="10,0" Text="緑は上位、橙は下位（各3位まで）" ToolTip="kbps・標準偏差・基準割れは小さい順、他は大きい順です。同値は同色で、両端から同順位の値は無着色です。"/>
    </DockPanel>
    <DataGrid Grid.Row="2" Name="Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
-    SelectionMode="Extended" CanUserAddRows="False" RowHeight="28" ColumnHeaderHeight="28" GridLinesVisibility="Horizontal"/>
+    SelectionMode="Extended" CanUserAddRows="False" RowHeight="26" ColumnHeaderHeight="26" GridLinesVisibility="Horizontal"/>
    <DockPanel Grid.Row="3" Margin="0,10,0,6">
     <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
     <TextBlock DockPanel.Dock="Right" Text="Ctrl・Shiftで複数選択　空白クリックで全解除" Style="{StaticResource UiSmallTextStyle}" VerticalAlignment="Center" Margin="8,0,12,0"/>

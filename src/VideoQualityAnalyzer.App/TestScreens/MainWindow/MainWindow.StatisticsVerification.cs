@@ -51,6 +51,25 @@ public partial class MainWindow
             QualityStatisticsWindow.ClickRow(ReferenceList, ReferenceList.Items[0]);
             if (ReferenceList.SelectedItems.Count != 0 || VideoList.SelectedItems.Count != 0)
                 throw new InvalidDataException("元動画の再クリック後に選択が残っています。");
+            async Task VerifySelectionAsync()
+            {
+                int count = -1;
+                await ShowStatisticsAsync(window => window.ContentRendered += (_, _) =>
+                {
+                    count = window.Table.SelectedItems.Count;
+                    window.Close();
+                });
+                if (count != VideoList.SelectedItems.Count)
+                    throw new InvalidDataException("詳細統計の初期選択が一致しません。");
+            }
+            await VerifySelectionAsync();
+            VideoList.SelectAll();
+            await comparisonChangeTask;
+            await VerifySelectionAsync();
+            QualityStatisticsWindow.VerifyEscape(VideoList);
+            await comparisonChangeTask;
+            ReferenceList.SelectedIndex = 0;
+            QualityStatisticsWindow.VerifyEscape(ReferenceList);
             var directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/statistics"));
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, "mixed.csv");

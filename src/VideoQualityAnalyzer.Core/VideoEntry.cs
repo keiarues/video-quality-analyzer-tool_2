@@ -66,12 +66,18 @@ public static class VideoLibrary
             VideoSortOrder.Xpsnr => entry => entry.XpsnrAverage,
             _ => entry => entry.RegistrationOrder
         };
+        return SortBy(entries, key, entry => entry.RegistrationOrder, descending);
+    }
+
+    public static T[] SortBy<T>(IEnumerable<T> entries, Func<T, IComparable?> key,
+        Func<T, long> registrationOrder, bool descending)
+    {
         var comparer = Comparer<IComparable?>.Create((left, right) => left is string a && right is string b
             ? StringComparer.CurrentCultureIgnoreCase.Compare(a, b) : Comparer<IComparable?>.Default.Compare(left, right));
         // 未評価値は昇順・降順とも末尾に置き、評価済みの値を数値として並べる。
         var present = entries.Where(entry => key(entry) is not null);
         var ordered = descending ? present.OrderByDescending(key, comparer) : present.OrderBy(key, comparer);
-        return ordered.ThenBy(entry => entry.RegistrationOrder)
-            .Concat(entries.Where(entry => key(entry) is null).OrderBy(entry => entry.RegistrationOrder)).ToArray();
+        return ordered.ThenBy(registrationOrder)
+            .Concat(entries.Where(entry => key(entry) is null).OrderBy(registrationOrder)).ToArray();
     }
 }
