@@ -50,11 +50,14 @@ public partial class QualityStatisticsWindow
         if (Table.ActualHeight <= listHeight || Graph.Plot.ActualHeight >= plotHeight)
             throw new InvalidDataException("一覧を広げてもグラフが縮まりません。");
         Drag(10000);
-        if (Graph.Plot.ActualHeight < 110 || !Graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Any())
-            throw new InvalidDataException("グラフの最小描画領域が不足しています。");
+        if (Graph.Plot.ActualHeight is < 8 or > 50 || !Graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Any())
+            throw new InvalidDataException("グラフの縮小表示に失敗しました。");
         Drag(-10000);
-        if (Table.ActualHeight < 109) throw new InvalidDataException("一覧の最小高さが不足しています。");
+        if (Table.ActualHeight is < 27 or > 29) throw new InvalidDataException("一覧の最小高さが不足しています。");
         Drag(listHeight - Table.ActualHeight);
+        if (Math.Abs(Table.ActualHeight - listHeight) > 1 || Math.Abs(Graph.Plot.ActualHeight - plotHeight) > 1 ||
+            !Graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Any())
+            throw new InvalidDataException("スプリッターの位置を復元できません。");
     }
 
     internal static Window Test(bool automatic)

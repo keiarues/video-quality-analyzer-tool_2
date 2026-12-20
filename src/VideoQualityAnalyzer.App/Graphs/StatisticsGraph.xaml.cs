@@ -168,21 +168,24 @@ public partial class StatisticsGraph : UserControl
         var series = items.Where(item => Valid(item)
             && (selectedIds.Count == 0 || ShowAll.IsChecked == true || IsSelected(item)))
             .OrderBy(IsSelected).ThenBy(item => item == s).ToArray();
-        if (series.Length == 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 110) return;
+        if (series.Length == 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 8) return;
         var (min, max) = QualityGraphScale.VerticalRange(series.SelectMany(item =>
             new[] { item.Minimum!.Value, item.Maximum!.Value }));
-        var plot = QualityGraphPanel.PlotArea(Plot);
+        // 縮小時は軸やラベルの重なりを避け、折れ線だけを残す。
+        var compact = Plot.ActualHeight < 110;
+        var plot = compact ? new Rect(0, 2, Plot.ActualWidth, Plot.ActualHeight - 4) : QualityGraphPanel.PlotArea(Plot);
         duration = Math.Max(seconds, series.Max(item => (item.Result.Frames[^1].Number + 1) / item.Rate));
-        QualityGraphPanel.DrawAxes(Plot, plot, duration, min, max, "秒", series[0].Result.Metric, palette);
+        if (!compact) QualityGraphPanel.DrawAxes(Plot, plot, duration, min, max, "秒", series[0].Result.Metric, palette);
         double X(long number, double rate) => plot.Left + plot.Width * (number / rate / duration);
         double Y(double value) => plot.Top + plot.Height * ((max - value) / (max - min));
         plotArea = plot;
         minimum = min;
         maximum = max;
-        if (limit >= min && limit <= max)
+        if (!compact && limit >= min && limit <= max)
             AddGuide(Threshold, limit, UiTheme.Warning, null);
-        foreach (var band in bands.OrderByDescending(b => b.Value))
-            AddGuide(band.Box, band.Value, band.Brush, band.Percent);
+        if (!compact)
+            foreach (var band in bands.OrderByDescending(b => b.Value))
+                AddGuide(band.Box, band.Value, band.Brush, band.Percent);
         var colors = items.Where(item => double.IsFinite(item.Overall))
             .Select((item, index) => (item, color: palette.Series[index % palette.Series.Length]))
             .ToDictionary(pair => pair.item, pair => pair.color);
@@ -233,6 +236,11 @@ public partial class StatisticsGraph : UserControl
             var item = series[i];
             var frames = item.Result.Frames;
             Curve(item, smooth ? FrameGraphSmoothing.Average(frames, item.Rate) : frames, ColorFor(i), false);
+        }
+        if (compact)
+        {
+            duration = 0;
+            return;
         }
         var readout = Enumerable.Range(0, series.Length).Reverse()
             .Where(i => selectedIds.Count == 0 || IsSelected(series[i])).ToArray();
