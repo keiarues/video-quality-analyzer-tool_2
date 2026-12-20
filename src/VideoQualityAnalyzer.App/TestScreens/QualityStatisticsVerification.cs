@@ -161,6 +161,9 @@ public partial class QualityStatisticsWindow
                 var directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../measurement-results/statistics"));
                 Directory.CreateDirectory(directory);
                 using (var file = File.Create(Path.Combine(directory, "statistics.png"))) encoder.Save(file);
+                var beforeZoom = window.Csv();
+                graph.VerifyZoom(directory);
+                if (window.Csv() != beforeZoom) throw new InvalidDataException("拡大操作でCSVが変化しました。");
                 var tip = new ToolTip { Content = window.Explain(window.Table.Columns[4]), PlacementTarget = window.Table };
                 tip.IsOpen = true;
                 tip.UpdateLayout();

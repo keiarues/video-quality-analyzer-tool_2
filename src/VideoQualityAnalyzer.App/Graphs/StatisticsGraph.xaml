@@ -3,25 +3,103 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Style="{StaticResource {x:Type UserControl}}">
  <DockPanel>
-  <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
-   <CheckBox Name="ShowAll" Content="全グラフ表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
-   <CheckBox Name="Smooth" Content="移動平均線" ToolTip="約1秒の移動平均と選択動画の薄い元データを表示" VerticalAlignment="Center" Margin="0,0,16,0"/>
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+   <StackPanel Orientation="Horizontal" Name="Options">
+   <CheckBox MinWidth="0" Name="ShowAll" Content="全グラフ表示" VerticalAlignment="Center" Margin="0,0,8,0"/>
+   <CheckBox MinWidth="0" Name="Smooth" Content="移動平均線" ToolTip="約1秒の移動平均と選択動画の薄い元データを表示" VerticalAlignment="Center" Margin="0,0,8,0"/>
    <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
     <TextBlock Text="基準値" VerticalAlignment="Center"/>
-    <ComboBox Name="Threshold" Width="105" IsEditable="True" IsTextSearchEnabled="False" ToolTip="候補から選択、または数値を直接入力" Margin="8,0"/>
+    <ComboBox Name="Threshold" Width="90" IsEditable="True" IsTextSearchEnabled="False" ToolTip="候補から選択、または数値を直接入力" Margin="3,0"/>
     <TextBlock Name="Unit" VerticalAlignment="Center"/>
-    <TextBlock Name="Error" Foreground="{StaticResource UiWarningBrush}" VerticalAlignment="Center"/>
    </StackPanel>
    <TextBlock Text="下位" VerticalAlignment="Center"/>
-   <ComboBox Name="First" IsEditable="True" IsTextSearchEnabled="False" Width="68" Margin="5,0"/>
+   <ComboBox Name="First" IsEditable="True" IsTextSearchEnabled="False" Width="76" Margin="3,0"/>
    <Border BorderBrush="{DynamicResource GraphSeries2Brush}" BorderThickness="0,0,0,2"><TextBlock Name="FirstValue" VerticalAlignment="Center"/></Border>
-   <TextBlock Text="下位" VerticalAlignment="Center" Margin="12,0,0,0"/>
-   <ComboBox Name="Second" IsEditable="True" IsTextSearchEnabled="False" Width="68" Margin="5,0"/>
+   <TextBlock Name="SecondCaption" Text="下位" VerticalAlignment="Center" Margin="6,0,0,0"/>
+   <ComboBox Name="Second" IsEditable="True" IsTextSearchEnabled="False" Width="76" Margin="3,0"/>
    <Border BorderBrush="{DynamicResource GraphSeries3Brush}" BorderThickness="0,0,0,2"><TextBlock Name="SecondValue" VerticalAlignment="Center"/></Border>
-  </WrapPanel>
+   </StackPanel>
+   <Grid Name="ZoomBar" Margin="8,0,0,0" MaxWidth="390" HorizontalAlignment="Stretch">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <Slider Name="ZoomSlider" Minimum="100" Maximum="1000" Value="100" TickFrequency="10" SmallChange="10"
+     LargeChange="100" IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="時間軸の倍率"
+     ToolTip="時間軸を拡大・縮小（グラフ上でCtrl＋ホイール）"/>
+    <StackPanel Grid.Column="1" Orientation="Horizontal">
+     <StackPanel.Resources>
+      <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+       <Setter Property="Margin" Value="4,0,0,0"/>
+       <Setter Property="Padding" Value="4"/>
+       <Setter Property="MinWidth" Value="0"/>
+      </Style>
+     </StackPanel.Resources>
+     <TextBlock Name="ZoomLabel" Text="100%" Width="46" TextAlignment="Center" VerticalAlignment="Center"/>
+     <Button Name="Fit" Content="⛶" ToolTip="画面に合わせる" AutomationProperties.Name="画面に合わせる"/>
+     <Button Name="Zoom150" Content="150%"/>
+     <Button Name="Zoom200" Content="200%"/>
+    </StackPanel>
+   </Grid>
+  </DockPanel>
+  <ScrollBar Name="Timeline" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,3,0,0"
+   Minimum="0" Maximum="0" Height="16" AutomationProperties.Name="時間軸の表示位置" ToolTip="表示する時間帯を移動">
+   <ScrollBar.Template>
+    <ControlTemplate TargetType="ScrollBar">
+     <Grid Background="{DynamicResource UiControlBackgroundBrush}">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="18"/><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/>
+      </Grid.ColumnDefinitions>
+      <Grid.Resources>
+       <Style TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+         <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+           <Border Background="Transparent">
+            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+           </Border>
+          </ControlTemplate>
+         </Setter.Value>
+        </Setter>
+       </Style>
+      </Grid.Resources>
+      <RepeatButton Command="ScrollBar.LineLeftCommand" Content="‹"/>
+      <Track Grid.Column="1" x:Name="PART_Track" Orientation="Horizontal">
+       <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand"/></Track.DecreaseRepeatButton>
+       <Track.Thumb>
+        <Thumb Cursor="SizeWE" Background="{DynamicResource UiMutedBrush}">
+         <Thumb.Template>
+          <ControlTemplate TargetType="Thumb">
+           <Border x:Name="Bar" Background="{TemplateBinding Background}" CornerRadius="4" Margin="1,3"/>
+           <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+             <Setter TargetName="Bar" Property="Background" Value="{DynamicResource UiEmphasisBrush}"/>
+            </Trigger>
+           </ControlTemplate.Triggers>
+          </ControlTemplate>
+         </Thumb.Template>
+        </Thumb>
+       </Track.Thumb>
+       <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand"/></Track.IncreaseRepeatButton>
+      </Track>
+      <Border x:Name="Full" Grid.Column="1" Background="{DynamicResource UiMutedBrush}" Opacity="0.5"
+       CornerRadius="4" Margin="1,3" Visibility="Collapsed"/>
+      <RepeatButton Grid.Column="2" Command="ScrollBar.LineRightCommand" Content="›"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsEnabled" Value="False">
+       <Setter TargetName="Full" Property="Visibility" Value="Visible"/>
+       <Setter TargetName="PART_Track" Property="Visibility" Value="Hidden"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </ScrollBar.Template>
+  </ScrollBar>
   <Grid Name="Chart" ClipToBounds="True" Background="{DynamicResource GraphPlotBrush}">
    <Canvas Name="Bands" IsHitTestVisible="False"/>
    <Canvas Name="Plot" Background="Transparent" Cursor="SizeWE"/>
+   <TextBlock Name="Error" Foreground="{StaticResource UiWarningBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
    <Canvas Name="Overlay" Visibility="Collapsed">
     <Line Name="CursorLine" Stroke="{DynamicResource GraphSelectionBrush}" StrokeThickness="1.5" IsHitTestVisible="False"/>
     <Border Name="Readout" Padding="6,3" Background="{DynamicResource GraphSurfaceBrush}" CornerRadius="3">

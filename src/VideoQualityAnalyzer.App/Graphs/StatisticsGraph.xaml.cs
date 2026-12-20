@@ -27,71 +27,22 @@ public partial class StatisticsGraph : UserControl
             check.Checked += (_, _) => Draw();
             check.Unchecked += (_, _) => Draw();
         }
-        Chart.MouseRightButtonDown += (_, e) =>
-        {
-            if (dragging != null)
-            {
-                Plot.ReleaseMouseCapture();
-                e.Handled = true;
-                return;
-            }
-            cursorTime = null;
-            Overlay.Visibility = Visibility.Collapsed;
-            e.Handled = true;
-        };
-        Chart.MouseLeftButtonDown += (_, e) =>
-        {
-            var point = e.GetPosition(Plot);
-            if (duration <= 0 || Plot.IsMouseCaptured) return;
-            var guide = HitGuide(point);
-            if (guide == null && !plotArea.Contains(point)) return;
-            if (!Plot.CaptureMouse()) return;
-            if (guide != null) BeginGuide(guide, point.Y);
-            else MoveCursor(point.X);
-            e.Handled = true;
-        };
-        Plot.MouseMove += (_, e) =>
-        {
-            var point = e.GetPosition(Plot);
-            if (dragging != null) PreviewGuide(point.Y);
-            else if (Plot.IsMouseCaptured) MoveCursor(point.X);
-            else Plot.Cursor = HitGuide(point) == null ? Cursors.SizeWE : Cursors.SizeNS;
-        };
-        Plot.MouseLeftButtonUp += (_, e) =>
-        {
-            if (!Plot.IsMouseCaptured) return;
-            var point = e.GetPosition(Plot);
-            if (dragging != null)
-            {
-                PreviewGuide(point.Y);
-                CommitGuide();
-            }
-            else MoveCursor(point.X);
-            Plot.ReleaseMouseCapture();
-        };
-        Plot.LostMouseCapture += (_, _) =>
-        {
-            if (dragging == null) return;
-            dragging = null;
-            Draw();
-        };
-        Plot.SizeChanged += (_, _) => Draw();
+        InitializeZoom();
     }
 
     internal void MoveCursor(double x)
     {
         if (duration <= 0) return;
-        var area = QualityGraphPanel.PlotArea(Plot);
-        cursorTime = Math.Clamp((x - area.Left) / area.Width, 0, 1) * duration;
-        UpdateCursor(area);
+        cursorTime = start + Fraction(x) * Span;
+        UpdateCursor(plotArea);
     }
 
     private void UpdateCursor(Rect area)
     {
-        if (cursorTime is not double time) return;
-        time = Math.Min(time, duration);
+        Overlay.Visibility = Visibility.Collapsed;
+        if (cursorTime is not double time || !VisibleAt(time) || compact) return;
         Overlay.Visibility = Visibility.Visible;
-        var x = area.Left + area.Width * time / duration;
+        var x = area.Left + area.Width * (time - start) / Span;
         CursorLine.X1 = CursorLine.X2 = x;
         CursorLine.Y1 = area.Top;
         CursorLine.Y2 = area.Bottom;
@@ -100,7 +51,7 @@ public partial class StatisticsGraph : UserControl
         {
             var item = displayed[i];
             // 右端ちょうどでは、直前のフレームを参照する。
-            var sample = time == duration ? Math.Max(0, time - 0.00001) : time;
+            var sample = Math.Abs(time - duration) < 1e-9 ? Math.Max(0, time - 0.00001) : time;
             var value = QualityGraphPanel.FrameValueAt(item.Result, item.Video, sample);
             ((TextBlock)Values.Children[i]).Text = $"{value}　{item.Name}";
         }
@@ -128,6 +79,7 @@ public partial class StatisticsGraph : UserControl
     {
         selected = selection;
         selectedIds = ids;
+        if (items.FirstOrDefault()?.Result.Metric != results.FirstOrDefault()?.Result.Metric) averages.Clear();
         items = results;
         seconds = duration;
         limit = threshold;
@@ -146,20 +98,24 @@ public partial class StatisticsGraph : UserControl
         Plot.Children.Clear();
         Overlay.Visibility = Visibility.Collapsed;
         Values.Children.Clear();
-        duration = 0;
+        plotArea = Rect.Empty;
         var s = selected;
         var palette = GraphPalette.Screen;
         var bands = new List<(double Value, Brush Brush, int Percent, ComboBox Box)>();
         void Read(ComboBox box, int? percent, TextBlock label, Brush brush)
         {
+            label.ToolTip = null;
             if (percent is not int p)
             {
-                label.Text = "%（1～100の整数）";
+                label.Text = "% !";
+                label.ToolTip = "1～100の整数を入力してください";
                 return;
             }
             label.Text = "%";
             if (s?.Percentile(p) is not double value) return;
             label.Text += s.Result.Metric == QualityMetric.Ssim ? $"（{value:F5}）" : $"（{value:F2}）";
+            label.ToolTip = label.Text;
+            if (ActualWidth < 1000) label.Text = "%";
             bands.Add((value, brush, p, box));
         }
         Read(First, FirstPercent, FirstValue, palette.Series[1]);
@@ -168,15 +124,17 @@ public partial class StatisticsGraph : UserControl
         var series = items.Where(item => Valid(item)
             && (selectedIds.Count == 0 || ShowAll.IsChecked == true || IsSelected(item)))
             .OrderBy(IsSelected).ThenBy(item => item == s).ToArray();
-        if (series.Length == 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 8) return;
+        var total = items.Where(item => item.Rate > 0 && item.Result.Frames.Count > 0)
+            .Select(item => (item.Result.Frames[^1].Number + 1d) / item.Rate).DefaultIfEmpty(0).Max();
+        SetDuration(series.Length == 0 ? 0 : Math.Max(seconds, total));
+        if (duration <= 0 || Plot.ActualWidth < 200 || Plot.ActualHeight < 8) return;
         var (min, max) = QualityGraphScale.VerticalRange(series.SelectMany(item =>
             new[] { item.Minimum!.Value, item.Maximum!.Value }));
-        // 縮小時は軸やラベルの重なりを避け、折れ線だけを残す。
-        var compact = Plot.ActualHeight < 110;
-        var plot = compact ? new Rect(0, 2, Plot.ActualWidth, Plot.ActualHeight - 4) : QualityGraphPanel.PlotArea(Plot);
-        duration = Math.Max(seconds, series.Max(item => (item.Result.Frames[^1].Number + 1) / item.Rate));
-        if (!compact) QualityGraphPanel.DrawAxes(Plot, plot, duration, min, max, "秒", series[0].Result.Metric, palette);
-        double X(long number, double rate) => plot.Left + plot.Width * (number / rate / duration);
+        compact = Plot.ActualHeight < 110;
+        var plot = compact ? new Rect(0, 2, Plot.ActualWidth, Math.Max(1, Plot.ActualHeight - 22)) : QualityGraphPanel.PlotArea(Plot);
+        if (compact) DrawEndpoints();
+        else QualityGraphPanel.DrawAxes(Plot, plot, Span, min, max, "秒", series[0].Result.Metric, palette, start);
+        double X(long number, double rate) => plot.Left + plot.Width * ((number / rate - start) / Span);
         double Y(double value) => plot.Top + plot.Height * ((max - value) / (max - min));
         plotArea = plot;
         minimum = min;
@@ -192,6 +150,9 @@ public partial class StatisticsGraph : UserControl
         var smooth = Smooth.IsChecked == true;
         void Curve(QualityStatistics item, IReadOnlyList<QualityFrame> frames, Brush brush, bool raw)
         {
+            // 前後1点を含め、表示端をまたぐ線分を残す。
+            int first = Math.Max(0, LowerBound(frames, start * item.Rate) - 1);
+            int end = Math.Min(frames.Count, LowerBound(frames, (start + Span) * item.Rate) + 1);
             // 画面の1画素ごとの上下端を残す。欠番の前後は接続しない。
             var geometry = new StreamGeometry();
             using (var ctx = geometry.Open())
@@ -201,14 +162,15 @@ public partial class StatisticsGraph : UserControl
                 double low = 0, high = 0;
                 void Flush()
                 {
-                    if (pixel < 0) return;
+                    if (previous == -2) return;
                     ctx.LineTo(new Point(pixel, Y(high)), true, false);
                     ctx.LineTo(new Point(pixel + 0.5, Y(low)), true, false);
                 }
-                foreach (var frame in frames)
+                for (int i = first; i < end; i++)
                 {
+                    var frame = frames[i];
                     if (!double.IsFinite(frame.Value)) continue;
-                    var x = (int)X(frame.Number, item.Rate);
+                    var x = (int)Math.Floor(X(frame.Number, item.Rate));
                     if (pixel != x || frame.Number != previous + 1)
                     {
                         Flush();
@@ -222,7 +184,7 @@ public partial class StatisticsGraph : UserControl
                 }
                 Flush();
             }
-            Plot.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Stroke = brush,
+            Plot.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Stroke = brush, Clip = new RectangleGeometry(plot),
                 Opacity = raw ? 0.18 : selectedIds.Count == 0 || IsSelected(item) ? 1 : 0.28,
                 StrokeThickness = raw || !smooth ? 1 : selectedIds.Count == 0 || IsSelected(item) ? 2.5 : 2,
                 ToolTip = item.Name });
@@ -235,13 +197,15 @@ public partial class StatisticsGraph : UserControl
         {
             var item = series[i];
             var frames = item.Result.Frames;
-            Curve(item, smooth ? FrameGraphSmoothing.Average(frames, item.Rate) : frames, ColorFor(i), false);
+            if (smooth)
+            {
+                if (!averages.TryGetValue(item, out var average))
+                    averages[item] = average = FrameGraphSmoothing.Average(frames, item.Rate);
+                frames = average;
+            }
+            Curve(item, frames, ColorFor(i), false);
         }
-        if (compact)
-        {
-            duration = 0;
-            return;
-        }
+        if (compact) return;
         var readout = Enumerable.Range(0, series.Length).Reverse()
             .Where(i => selectedIds.Count == 0 || IsSelected(series[i])).ToArray();
         displayed = readout.Select(i => series[i]).ToArray();
@@ -250,7 +214,7 @@ public partial class StatisticsGraph : UserControl
                 TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = series[i].Name });
         UpdateCursor(plot);
         LayoutGuides();
-        if (s?.MinimumFrame is not long number || s.Rate <= 0) return;
+        if (s?.MinimumFrame is not long number || s.Rate <= 0 || !VisibleAt(number / s.Rate)) return;
         var marker = new Ellipse { Width = 8, Height = 8, Fill = UiTheme.Warning };
         Canvas.SetLeft(marker, X(number, s.Rate) - 4);
         Canvas.SetTop(marker, Y(s.Minimum!.Value) - 4);

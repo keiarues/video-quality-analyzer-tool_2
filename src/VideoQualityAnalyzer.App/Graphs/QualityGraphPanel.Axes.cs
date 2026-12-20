@@ -39,7 +39,7 @@ public sealed partial class QualityGraphPanel
         DrawAxes(canvas, area, maximumX, minimumY, maximumY, unit, selected, palette);
 
     internal static void DrawAxes(Canvas canvas, Rect area, double maximumX, double minimumY, double maximumY,
-        string unit, QualityMetric selected, GraphPalette palette)
+        string unit, QualityMetric selected, GraphPalette palette, double? startSeconds = null)
     {
         const int divisions = 5;
         for (var index = 0; index <= divisions; index++)
@@ -51,7 +51,12 @@ public sealed partial class QualityGraphPanel
                 Stroke = palette.Grid, StrokeThickness = 1, Tag = "グリッド", IsHitTestVisible = false });
             canvas.Children.Add(new Line { X1 = area.Left, X2 = area.Right, Y1 = y, Y2 = y,
                 Stroke = palette.Grid, StrokeThickness = 1, Tag = "グリッド", IsHitTestVisible = false });
-            AddTick(palette, canvas, (maximumX * fraction).ToString(unit == "kbps" ? "N0" : "0.##") + (unit == "kbps" ? " kbps" : "秒"), x, area.Bottom + 6, true);
+            if (startSeconds is double start)
+            {
+                var format = maximumX < 1 ? "0.#####" : "0.###";
+                AddTick(palette, canvas, (start + maximumX * fraction).ToString(format) + "秒", x, area.Bottom + 6, true);
+            }
+            else AddTick(palette, canvas, (maximumX * fraction).ToString(unit == "kbps" ? "N0" : "0.##") + (unit == "kbps" ? " kbps" : "秒"), x, area.Bottom + 6, true);
             AddTick(palette, canvas, (minimumY + (maximumY - minimumY) * fraction).ToString("G4"), area.Left - 7, y, false);
         }
         canvas.Children.Add(new Polyline { Stroke = palette.Axis, StrokeThickness = 1,
