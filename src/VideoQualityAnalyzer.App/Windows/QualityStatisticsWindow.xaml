@@ -7,8 +7,8 @@
  <Grid Background="{StaticResource BackgroundBrush}">
   <Grid Margin="12">
    <Grid.RowDefinitions>
-    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
-    <RowDefinition Height="Auto"/><RowDefinition Height="1.2*"/><RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="110"/>
+    <RowDefinition Height="10"/><RowDefinition Height="1.4*" MinHeight="240"/><RowDefinition Height="Auto"/>
    </Grid.RowDefinitions>
    <TextBlock Name="Scope" Style="{StaticResource UiSectionStyle}" TextTrimming="CharacterEllipsis"/>
    <DockPanel Grid.Row="1" Margin="0,10" LastChildFill="False">
@@ -19,12 +19,18 @@
    </DockPanel>
    <DataGrid Grid.Row="2" Name="Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
     SelectionMode="Extended" CanUserAddRows="False" RowHeight="26" ColumnHeaderHeight="26" GridLinesVisibility="Horizontal"/>
-   <DockPanel Grid.Row="3" Margin="0,10,0,6">
-    <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
-    <TextBlock DockPanel.Dock="Right" Text="Ctrl・Shiftで複数選択　空白クリックで全解除" Style="{StaticResource UiSmallTextStyle}" VerticalAlignment="Center" Margin="8,0,12,0"/>
-    <TextBlock Name="Detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+   <GridSplitter Name="StatisticsSplitter" Grid.Row="3" Template="{StaticResource ResizeBarTemplate}"
+    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="SizeNS"
+    ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" KeyboardIncrement="10"
+    ToolTip="一覧とグラフの高さを変更" AutomationProperties.Name="一覧とグラフの高さを変更"/>
+   <DockPanel Grid.Row="4">
+    <DockPanel DockPanel.Dock="Top" Margin="0,2,0,6">
+     <Button Name="Jump" DockPanel.Dock="Right" Content="最低値の位置を表示" Click="Jump_Click"/>
+     <TextBlock DockPanel.Dock="Right" Text="Ctrl・Shiftで複数選択　空白クリックで全解除" Style="{StaticResource UiSmallTextStyle}" VerticalAlignment="Center" Margin="8,0,12,0"/>
+     <TextBlock Name="Detail" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+    <local:StatisticsGraph x:Name="Graph"/>
    </DockPanel>
-   <local:StatisticsGraph x:Name="Graph" Grid.Row="4"/>
    <DockPanel Grid.Row="5" Margin="0,6,0,0" LastChildFill="False">
     <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80"/>
    </DockPanel>

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using VideoQualityAnalyzer.Core;
@@ -30,6 +31,32 @@ public partial class QualityStatisticsWindow
             { RoutedEvent = UIElement.PreviewMouseDownEvent });
     }
 
+    private void VerifySplitter()
+    {
+        void Drag(double offset)
+        {
+            StatisticsSplitter.RaiseEvent(new DragStartedEventArgs(0, 0) { RoutedEvent = Thumb.DragStartedEvent });
+            StatisticsSplitter.RaiseEvent(new DragDeltaEventArgs(0, offset) { RoutedEvent = Thumb.DragDeltaEvent });
+            StatisticsSplitter.RaiseEvent(new DragCompletedEventArgs(0, offset, false) { RoutedEvent = Thumb.DragCompletedEvent });
+            UpdateLayout();
+        }
+
+        var listHeight = Table.ActualHeight;
+        var plotHeight = Graph.Plot.ActualHeight;
+        Drag(-40);
+        if (Table.ActualHeight >= listHeight || Graph.Plot.ActualHeight <= plotHeight)
+            throw new InvalidDataException("一覧を縮めてもグラフが広がりません。");
+        Drag(80);
+        if (Table.ActualHeight <= listHeight || Graph.Plot.ActualHeight >= plotHeight)
+            throw new InvalidDataException("一覧を広げてもグラフが縮まりません。");
+        Drag(10000);
+        if (Graph.Plot.ActualHeight < 110 || !Graph.Plot.Children.OfType<System.Windows.Shapes.Path>().Any())
+            throw new InvalidDataException("グラフの最小描画領域が不足しています。");
+        Drag(-10000);
+        if (Table.ActualHeight < 109) throw new InvalidDataException("一覧の最小高さが不足しています。");
+        Drag(listHeight - Table.ActualHeight);
+    }
+
     internal static Window Test(bool automatic)
     {
         var source = new VideoDescriptor("ref", "元動画.mkv", 1280, 720, "ffv1", 30, 30, TimeSpan.FromSeconds(60), false, 1800, 1);
@@ -53,6 +80,7 @@ public partial class QualityStatisticsWindow
         {
             try
             {
+                window.VerifySplitter();
                 var grid = window.Table;
                 if (grid.RowHeight != 26 || grid.ColumnHeaderHeight != 26 ||
                     ((TextBlock)grid.Columns[3].GetCellContent(grid.Items[0])).TextAlignment != TextAlignment.Right ||
