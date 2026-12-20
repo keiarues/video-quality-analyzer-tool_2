@@ -120,6 +120,16 @@ public partial class MainWindow
 
     private async Task AddDroppedFilesAsync(string[] paths)
     {
+        switch (VideoDropFiles.Classify(paths))
+        {
+            case FileDropKind.Project:
+                await RequestOpenProjectAsync(paths[0]);
+                return;
+            case FileDropKind.MixedProject:
+                SetWindowStatus("プロジェクト（.vqap）は動画やフォルダーと混ぜず、1件ずつドロップしてください。");
+                return;
+        }
+
         var generation = libraryLoads.Generation;
         try
         {

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using VideoQualityAnalyzer.Core;
+using VideoQualityAnalyzer.Media;
 
 namespace VideoQualityAnalyzer.App;
 
@@ -24,7 +25,7 @@ public sealed class FolderDropTestWindow : Window
         var header = new StackPanel();
         header.Children.Add(new TextBlock
         {
-            Text = "フォルダをドロップしてください。動画の情報取得・再生は行いません。",
+            Text = "フォルダーまたはプロジェクトをドロップしてください。動画の再生は行いません。",
             Style = (Style)FindResource("UiSectionStyle")
         });
         header.Children.Add(new TextBlock
@@ -52,6 +53,18 @@ public sealed class FolderDropTestWindow : Window
             try
             {
                 if (testFolder is null) throw new InvalidOperationException("テストフォルダ未指定");
+                var temp = Directory.CreateTempSubdirectory();
+                try
+                {
+                    var project = System.IO.Path.Combine(temp.FullName, "試験 プロジェクト.VQAP");
+                    ProjectFile.Save(project, new ProjectData(null, [], [], EvaluationSelection.Full, [QualityMetric.Ssim], []));
+                    await ImportAsync([project]);
+                    if (status.Text != "プロジェクト：0本" ||
+                        VideoDropFiles.Classify([project, project]) != FileDropKind.MixedProject ||
+                        VideoDropFiles.Classify([testFolder, project]) != FileDropKind.MixedProject)
+                        throw new InvalidDataException("プロジェクトのドロップ判定に失敗しました。");
+                }
+                finally { temp.Delete(true); }
                 var calls = 0;
                 await ImportAsync([testFolder], () => { calls++; return false; });
                 if (entries.Count != 0 || calls != 1) throw new InvalidOperationException("中止の検証失敗");
@@ -81,6 +94,16 @@ public sealed class FolderDropTestWindow : Window
         status.Text = "候補を探索中…";
         try
         {
+            switch (VideoDropFiles.Classify(paths))
+            {
+                case FileDropKind.Project:
+                    var data = await Task.Run(() => ProjectFile.Load(paths[0]));
+                    status.Text = $"プロジェクト：{data.Videos.Length}本";
+                    return;
+                case FileDropKind.MixedProject:
+                    status.Text = "プロジェクトは1件ずつドロップしてください。";
+                    return;
+            }
             var canceled = false;
             var files = await Task.Run(() => VideoDropFiles.Expand(paths, () => Dispatcher.Invoke(() =>
             {

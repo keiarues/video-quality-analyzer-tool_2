@@ -29,6 +29,17 @@ public partial class MainWindow
             await ExportQualityCsvAsync(Csv(0), false);
             await ExportQualityCsvAsync(Csv(1), true);
             if (!await ProcessProjectAsync(path, true)) throw new InvalidDataException();
+            var dropped = Path.Combine(temp.FullName, "ドロップ 試験.VQAP");
+            File.Copy(path, dropped);
+            await AddDroppedFilesAsync([files[0], dropped]);
+            await AddDroppedFilesAsync([path, dropped]);
+            if (projectPath != path || videos.Count != 2 || evaluationResults.Snapshot().Length != 2)
+                throw new InvalidDataException("混在ドロップでプロジェクトが変更されました。");
+            await AddDroppedFilesAsync([dropped]);
+            await comparisonChangeTask;
+            if (projectPath != dropped || videos.Count != 2 || videos[1].Group != "試験" ||
+                VideoList.SelectedItems.Count != 1 || evaluationResults.Snapshot().Length != 2 || ProjectChanged())
+                throw new InvalidDataException("ドロップしたプロジェクトの復元に失敗しました。");
             evaluationResults.Clear();
             if (!await OpenProjectAsync(path) || left.Video is null || right.Video is null || isPlaying || ProjectChanged())
                 throw new InvalidDataException("動画の復元に失敗しました。");
@@ -67,7 +78,7 @@ public partial class MainWindow
             File.WriteAllText(path, "破損");
             try
             {
-                await OpenProjectAsync(path);
+                await AddDroppedFilesAsync([path]);
                 throw new InvalidOperationException("破損ファイルの受け入れ");
             }
             catch (InvalidDataException) { }

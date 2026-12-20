@@ -89,7 +89,13 @@ public partial class MainWindow
     {
         if (!ProjectAvailable()) return;
         var dialog = new OpenFileDialog { Filter = ProjectFilter };
-        if (dialog.ShowDialog(this) == true && await ConfirmProjectAsync()) await OpenProjectAsync(dialog.FileName);
+        if (dialog.ShowDialog(this) == true) await RequestOpenProjectAsync(dialog.FileName);
+    }
+
+    private async Task RequestOpenProjectAsync(string path)
+    {
+        if (!closing && ProjectAvailable() && await ConfirmProjectAsync() && !closing)
+            await OpenProjectAsync(path);
     }
 
     private Task<bool> OpenProjectAsync(string path) => ProcessProjectAsync(path, save: false);
