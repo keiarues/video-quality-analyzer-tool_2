@@ -96,4 +96,4 @@ SSIM・PSNR用の区間単位プロセスを、そのままVMAFへ流用する�
 - `tools/Run-InputSeekCompatibilityTests.ps1 -Quick -SkipBuild`：最終スクリプトで生成素材の全検証と自然な時系列の検証をまとめて再確認し成功。
 - `tests/Run-Tests.ps1 -NoRestore`：48件実行・48件合格。既知の制限付きテストホスト接続問題を避け、通常環境で実行した。
 
-通常アプリのコード・画面に変更はなく、画面のマウス操作試験は行っていない。結果は[検証データ](区間シーク互換性データ/2026-11-15/)に保存した。入力フルパス・映像・音声は含まない。元の全特徴ログはmeasurement-results/input-seek-compatibility配下にある。
+通常アプリのコード・画面に変更はなく、画面のマウス操作試験は行っていない。結果は[検証データ](区間シーク互換性データ/2026-11-15)に保存した。入力フルパス・映像・音声は含まない。元の全特徴ログはmeasurement-results/input-seek-compatibility配下にある。
