@@ -8,7 +8,7 @@
     <AssemblyName>VideoQualityAnalyzer</AssemblyName>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <!-- 公開バージョンはリリース時に手動で更新する。 -->
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- 配布先でもREADMEの画像とヘルプを参照できるよう、必要な文書だけを同梱する。 -->
